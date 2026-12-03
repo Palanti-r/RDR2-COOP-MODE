@@ -1,0 +1,102 @@
+RDR2 Co-op Settings for Windows
+===============================
+
+VERSION.txt identifies the fork mod version; the bundled upstream loader/runtime
+is pinned separately by the package builder. The bundle includes the standard loader, its .NET runtime and
+support libraries, the legacy build, and the settings app. The settings
+app uses .NET Framework 4.8.
+
+Copy into the game folder (no setup EXE)
+-----------------------------------------
+1. Close RDR2. Extract the ZIP to a temporary folder. Open its RDR2-Coop
+   folder. Back up your game saves, existing co-op files and settings.
+2. Install ScriptHookRDR2 if not already present: obtain a game-compatible
+   version from https://www.dev-c.com/rdr2/scripthookrdr2/ and put its
+   dinput8.dll and ScriptHookRDR2.dll beside RDR2.exe. Personal packages may
+   contain the separately obtained DLLs or an original ScriptHook ZIP;
+   use its bin files only when compatible. Do not overwrite a working hook
+   with an older one.
+3. Copy RDR2Coop.asi, the complete RDR2Coop folder, and
+   RDR2CoopCharacterPicker.exe plus its .exe.config beside RDR2.exe.
+   For an update, back up and replace the old RDR2Coop runtime folder cleanly,
+   retaining its backup subfolder. Copy scripts/RDR2Coop.ini only if it is
+   missing. Keep your existing INI and RDR2Coop.character when updating.
+   Do not copy shdn/scripts into scripts: that is the alternative legacy mod.
+   Disable any older co-op DLL in scripts and avoid running two co-op loaders.
+   Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
+4. Open RDR2CoopCharacterPicker.exe in the game folder, choose Host or Guest
+   and save. For playable NPC profiles, use Install character mods in the
+   picker with LML Beta 11 (separate prerequisite unless embedded in a
+   personal build). This is optional and not part of core setup.
+5. Start Story Mode, load a save and press F10 twice.
+   Allow RDR2 through Windows Firewall if hosting; configure UDP port
+   forwarding if UPnP is unavailable (default 27460).
+
+
+See README-WINDOWS.txt for backup and uninstall details.
+Personal packages must remain for personal use.
+
+Choose Guest or Host
+--------------------
+Open Connection, pick Guest to join a room or Host to start one, then
+enter its connection details. Click Save settings and restart RDR2.
+The app remembers both profiles.
+
+Join as a guest in Story Mode, stand on foot in free roam, press F10 twice
+and choose a preset in the in-game Character tab. The settings EXE no
+longer changes character models.
+
+Install the built-in playable characters
+----------------------------------------
+Close RDR2 and click Install character mods in the picker. Choose the
+folder containing RDR2.exe if asked. If Lenny's Mod Loader is missing, use the
+Beta 11 ZIP or its unpacked folder when prompted. A personal picker with
+the loader embedded installs it for you.
+
+Leave All built-in guests selected and click Install. The picker writes
+the complete population table and its install.xml mapping to
+lml/RDR2CoopPlayableCharacters. On later installs it updates the selected
+guest rows and makes a backup before changing the table. Give this table
+priority if other LML mods also replace metapeds.ymt.
+
+Restart RDR2, join as a guest and press F10 twice to open the Character tab.
+To update one guest, choose that guest in the picker and click Install.
+
+Use the emote wheel
+-------------------
+In Story Mode, hold F1 or press F10 twice and choose Emote wheel in Session. Move
+the mouse or right stick, or use the arrow keys, to highlight a segment.
+The wheel is translucent and the cursor stays hidden. Click or press
+Enter to play the highlighted gesture. Esc closes the wheel.
+
+For a direct shortcut, set Emote Menu under Key bindings in the picker.
+Save settings and restart RDR2. Hold the key, select a gesture, and
+release the key to play it. Other players see emotes while connected.
+
+If the menu doesn't open
+------------------------
+Open Diagnostics, choose the folder containing RDR2.exe, and click
+Refresh diagnostics. Enable debug logging and restart RDR2 to record
+menu shortcuts and character messages. Try the shortcut in Story Mode,
+then check Recent logs in the picker.
+
+If you can't connect
+--------------------
+Open Diagnostics, click Refresh diagnostics, and open Network log for
+recent results. Copy network log copies the redacted connection log.
+For more detail, click Enable detailed network logging, restart RDR2,
+and repeat the connection attempt. Refresh the log in the picker.
+
+To keep using the fork's guest character picker, install updates from this
+fork. The in-game upstream update installs the official mod DLL.
+
+More instructions:
+https://github.com/Palanti-r/rdr2-coop/tree/master/tools/CharacterPicker
+
+God Mode / Debug
+----------------
+Use this tab for local mock-room god mode, healing, live status and
+network log export. Start the bundled server with
+py server/mock_server.py. To test as a guest use --mock-host and set
+HostWorld=No under [Gameplay] before joining. The fake host has no story.
+God mode is time limited and blocked outside an external loopback test room.

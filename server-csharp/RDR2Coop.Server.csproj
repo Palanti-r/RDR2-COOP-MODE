@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>RDR2Coop.Server</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>SYSLIB0014;SYSLIB0021</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Same source as the built-in game relay; no ScriptHook or game APIs. -->
+    <Compile Include="../src/Net/*.cs" Link="Net/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
