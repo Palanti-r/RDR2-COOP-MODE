@@ -1,15 +1,10 @@
-# Optional ASI loader
+# ASI loader
 
-For authorized private use, place your copy of `dinput8.dll` in this directory.
-
-Expected SHA-256:
-`956fb3765572d00f6c08bcae11e9856a00a68107464a87b6ccc6c1ffed46b88a`.
-
-If this repository is private and the file is present, GitHub Actions will also build
-`RDR2-Coop-Settings-Local.zip` with the DLL at the game package root.
-The standard public package and release workflow are unchanged.
+The standard Windows package includes the repository's `dinput8.dll` at
+`RDR2-Coop/dinput8.dll`. The builder verifies its pinned SHA-256 before building
+and verifies the contents of the resulting ZIP. A game-compatible
 `ScriptHookRDR2.dll` is still required separately.
 
-Do not upload or redistribute the third-party binary without appropriate permission.
-For a public repository, keep your own binary outside Git and use
-`python3 tools/CharacterPicker/build-package.py --dinput8 /path/to/dinput8.dll`.
+This third-party binary is not licensed under the project's GPL-3.0 by virtue of
+being included here. Ensure you have the copyright holder's permission before
+redistributing it. See the [official ScriptHookRDR2 site](https://www.dev-c.com/rdr2/scripthookrdr2/).

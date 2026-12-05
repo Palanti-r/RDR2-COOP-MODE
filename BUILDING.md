@@ -50,9 +50,9 @@ To bundle only your own copy of the pinned ASI loader, run:
 python3 tools/CharacterPicker/build-package.py --dinput8 '/path/to/dinput8(2).dll'
 ```
 
-This produces `dist/RDR2-Coop-Settings-Local.zip` containing `RDR2-Coop/dinput8.dll` regardless of the input filename. A compatible `ScriptHookRDR2.dll` is still required separately. The public build does not use this option.
+This produces `dist/RDR2-Coop-Settings-Local.zip` containing `RDR2-Coop/dinput8.dll` regardless of the input filename. A compatible `ScriptHookRDR2.dll` is still required separately. The standard build instead uses the checksum-pinned `third_party/scripthook/dinput8.dll` already in this repository.
 
-The public Windows copy-to-game package requires users to obtain a compatible ScriptHookRDR2 separately. It no longer includes the Windows setup EXE.
+The standard Windows copy-to-game package includes the ASI loader; users must still obtain a compatible ScriptHookRDR2.dll separately. It no longer includes the Windows setup EXE.
 For a local personal-use ZIP, place your separately obtained `dinput8.dll`
 and `ScriptHookRDR2.dll` together in a directory outside the repository:
 

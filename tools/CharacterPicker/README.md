@@ -6,7 +6,7 @@ Use `RDR2CoopCharacterPicker.exe` to set up a guest or host connection, and edit
 
 Open the [Build Windows settings app workflow](https://github.com/Palanti-r/rdr2-coop/actions/workflows/build-settings.yml), choose a successful run, and download **RDR2-Coop-Settings.zip** under **Artifacts**. The workflow runs on pushes to `master`. You can also start it with **Run workflow**.
 
-Extract the ZIP, open `RDR2-Coop/`, and copy `RDR2Coop.asi`, the complete `RDR2Coop/` directory, `RDR2CoopCharacterPicker.exe` and its `.exe.config` beside `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. No separate setup EXE is included. Install a game-compatible ScriptHookRDR2 separately if needed. Follow `README-SETTINGS.txt` and `README-WINDOWS.txt` for upgrade, backup and legacy-loader precautions. Open the picker in the game folder; it uses .NET Framework 4.8.
+Extract the ZIP, open `RDR2-Coop/`, and copy `dinput8.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` directory, `RDR2CoopCharacterPicker.exe` and its `.exe.config` beside `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. No separate setup EXE is included. Install a game-compatible ScriptHookRDR2 separately if needed. Follow `README-SETTINGS.txt` and `README-WINDOWS.txt` for upgrade, backup and legacy-loader precautions. Open the picker in the game folder; it uses .NET Framework 4.8.
 
 ## Build the ZIP locally
 
@@ -22,7 +22,7 @@ Place `RDR2CoopCharacterPicker.exe` next to `RDR2.exe` to find the installed INI
 
 ### Personal all-in-one Windows ZIP
 
-To include just your own ASI loader, use `python3 tools/CharacterPicker/build-package.py --dinput8 '/path/to/dinput8.dll'`. The local ZIP includes it as `RDR2-Coop/dinput8.dll`; obtain compatible `ScriptHookRDR2.dll` separately. The public ZIP is unchanged.
+To include just your own ASI loader, use `python3 tools/CharacterPicker/build-package.py --dinput8 '/path/to/dinput8.dll'`. The local ZIP includes it as `RDR2-Coop/dinput8.dll`; obtain compatible `ScriptHookRDR2.dll` separately. The standard ZIP includes the repository's checksum-pinned `dinput8.dll`.
 
 Both Windows builds embed the repository's [complete model table](Data/metapeds.ymt) in `RDR2CoopCharacterPicker.exe`. The table contains 23 playable NPC guest profiles, including Sadie Adler. The installer offers 22 NPCs. Reverend Swanson is excluded after a reported gameplay failure, and Micah Bell uses stock NPC settings. In the game's **Character → [character name] → Clothes / cycle outfits** submenu you can preview the outfits each guest model exposes.
 

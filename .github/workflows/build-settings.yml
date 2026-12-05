@@ -47,17 +47,6 @@ jobs:
           archive: false
           if-no-files-found: error
 
-      - name: Build optional repository ASI-loader package
-        if: ${{ github.event.repository.private && hashFiles('third_party/scripthook/dinput8.dll') != '' }}
-        run: python3 tools/CharacterPicker/build-package.py --dinput8 third_party/scripthook/dinput8.dll
-
-      - name: Upload optional ASI-loader package
-        if: ${{ github.event.repository.private && hashFiles('third_party/scripthook/dinput8.dll') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: dist/RDR2-Coop-Settings-Local.zip
-          archive: false
-          if-no-files-found: error
 
   publish:
     needs: build
