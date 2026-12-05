@@ -44,6 +44,14 @@ If restore reports `NU1301` or `NU1900`, check that your build computer can reac
 
 ### Personal-use Windows ZIP with ScriptHookRDR2
 
+To bundle only your own copy of the pinned ASI loader, run:
+
+```sh
+python3 tools/CharacterPicker/build-package.py --dinput8 '/path/to/dinput8(2).dll'
+```
+
+This produces `dist/RDR2-Coop-Settings-Local.zip` containing `RDR2-Coop/dinput8.dll` regardless of the input filename. A compatible `ScriptHookRDR2.dll` is still required separately. The public build does not use this option.
+
 The public Windows copy-to-game package requires users to obtain a compatible ScriptHookRDR2 separately. It no longer includes the Windows setup EXE.
 For a local personal-use ZIP, place your separately obtained `dinput8.dll`
 and `ScriptHookRDR2.dll` together in a directory outside the repository:

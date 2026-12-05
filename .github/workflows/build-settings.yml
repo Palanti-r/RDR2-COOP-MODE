@@ -31,6 +31,9 @@ jobs:
           path: build/RDR2-Coop-Windows-*.zip
           key: rdr2coop-windows-base-${{ hashFiles('tools/CharacterPicker/build-package.py') }}
 
+      - name: Test Windows packaging options
+        run: python3 tools/CharacterPicker/test_build_package.py
+
       - name: Build and verify the full Windows package
         run: python3 tools/CharacterPicker/build-package.py
 

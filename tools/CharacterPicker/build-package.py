@@ -113,10 +113,22 @@ def write_package(base, output, replacements, additions):
               f"{len(additions)} additions; omitted the two setup files.")
 
 
+DINPUT8_SHA256 = "956fb3765572d00f6c08bcae11e9856a00a68107464a87b6ccc6c1ffed46b88a"
+
+
+def local_dinput8(path):
+    """Accept an individually supplied, checksum-pinned ASI loader."""
+    path = path.resolve()
+    if not path.is_file():
+        raise SystemExit(f"Missing local ASI loader: {path}")
+    verify_sha256(path, DINPUT8_SHA256)
+    return {"dinput8.dll": path}
+
+
 def local_scripthook_files(directory):
     """Include the supplied runtime only in a local, personal-use package."""
     files = {
-        "dinput8.dll": "956fb3765572d00f6c08bcae11e9856a00a68107464a87b6ccc6c1ffed46b88a",
+        "dinput8.dll": DINPUT8_SHA256,
         "ScriptHookRDR2.dll": "3ac29fbe8c92b664e358f7d4f0af2ec9f1ca674885975087ef76bd98bf972a4c",
     }
     result = {}
@@ -143,7 +155,7 @@ def personal_character_inputs(directory):
     return loader, setup_files
 
 
-def build_package(scripthook_dir=None, character_mods_dir=None):
+def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     picker_config = "Release"
     picker_args = []
     setup_files = {}
@@ -151,7 +163,9 @@ def build_package(scripthook_dir=None, character_mods_dir=None):
         loader, setup_files = personal_character_inputs(character_mods_dir)
         picker_config = "Personal"
         picker_args = ["--no-incremental", f"-p:PersonalLmlArchive={loader}"]
-    local_files = local_scripthook_files(scripthook_dir) if scripthook_dir else {}
+    if scripthook_dir and dinput8:
+        raise SystemExit("Use either --scripthook-dir or --dinput8, not both.")
+    local_files = local_scripthook_files(scripthook_dir) if scripthook_dir else local_dinput8(dinput8) if dinput8 else {}
     base = prepare_base()
     prepare_legacy_reference(base)
     for target in ("net9.0", "net48"):
@@ -204,9 +218,12 @@ def build_package(scripthook_dir=None, character_mods_dir=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scripthook-dir", type=Path,
+    hooks = parser.add_mutually_exclusive_group()
+    hooks.add_argument("--scripthook-dir", type=Path,
                         help="Directory with the pinned ScriptHookRDR2.dll and dinput8.dll for a personal-use ZIP")
+    hooks.add_argument("--dinput8", type=Path,
+                       help="Path to the pinned dinput8 DLL for a personal-use ZIP (ScriptHookRDR2.dll still required separately)")
     parser.add_argument("--character-mods-dir", type=Path,
                         help="Folder with the original LML Beta 11 ZIP to embed in a personal-use picker")
     args = parser.parse_args()
-    build_package(args.scripthook_dir, args.character_mods_dir)
+    build_package(args.scripthook_dir, args.character_mods_dir, args.dinput8)

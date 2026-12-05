@@ -22,6 +22,8 @@ Place `RDR2CoopCharacterPicker.exe` next to `RDR2.exe` to find the installed INI
 
 ### Personal all-in-one Windows ZIP
 
+To include just your own ASI loader, use `python3 tools/CharacterPicker/build-package.py --dinput8 '/path/to/dinput8.dll'`. The local ZIP includes it as `RDR2-Coop/dinput8.dll`; obtain compatible `ScriptHookRDR2.dll` separately. The public ZIP is unchanged.
+
 Both Windows builds embed the repository's [complete model table](Data/metapeds.ymt) in `RDR2CoopCharacterPicker.exe`. The table contains 23 playable NPC guest profiles, including Sadie Adler. The installer offers 22 NPCs. Reverend Swanson is excluded after a reported gameplay failure, and Micah Bell uses stock NPC settings. In the game's **Character → [character name] → Clothes / cycle outfits** submenu you can preview the outfits each guest model exposes.
 
 To also embed Lenny's Mod Loader in a personal picker, put the original `lml_rdr_beta_11.zip` in a folder and run `python3 tools/CharacterPicker/build-package.py --character-mods-dir <folder>`. Optionally include `ScriptHookRDR2_1.0.1491.17.zip` for manual extraction of its bin files when compatible with your game. The personal output is `dist/RDR2-Coop-Settings-Local.zip`. On a PC with co-op installed, you can run that package's picker EXE on its own.
