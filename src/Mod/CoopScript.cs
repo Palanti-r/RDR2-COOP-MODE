@@ -97,6 +97,7 @@ namespace RDR2Coop.Mod
         readonly GuestModelTransition _guestModelTransition = new GuestModelTransition();
         readonly GuestOutfitRecovery _guestOutfitRecovery = new GuestOutfitRecovery();
         readonly GuestDefaultOutfit _guestDefaultOutfit = new GuestDefaultOutfit();
+        readonly GuestOutfitSelection _guestOutfitSelection = new GuestOutfitSelection();
         long _nextGuestOutfitCheckMs;
         long _outfitPublishAfter;
         readonly GuestBathGuard _guestWardrobeGuard = new GuestBathGuard();
@@ -517,6 +518,7 @@ namespace RDR2Coop.Mod
         {
             _cutscenes.Reset("session cleared");
             _guestDefaultOutfit.Clear();
+            _guestOutfitSelection.Clear();
             _browser?.CloseMoney();
             _liveDebug.Release();
             PickList.Close();
@@ -1702,9 +1704,13 @@ namespace RDR2Coop.Mod
             bool Wear(int preset)
             {
                 if (!Safe() || !GuestOutfitRecovery.CanWearModel(ENTITY.GET_ENTITY_MODEL(handle), model,
-                        MISC.GET_HASH_KEY(_guestCharacter), CharacterPolicy.NeedsDefaultOutfit(modelName))
-                    || !WardrobePreview.TryEquip(handle, preset, CharacterPolicy.NeedsCleanOutfit(modelName))) return false;
+                        MISC.GET_HASH_KEY(_guestCharacter), CharacterPolicy.NeedsDefaultOutfit(modelName))) return false;
+                var previous = Looks.Capture(handle);
+                if (!WardrobePreview.TryEquip(handle, preset, CharacterPolicy.NeedsCleanOutfit(modelName))) return false;
+                _guestOutfitSelection.Choose(model, preset, previous.Tags.Count > 0 ? previous.Signature() : 0u, _clock.ElapsedMilliseconds);
                 _guestDefaultOutfit.Clear(); // explicit outfit choice supersedes pending default
+                _guestOutfitRecovery.Reset();
+                _networkLog.Write($"component=mod event=guest_outfit_selected model={model:X8} preset={preset}");
                 _outfitPublishAfter = _clock.ElapsedMilliseconds + 2000;
                 _lastLookCheck = long.MinValue / 2;
                 _lookSender.Resend();
@@ -1734,7 +1740,9 @@ namespace RDR2Coop.Mod
                 return;
             }
 
-            _guestDefaultOutfit.Request(CharacterPolicy.NeedsDefaultOutfit(model) ? MISC.GET_HASH_KEY(model) : 0u);
+            uint selectedModel = CharacterPolicy.NeedsDefaultOutfit(model) ? MISC.GET_HASH_KEY(model) : 0u;
+            _guestOutfitSelection.KeepOnly(selectedModel);
+            _guestDefaultOutfit.Request(selectedModel, _guestOutfitSelection.PresetFor(selectedModel));
             _nextGuestCharacterReadMs = 0;
             _nextGuestCharacterAttemptMs = 0;
             Say("Selected: " + name + ". Applies in guest free roam.");
@@ -1766,7 +1774,9 @@ namespace RDR2Coop.Mod
             selected = CharacterPolicy.GuestModel(selected);
             if (string.Equals(selected, _guestCharacter, StringComparison.OrdinalIgnoreCase)) return;
             _guestCharacter = selected;
-            _guestDefaultOutfit.Request(CharacterPolicy.NeedsDefaultOutfit(selected) ? MISC.GET_HASH_KEY(selected) : 0u);
+            uint selectedModel = CharacterPolicy.NeedsDefaultOutfit(selected) ? MISC.GET_HASH_KEY(selected) : 0u;
+            _guestOutfitSelection.KeepOnly(selectedModel);
+            _guestDefaultOutfit.Request(selectedModel, _guestOutfitSelection.PresetFor(selectedModel));
             _nextGuestCharacterAttemptMs = 0;
             DebugLog("Guest character requested: " + selected + ". Waiting for guest free roam.");
         }
@@ -1835,12 +1845,14 @@ namespace RDR2Coop.Mod
             if (_guestWardrobeGuard.Observe(wardrobe, now))
             {
                 WriteAppearanceDiagnostic(wardrobe ? "wardrobe_started" : "wardrobe_ended", Game.Player.Character);
-                if (!wardrobe) { _lastLookCheck = long.MinValue / 2; _lookSender.Resend(); }
+                if (wardrobe) _guestOutfitSelection.Clear(); // native wardrobe takes ownership
+                else { _lastLookCheck = long.MinValue / 2; _lookSender.Resend(); }
             }
             bool barber = Activities.BarberRunning;
             if (_guestBarberGuard.Observe(barber, now))
             {
                 WriteAppearanceDiagnostic(barber ? "barber_started" : "barber_ended", Game.Player.Character);
+                if (barber) _guestOutfitSelection.SuspendLookGuard();
                 _nextBarberDiagnosticMs = now + 2000;
                 if (!barber)
                 {
@@ -1859,6 +1871,7 @@ namespace RDR2Coop.Mod
             if (changed)
             {
                 WriteAppearanceDiagnostic(running ? "bath_started" : "bath_ended", Game.Player.Character);
+                if (running) _guestOutfitSelection.SuspendLookGuard();
                 _nextBathDiagnosticMs = now + 2000;
                 if (!running)
                 {
@@ -1911,6 +1924,7 @@ namespace RDR2Coop.Mod
             _networkLog?.Write($"component=mod event=guest_model_guard_released reason={reason} restored={restored} desired_restored={restoredDesired} original={_guestModelLease.Original:X8}");
             _guestModelLease.Clear();
             _guestDefaultOutfit.Clear();
+            _guestOutfitSelection.Clear();
             _guestOutfitRecovery.Reset();
             _lastAppliedGuestModel = 0;
         }
@@ -1947,7 +1961,7 @@ namespace RDR2Coop.Mod
                 // Never overwrite clothing already provided by the game.
                 if (before != 0) return false;
                 string method;
-                int preset = CharacterPolicy.DefaultOutfitPreset;
+                int preset = _guestOutfitSelection.PresetFor(model);
                 if (GuestOutfitRecovery.ValidPreset(preset, presets))
                 {
                     Function.Call(0x77FF8D35EEC6BBC4UL, handle, preset, false);
@@ -1998,18 +2012,19 @@ namespace RDR2Coop.Mod
                 // outfit itself can prevent readiness. The stable native model
                 // and a valid preset count are required by the one-shot policy.
                 int presets = safe ? WardrobePreview.Presets(ped.Handle) : 0;
+                int preset = _guestDefaultOutfit.Preset;
                 var decision = _guestDefaultOutfit.Observe(ped.Handle, model, safe, presets, now);
                 if (decision == GuestDefaultOutfit.Decision.Equip)
                 {
                     try
                     {
                         int before = PED._GET_NUM_COMPONENTS_IN_PED(ped.Handle);
-                        bool equipped = WardrobePreview.TryEquip(ped.Handle, CharacterPolicy.DefaultOutfitPreset, clean);
+                        bool equipped = WardrobePreview.TryEquip(ped.Handle, preset, clean);
                         _outfitPublishAfter = now + 2000;
                         _lastLookCheck = long.MinValue / 2;
                         _lookSender.Resend();
                         _guestOutfitRecovery.Reset();
-                        _networkLog.Write($"component=mod event=guest_default_outfit model={model:X8} preset=0 presets={presets} clean={clean} components_before={before} components_after={PED._GET_NUM_COMPONENTS_IN_PED(ped.Handle)} requested={equipped}");
+                        _networkLog.Write($"component=mod event=guest_default_outfit model={model:X8} preset={preset} presets={presets} clean={clean} components_before={before} components_after={PED._GET_NUM_COMPONENTS_IN_PED(ped.Handle)} requested={equipped}");
                         if (!equipped) ReportGuestCharacter("Default outfit unavailable.");
                     }
                     catch (Exception ex)
@@ -2026,6 +2041,26 @@ namespace RDR2Coop.Mod
                 return;
             }
             int count = safe ? PED._GET_NUM_COMPONENTS_IN_PED(ped.Handle) : -1;
+            uint signature = 0;
+            if (safe && count > 0 && _guestOutfitSelection.HasSelection(model)
+                && PED.IS_PED_READY_TO_RENDER(ped.Handle))
+            {
+                var look = Looks.Capture(ped.Handle);
+                if (look.Tags.Count > 0) signature = look.Signature();
+            }
+            if (_guestOutfitSelection.ShouldRestore(model, safe, signature, now))
+            {
+                int preset = _guestOutfitSelection.PresetFor(model);
+                if (WardrobePreview.TryEquip(ped.Handle, preset, CharacterPolicy.NeedsCleanOutfit(_guestCharacter)))
+                {
+                    _outfitPublishAfter = now + 2000;
+                    _lastLookCheck = long.MinValue / 2;
+                    _lookSender.Resend();
+                    _guestOutfitRecovery.Reset();
+                    _networkLog.Write($"component=mod event=guest_outfit_restored model={model:X8} preset={preset}");
+                    return;
+                }
+            }
             if (!_guestOutfitRecovery.ShouldRepair(ped.Handle, MISC.GET_HASH_KEY(_guestCharacter), safe, count, now)) return;
             _networkLog.Write($"component=mod event=guest_outfit_recovery model={MISC.GET_HASH_KEY(_guestCharacter):X8} components={count}");
             InitializeGuestOutfit(ped, MISC.GET_HASH_KEY(_guestCharacter));
@@ -2067,7 +2102,7 @@ namespace RDR2Coop.Mod
                 _guestOutfitRecovery.Reset();
                 // The new ped may contain incompatible inherited components.
                 // Apply the same model-specific default as the Clothes menu, once.
-                _guestDefaultOutfit.Request(CharacterPolicy.NeedsDefaultOutfit(_guestCharacter) ? model : 0u);
+                _guestDefaultOutfit.Request(CharacterPolicy.NeedsDefaultOutfit(_guestCharacter) ? model : 0u, _guestOutfitSelection.PresetFor(model));
                 _lastSendMs = long.MinValue / 2;
                 _lastLookCheck = long.MinValue / 2;
                 _lookSender.Resend();

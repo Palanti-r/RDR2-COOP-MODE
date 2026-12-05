@@ -111,6 +111,7 @@ static partial class NetTests
         Run("guest model changes survive relay forwarding", GuestModelRelay);
         Run("NPC outfit recovery waits for safe persistent empty components", GuestOutfitRecoveryRules);
         Run("selected NPC default outfit: once per selection, safe stable ped and native preset", GuestDefaultOutfitRules);
+        Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
         Run("NPC reload recovery waits for a stalled reload and rejects changed weapon or ammo", GuestReloadRecoveryRules);
         Run("native reload list accepts explicitly configured NPC guests", GuestNativeReloadModels);
         foreach (var guest in CharacterPolicy.Guests)
@@ -2171,6 +2172,31 @@ static partial class NetTests
         Check(!outfit.PendingFor(100) && outfit.PendingFor(200), "new selection supersedes old");
         outfit.Clear();
         Check(!outfit.PendingFor(200), "manual wear or disconnect cancels request");
+    }
+
+    static void GuestOutfitSelectionRules()
+    {
+        var selection = new GuestOutfitSelection();
+        Check(selection.PresetFor(11) == 0, "default before choice");
+        selection.Choose(11, 3, 100, 0);
+        Check(selection.PresetFor(11) == 3 && selection.PresetFor(22) == 0, "model-specific preset");
+        var request = new GuestDefaultOutfit();
+        request.Request(11, selection.PresetFor(11));
+        Check(request.Preset == 3, "recovery uses chosen outfit");
+        Check(request.Observe(1, 11, true, 4, 0) == GuestDefaultOutfit.Decision.Wait, "settle");
+        Check(request.Observe(1, 11, true, 4, 500) == GuestDefaultOutfit.Decision.Equip, "chosen preset available");
+        Check(!selection.ShouldRestore(11, true, 100, 500), "not before observed change");
+        Check(!selection.ShouldRestore(11, true, 200, 2000), "selected look observed");
+        Check(!selection.ShouldRestore(11, true, 300, 3000), "unrelated change not reset");
+        Check(!selection.ShouldRestore(11, true, 100, 5000), "reset dwell");
+        Check(!selection.ShouldRestore(11, false, 100, 6000), "unsafe cancels dwell");
+        Check(!selection.ShouldRestore(11, true, 100, 7000), "settle again");
+        Check(selection.ShouldRestore(11, true, 100, 8000), "known previous outfit restored");
+        Check(!selection.ShouldRestore(11, true, 100, 14000), "no repeated writes without visible change");
+        selection.SuspendLookGuard();
+        Check(!selection.ShouldRestore(11, true, 100, 15000) && selection.PresetFor(11) == 3, "grooming disables signature guard");
+        selection.KeepOnly(22);
+        Check(!selection.HasSelection(11) && selection.PresetFor(11) == 0, "new character resets preference");
     }
 
     static void GuestOutfitRecoveryRules()
