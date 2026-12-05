@@ -27,7 +27,7 @@ known address's Hello is answered with its Welcome again (the keepalive while a
 game is paused). The server stamps the sender id on every packet it forwards.
 
   python3 relay.py --password-file password.txt [--port 27460] [--bind 0.0.0.0]
-                   [--name "Room name"] [--public --list-server URL]
+                   [--name "Room name"] [--public --list-server URL --public-ip IPv4]
 
 --public lists the room in the in-game server browser's online list (it
 re-announces every minute and drops off a few minutes after the relay stops).
@@ -35,6 +35,7 @@ re-announces every minute and drops off a few minutes after the relay stops).
 Python 3.6+, no other dependencies; Linux, Windows or macOS. See README-SERVER.md.
 """
 import argparse
+import ipaddress
 import hashlib
 import hmac
 import json
@@ -255,17 +256,17 @@ def write_status(path, relay, empty_since, now):
     os.replace(tmp, path)
 
 
-def serve(port, password, bind="0.0.0.0", name="RDR2 Co-op server", list_server=None, status_file=None):
+def serve(port, password, bind="0.0.0.0", name="RDR2 Co-op server", list_server=None, status_file=None, public_ip=None):
     relay = Relay(password, log=lambda m: print(time.strftime("%H:%M:%S"), m, flush=True), name=name)
     stop = threading.Event()
     if list_server:   # player counts are read without a lock: a stale count for a minute is fine
-        threading.Thread(target=keep_listed, args=(list_server, name, port, relay, stop), daemon=True).start()
+        threading.Thread(target=keep_listed, args=(list_server, name, port, relay, stop, public_ip), daemon=True).start()
     try:
         run(relay, port, bind, status_file)
     finally:
         stop.set()
         if list_server:
-            announce(list_server, "/v1/remove", {"port": port})
+            announce(list_server, "/v1/remove", listing_address({"port": port}, public_ip))
 
 
 def run(relay, port, bind, status_file=None):
@@ -316,11 +317,27 @@ def announce(list_server, path, body):
         return str(e)
 
 
-def keep_listed(list_server, name, port, relay, stop):
+def listing_address(body, public_ip=None):
+    """Supply IPv4 when the registry HTTP connection uses IPv6."""
+    return dict(body, ipv4=public_ip) if public_ip else body
+
+
+def public_ipv4(value):
+    try:
+        address = ipaddress.IPv4Address(value)
+    except ipaddress.AddressValueError:
+        raise argparse.ArgumentTypeError("expected a public IPv4 address")
+    if not address.is_global or address.is_multicast or address.is_reserved:
+        raise argparse.ArgumentTypeError("expected a globally routable IPv4 address")
+    return str(address)
+
+
+def keep_listed(list_server, name, port, relay, stop, public_ip=None):
     last = ""
     while True:
-        err = announce(list_server, "/v1/announce", {"name": name, "port": port, "players": len(relay.players),
-                                                      "max": MAX_PLAYERS, "version": VERSION, "hasPassword": bool(relay.key)})
+        body = {"name": name, "port": port, "players": len(relay.players),
+                "max": MAX_PLAYERS, "version": VERSION, "hasPassword": bool(relay.key)}
+        err = announce(list_server, "/v1/announce", listing_address(body, public_ip))
         if err != last:
             print(time.strftime("%H:%M:%S"), f"listed online as '{name}'" if err is None else f"couldn't list online: {err}", flush=True)
             last = err
@@ -334,19 +351,22 @@ def main():
     ap.add_argument("--bind", default="0.0.0.0", help="address to listen on (default: all)")
     ap.add_argument("--name", default="RDR2 Co-op server", help="room name in the server browser")
     ap.add_argument("--public", action="store_true", help="list the room in the online server browser")
+    ap.add_argument("--public-ip", type=public_ipv4, help="relay public IPv4 for registry announcements over IPv6; requires --public")
     ap.add_argument("--list-server", default=DEFAULT_LIST_SERVER, help="online room list URL")
     ap.add_argument("--status-file", help="write who's in the room to this JSON file every few seconds")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--password")
     g.add_argument("--password-file")
     a = ap.parse_args()
+    if a.public_ip and not a.public:
+        ap.error("--public-ip requires --public")
     password = a.password if a.password is not None else open(a.password_file).read().strip()
     if not password:
         sys.exit("empty password")
     if a.public and not a.list_server:
         sys.exit("--public needs --list-server URL (the online room list)")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # service stop: still leave the online list
-    serve(a.port, password, a.bind, a.name, a.list_server if a.public else None, a.status_file)
+    serve(a.port, password, a.bind, a.name, a.list_server if a.public else None, a.status_file, a.public_ip)
 
 
 if __name__ == "__main__":

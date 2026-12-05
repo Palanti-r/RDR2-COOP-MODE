@@ -3,6 +3,9 @@ import hashlib
 import hmac
 import struct
 import unittest
+from unittest.mock import patch
+import argparse
+import threading
 
 import relay as R
 
@@ -284,3 +287,28 @@ class RelayTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class PublicListingTest(unittest.TestCase):
+    def test_validate_public_ipv4(self):
+        self.assertEqual(R.public_ipv4("144.31.11.144"), "144.31.11.144")
+        for value in ("::1", "127.0.0.1", "192.168.1.1", "100.64.0.1", "224.0.0.1", "0.0.0.0", "not-an-ip"):
+            with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError):
+                R.public_ipv4(value)
+
+    def test_announce_explicit_ipv4(self):
+        stop = threading.Event()
+        stop.set()
+        with patch.object(R, "announce", return_value=None) as announce:
+            R.keep_listed("https://registry.example", "room", 27460, R.Relay("pw"), stop, "144.31.11.144")
+        body = announce.call_args[0][2]
+        self.assertEqual(body["ipv4"], "144.31.11.144")
+        self.assertEqual(body["version"], R.VERSION)
+        self.assertTrue(body["hasPassword"])
+
+    def test_remove_explicit_ipv4(self):
+        with patch.object(R.threading, "Thread"), patch.object(R, "run"), patch.object(R, "announce") as announce:
+            R.serve(27460, "pw", list_server="https://registry.example", public_ip="144.31.11.144")
+        announce.assert_called_once_with("https://registry.example", "/v1/remove", {"port": 27460, "ipv4": "144.31.11.144"})
+
+    def test_default_listing_unchanged(self):
+        self.assertEqual(R.listing_address({"port": 27460}), {"port": 27460})

@@ -23,6 +23,11 @@ Players on the same network find it in the in-game server browser (F10 twice).
 in the browser's online list (anyone can see it and its address; they still
 need the password).
 
+For a dual-stack VPS whose registry HTTPS requests travel over IPv6, add
+`--public-ip YOUR_PUBLIC_IPV4` alongside `--public`. This supplies the public
+IPv4 in registration, refresh and removal requests. Use only your own publicly
+routable address; the relay still requires working inbound UDP connectivity.
+
 It listens on UDP port 27460 (`--port` to change it). Leave the window open
 while you play. Works on Linux, Windows and macOS.
 
