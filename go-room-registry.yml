@@ -1,0 +1,27 @@
+name: Go room registry
+on:
+  push:
+    paths:
+      - 'room-registry/**'
+      - '.github/workflows/go-room-registry.yml'
+  pull_request:
+    paths:
+      - 'room-registry/**'
+      - '.github/workflows/go-room-registry.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: room-registry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: room-registry/go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./...
