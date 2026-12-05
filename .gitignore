@@ -1,5 +1,6 @@
 lib/
 dist/
+.idea
 build/
 *.exe
 vendor/
