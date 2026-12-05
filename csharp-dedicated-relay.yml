@@ -1,0 +1,42 @@
+name: C# dedicated relay
+
+on:
+  pull_request:
+    paths:
+      - 'server-csharp/**'
+      - 'server-csharp-tests/**'
+      - 'src/Net/**'
+      - 'tests/**'
+      - '.github/workflows/csharp-dedicated-relay.yml'
+  push:
+    branches:
+      - feature/csharp-dedicated-relay
+      - master
+    paths:
+      - 'server-csharp/**'
+      - 'server-csharp-tests/**'
+      - 'src/Net/**'
+      - 'tests/**'
+      - '.github/workflows/csharp-dedicated-relay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build dedicated relay
+        run: dotnet publish server-csharp/RDR2Coop.Server.csproj -c Release -o "$RUNNER_TEMP/relay"
+      - name: Test standalone server
+        run: dotnet run --project server-csharp-tests/RDR2Coop.Server.Tests.csproj -c Release
+      - name: Existing game clients against Python, built-in and standalone C# relays
+        run: |
+          export RDR2COOP_CSHARP_RELAY="$RUNNER_TEMP/relay/RDR2Coop.Server"
+          dotnet run --project tests/NetTests.csproj -c Release
