@@ -33,6 +33,20 @@ class PersonalLoaderTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 builder.local_dinput8(path)
 
+    def test_repository_runtime_pair(self):
+        files = builder.local_scripthook_files(builder.ROOT / "third_party" / "scripthook")
+        self.assertEqual(set(files), {"dinput8.dll", "ScriptHookRDR2.dll"})
+        with tempfile.TemporaryDirectory() as temp:
+            base, output = Path(temp) / "base.zip", Path(temp) / "out.zip"
+            with ZipFile(base, "w") as z:
+                z.writestr(builder.PACKAGE_ROOT + "VERSION.txt", builder.BASE_VERSION)
+                for name in builder.OMIT_SETUP:
+                    z.writestr(name, b"old setup")
+            builder.write_package(base, output, {}, {builder.PACKAGE_ROOT + n: p for n, p in files.items()})
+            with ZipFile(output) as z:
+                for name, path in files.items():
+                    self.assertEqual(z.read(builder.PACKAGE_ROOT + name), path.read_bytes())
+
     def test_missing_loader(self):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaises(SystemExit):

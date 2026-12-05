@@ -6,8 +6,8 @@ No separate setup executable is needed.
    folder. Back up your game saves, existing co-op files and settings.
 2. Install ScriptHookRDR2 if not already present: obtain a game-compatible
    version from https://www.dev-c.com/rdr2/scripthookrdr2/ and put its
-   dinput8.dll and ScriptHookRDR2.dll beside RDR2.exe. The standard and personal packages may
-   contain the separately obtained DLLs or an original ScriptHook ZIP;
+   dinput8.dll and ScriptHookRDR2.dll beside RDR2.exe. The standard package includes both DLLs; personal packages may
+   include different approved inputs or an original ScriptHook ZIP;
    use its bin files only when compatible. Do not overwrite a working hook
    with an older one.
 3. Copy RDR2Coop.asi, the complete RDR2Coop folder, and

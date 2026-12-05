@@ -26,8 +26,8 @@ supported story characters.
 ## Getting started
 
 1. Download `RDR2-Coop-Settings.zip` from [Releases](https://github.com/Palanti-r/rdr2-coop/releases) or a successful [Windows build](https://github.com/Palanti-r/rdr2-coop/actions/workflows/build-settings.yml).
-2. Close the game and back up your saves and existing co-op files. Extract the archive and copy `dinput8.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` folder, and `RDR2CoopCharacterPicker.exe` with its `.exe.config` into the folder containing `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. See the included `README-WINDOWS.txt` for safe updates and legacy-loader precautions.
-3. Install a game-compatible `ScriptHookRDR2.dll` from [ScriptHookRDR2](https://www.dev-c.com/rdr2/scripthookrdr2/) if not already present. The settings app requires .NET Framework 4.8. Optional playable NPC profiles require Lenny's Mod Loader (LML).
+2. Close the game and back up your saves and existing co-op files. Extract the archive and copy `dinput8.dll`, `ScriptHookRDR2.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` folder, and `RDR2CoopCharacterPicker.exe` with its `.exe.config` into the folder containing `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. See the included `README-WINDOWS.txt` for safe updates and legacy-loader precautions.
+3. Check that the bundled [ScriptHookRDR2](https://www.dev-c.com/rdr2/scripthookrdr2/) supports your game version; update it if needed. The settings app requires .NET Framework 4.8. Optional playable NPC profiles require Lenny's Mod Loader (LML).
 4. Open the settings EXE, configure **Host** or **Guest**, and click **Save settings**.
 5. Start RDR2 in Story Mode, load a save and press **F10 twice within three seconds** to open the co-op menu. Hosts can start a room; guests can find it in **Games**.
 

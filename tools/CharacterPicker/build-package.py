@@ -126,7 +126,7 @@ def local_dinput8(path):
 
 
 def local_scripthook_files(directory):
-    """Include the supplied runtime only in a local, personal-use package."""
+    """Verify and collect the two pinned ScriptHook runtime files."""
     files = {
         "dinput8.dll": DINPUT8_SHA256,
         "ScriptHookRDR2.dll": "3ac29fbe8c92b664e358f7d4f0af2ec9f1ca674885975087ef76bd98bf972a4c",
@@ -165,8 +165,8 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         picker_args = ["--no-incremental", f"-p:PersonalLmlArchive={loader}"]
     if scripthook_dir and dinput8:
         raise SystemExit("Use either --scripthook-dir or --dinput8, not both.")
-    local_files = (local_scripthook_files(scripthook_dir) if scripthook_dir
-                   else local_dinput8(dinput8 or ROOT / "third_party" / "scripthook" / "dinput8.dll"))
+    local_files = (local_dinput8(dinput8) if dinput8 else
+                   local_scripthook_files(scripthook_dir or ROOT / "third_party" / "scripthook"))
     base = prepare_base()
     prepare_legacy_reference(base)
     for target in ("net9.0", "net48"):
@@ -195,7 +195,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         "LICENSE-FORK.txt": ROOT / "LICENSE",
         "NOTICE-FORK.txt": ROOT / "NOTICE",
     }
-    # The repository ASI loader ships in the standard package. Explicit local
+    # The repository ScriptHook pair ships in the standard package. Explicit local
     # runtime overrides and personal character inputs retain a separate filename.
     if local_files:
         with ZipFile(base) as upstream:

@@ -203,7 +203,7 @@ HELP
   Bugs: a private thread in the Discord's #bug-reports (copied to GitHub for you), or
        https://github.com/BigCheeseThe3st/rdr2-coop/issues (attach scripts/RDR2Coop.log)
 
-Credits: ScriptHookRDR2 by Alexander Blade (ASI loader included in the settings package; ScriptHookRDR2.dll required separately; link above). The
+Credits: ScriptHookRDR2 by Alexander Blade (both DLLs included in the standard settings package; check game compatibility; link above). The
 mod's script API is a port of ScriptHookRDR2DotNet V2 by crosire and Halen84
 (zlib licence, see RDR2Coop\NOTICE.txt), and it ships the .NET runtime
 (Microsoft, MIT, see RDR2Coop\runtime\LICENSE.TXT).
