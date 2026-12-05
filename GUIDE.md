@@ -194,15 +194,15 @@ network settings:
 
 ```ini
 [Net]
-SendHz=60
-WorldHz=30
-SmoothingMs=50
-RetaskMs=100
+SendHz=120
+WorldHz=40
+SmoothingMs=35
+RetaskMs=75
 VehicleMode=glide
 ```
 
 These are the highest supported player and world rate settings, not guaranteed
-measured update rates: sending is driven by the game tick. For lower CPU load
+measured update rates: sending is driven by the game tick, with fractional pacing and no catch-up bursts. At 60 FPS player snapshots cannot exceed 60 Hz. For lower CPU load
 or unstable connections, try 40/20 Hz, 70 ms smoothing and 150 ms retask.
 Existing explicit INI values are respected; update them in the Windows settings
 app or active INI and restart the mod. This profile needs in-game validation.

@@ -152,9 +152,10 @@ namespace RDR2Coop.Mod
         bool _enrageNoticeShown;
         long _lastLookCheck;
         readonly LookSender _lookSender = new LookSender();
-        int _sendEveryMs = 1000 / 60, _smoothingMs = 50;
+        SnapshotCadence _stateCadence = new SnapshotCadence(120);
+        int _smoothingMs = 35;
         uint _seq;
-        long _lastSendMs, _lastTickMs;
+        long _lastTickMs;
 
         public CoopScript()
         {
@@ -314,13 +315,13 @@ namespace RDR2Coop.Mod
             Games.Load(ini);
             TraceOn = ini.Get("Testing", "TraceJoins", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);
 
-            int sendHz = Clamp(ini.Get("Net", "SendHz", 60), 5, 60);
-            int worldHz = Clamp(ini.Get("Net", "WorldHz", 30), 2, 30);
-            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 50), 0, 500);
-            Peds.RetaskEveryMs = Clamp(ini.Get("Net", "RetaskMs", 100), 50, 1000);
+            int sendHz = Clamp(ini.Get("Net", "SendHz", 120), 5, 120);
+            int worldHz = Clamp(ini.Get("Net", "WorldHz", 40), 2, 40);
+            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 35), 0, 500);
+            Peds.RetaskEveryMs = Clamp(ini.Get("Net", "RetaskMs", 75), 50, 1000);
             MirrorWorld.DriveMode = ini.Get("Net", "DriveMode", MirrorWorld.DriveMode);
             MirrorWorld.VehicleMode = ini.Get("Net", "VehicleMode", MirrorWorld.VehicleMode).ToLowerInvariant();
-            _sendEveryMs = 1000 / sendHz;
+            _stateCadence = new SnapshotCadence(sendHz);
             Log($"settings {iniPath} (exists {File.Exists(iniPath)}): name {name}, server {server}:{port}, " +
                 $"prefer host {preferHost}, send {sendHz} Hz, world {worldHz} Hz, smoothing {_smoothingMs} ms, retask {Peds.RetaskEveryMs} ms");
             if (password.Length == 0) Log("no Password set in RDR2Coop.ini; the server will refuse us");
@@ -835,9 +836,8 @@ namespace RDR2Coop.Mod
             }
 
             AimSender.CountShots(me.Handle);
-            if (now - _lastSendMs >= _sendEveryMs)
+            if (_stateCadence.Due(now))
             {
-                _lastSendMs = now;
                 Trace("tick: capture");
                 var s = Capture(me, now);
                 s.Following = owner == myId ? (byte)0 : owner;
@@ -2103,7 +2103,7 @@ namespace RDR2Coop.Mod
                 // The new ped may contain incompatible inherited components.
                 // Apply the same model-specific default as the Clothes menu, once.
                 _guestDefaultOutfit.Request(CharacterPolicy.NeedsDefaultOutfit(_guestCharacter) ? model : 0u, _guestOutfitSelection.PresetFor(model));
-                _lastSendMs = long.MinValue / 2;
+                _stateCadence.Reset();
                 _lastLookCheck = long.MinValue / 2;
                 _lookSender.Resend();
                 _networkLog.Write($"component=mod event=guest_model_guard_active original={_guestModelLease.Original:X8} expected={model:X8} story_model={*saved:X8} desired_model={*desired:X8}");

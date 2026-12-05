@@ -19,7 +19,7 @@ supported story characters.
 - **Story co-op:** host-led mission parties, shared nearby world activity, riding, combat and revives.
 - **Your character, your style:** guest character presets, individual NPC wardrobes and synchronized appearances.
 - **Play together:** emotes, shared satchel item transfers, money gifts, chat and party information.
-- **Smooth synchronization:** default 60 Hz player and 30 Hz world update targets, with adjustable network settings.
+- **Smooth synchronization:** default 120 Hz player and 40 Hz world update targets, with adjustable network settings.
 - **Find your friends:** LAN discovery, public or password-protected rooms and customizable room registry servers.
 - **Windows settings app:** host and guest profiles, key bindings, visuals and local diagnostics.
 

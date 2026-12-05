@@ -13,6 +13,28 @@ static partial class NetTests
 {
     static int _failed, _passed;
 
+    static void SnapshotCadenceRules()
+    {
+        var cadence = new SnapshotCadence(40);
+        int count = 0;
+        for (int frame = 0; frame < 60; frame++)
+            if (cadence.Due(frame * 1000L / 60)) count++;
+        Check(count == 40, "40 Hz on uneven 60 FPS ticks: " + count);
+        cadence = new SnapshotCadence(120);
+        count = 0;
+        for (int frame = 0; frame < 60; frame++)
+            if (cadence.Due(frame * 1000L / 60)) count++;
+        Check(count == 60, "one snapshot per tick at 60 FPS");
+        Check(cadence.Due(5000) && !cadence.Due(5000), "no catch-up burst after stall");
+        cadence.Reset();
+        Check(cadence.Due(5000), "reset permits immediate snapshot");
+        cadence = new SnapshotCadence(120);
+        count = 0;
+        for (int frame = 0; frame < 240; frame++)
+            if (cadence.Due(frame * 1000L / 240)) count++;
+        Check(count == 120, "120 Hz on 240 FPS ticks: " + count);
+    }
+
     static int Main()
     {
         Run("state packet round trip", StateRoundTrip);
@@ -109,6 +131,7 @@ static partial class NetTests
         Run("guest model lease: delayed restore, reconnect cancellation, host override and ownership", GuestModelLeaseRules);
         Run("guest model: vanilla transition waits for both globals and player handle", GuestModelTransitionRules);
         Run("guest model changes survive relay forwarding", GuestModelRelay);
+        Run("fractional snapshot cadence and no catch-up bursts", SnapshotCadenceRules);
         Run("NPC outfit recovery waits for safe persistent empty components", GuestOutfitRecoveryRules);
         Run("selected NPC default outfit: once per selection, safe stable ped and native preset", GuestDefaultOutfitRules);
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
@@ -2699,10 +2722,10 @@ static partial class NetTests
             Check(ini.Get("Coop", "Port", 0) == 27460, "port");
             Check(ini.Get("Coop", "AppearAs", "fallback") == "fallback", "empty value falls back");
             Check(ini.Get("Keys", "ShowStatus", "x") == "F10", "second section");
-            Check(ini.Get("Net", "SendHz", 0) == 60, "maximum player sync default");
-            Check(ini.Get("Net", "WorldHz", 0) == 30, "maximum world sync default");
-            Check(ini.Get("Net", "SmoothingMs", 0) == 50, "quality smoothing default");
-            Check(ini.Get("Net", "RetaskMs", 0) == 100, "quality retask default");
+            Check(ini.Get("Net", "SendHz", 0) == 120, "maximum player sync default");
+            Check(ini.Get("Net", "WorldHz", 0) == 40, "maximum world sync default");
+            Check(ini.Get("Net", "SmoothingMs", 0) == 35, "quality smoothing default");
+            Check(ini.Get("Net", "RetaskMs", 0) == 75, "quality retask default");
             Check(ini.Get("Net", "VehicleMode", "") == "glide", "vehicle glide preserved");
             Check(ini.Get("Keys", "Ping", "") == "" && ini.Get("Convenience", "Ping", "") == "", "retired gameplay ping settings absent");
             foreach (var pair in new[] { ("EmoteMenu", "F1"), ("CoopSatchel", "F2"), ("GiveMoney", "F3"), ("NameHighlight", "F4"), ("PartyList", "F5"), ("Revive", "F7"), ("TeleportToPartner", "F9"), ("ShowStatus", "F10"), ("Nemeses", "F11"), ("Scoreboard", "F12") })

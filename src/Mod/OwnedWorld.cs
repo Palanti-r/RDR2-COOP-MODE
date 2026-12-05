@@ -13,9 +13,8 @@ namespace RDR2Coop.Mod
     sealed class OwnedWorld
     {
         readonly EntityIds _ids = new EntityIds();
-        readonly int _intervalMs;
+        readonly SnapshotCadence _cadence;
         uint _seq;
-        long _lastSendMs;
         int _myHorse, _lastMount;
         HashSet<int> _vehicles = new HashSet<int>();
         long _lastCountLogMs;
@@ -32,7 +31,7 @@ namespace RDR2Coop.Mod
         readonly Dictionary<int, long> _lastShotMs = new Dictionary<int, long>();
         readonly HashSet<int> _wasShooting = new HashSet<int>();
 
-        public OwnedWorld(int hz) { _intervalMs = 1000 / Math.Max(1, hz); }
+        public OwnedWorld(int hz) { _cadence = new SnapshotCadence(hz); }
 
         /// <summary>Bubbles: what our mirrors of other games made (copies, their wagons, stand-in drivers, trains),
         /// set each tick. Never ours to send (it would echo back to its owner), never deleted as a stray copy.</summary>
@@ -46,8 +45,8 @@ namespace RDR2Coop.Mod
             CoopScript.Trace("owned: stealth");
             if (MissionProbe.StoryMission) WatchForGuests(followers.Values, now);
             CoopScript.Trace("owned: scan");
-            if (now - _lastSendMs < _intervalMs || followers.Count == 0) return;
-            _lastSendMs = now;
+            if (followers.Count == 0) { _cadence.Reset(); return; }
+            if (!_cadence.Due(now)) return;
 
             var me = Game.Player.Character;
             int meH = me.Handle;

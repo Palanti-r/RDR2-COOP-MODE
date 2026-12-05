@@ -42,7 +42,8 @@ namespace RDR2Coop.Net
             _lastSeq = s.Seq;
             _any = true;
             _buffer.Add(new Entry { ArrivedMs = arrivedMs, State = s });
-            if (_buffer.Count > 32) _buffer.RemoveRange(0, _buffer.Count - 32);
+            // Keep enough history for up to 120 Hz and the configurable 500 ms delay.
+            if (_buffer.Count > 128) _buffer.RemoveRange(0, _buffer.Count - 128);
             return true;
         }
 
