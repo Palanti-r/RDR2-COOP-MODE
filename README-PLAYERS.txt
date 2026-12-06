@@ -3,16 +3,15 @@ RDR2 Co-op - play Red Dead Redemption 2's story with friends (unofficial mod)
 
 You need:
   - RDR2 (Steam, Rockstar Games Launcher or Epic).
-  - ScriptHookRDR2 (https://www.dev-c.com/rdr2/scripthookrdr2/). Most
-    script-mod users have it already; obtain it separately if not.
+  - ScriptHookRDR2. Both runtime DLLs are included in RDR2-Coop-Settings.zip.
   - No .NET to install: the mod brings its own.
   - Nothing else: the host's game runs the co-op server (see PLAYING
     TOGETHER below). A separate server is optional.
 
 INSTALL (Windows and Linux, 5 minutes)
-  1. ScriptHookRDR2 (https://www.dev-c.com/rdr2/scripthookrdr2/): put
-     dinput8.dll and ScriptHookRDR2.dll from its bin folder in the game folder
-     (the one with RDR2.exe).
+  1. For a fresh install, copy dinput8.dll and ScriptHookRDR2.dll from the
+     extracted RDR2-Coop folder to the folder containing RDR2.exe. Keep a
+     newer working ScriptHook installation when updating.
   2. Put RDR2Coop.asi and the RDR2Coop folder from this download in the game
      folder, and scripts\RDR2Coop.ini in the game's scripts folder (make it if
      it isn't there).
@@ -203,7 +202,7 @@ HELP
   Bugs: a private thread in the Discord's #bug-reports (copied to GitHub for you), or
        https://github.com/BigCheeseThe3st/rdr2-coop/issues (attach scripts/RDR2Coop.log)
 
-Credits: ScriptHookRDR2 by Alexander Blade (both DLLs included in the standard settings package; check game compatibility; link above). The
+Credits: ScriptHookRDR2 by Alexander Blade (https://www.dev-c.com/rdr2/scripthookrdr2/). The
 mod's script API is a port of ScriptHookRDR2DotNet V2 by crosire and Halen84
 (zlib licence, see RDR2Coop\NOTICE.txt), and it ships the .NET runtime
 (Microsoft, MIT, see RDR2Coop\runtime\LICENSE.TXT).

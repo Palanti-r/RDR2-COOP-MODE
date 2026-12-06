@@ -4,7 +4,7 @@ Use `RDR2CoopCharacterPicker.exe` to set up a guest or host connection, and edit
 
 ## Download and install
 
-Open the [Build Windows settings app workflow](https://github.com/Palanti-r/rdr2-coop/actions/workflows/build-settings.yml), choose a successful run, and download **RDR2-Coop-Settings.zip** under **Artifacts**. The workflow runs on pushes to `master`. You can also start it with **Run workflow**.
+Open the [Build Windows settings app workflow](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml), choose a successful run, and download **RDR2-Coop-Settings.zip** under **Artifacts**. The workflow runs on pushes to `master`. You can also start it with **Run workflow**.
 
 Extract the ZIP, open `RDR2-Coop/`, and copy `dinput8.dll`, `ScriptHookRDR2.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` directory, `RDR2CoopCharacterPicker.exe` and its `.exe.config` beside `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. No separate setup EXE is included. Check that the bundled ScriptHookRDR2 supports your game version. Follow `README-SETTINGS.txt` and `README-WINDOWS.txt` for upgrade, backup and legacy-loader precautions. Open the picker in the game folder; it uses .NET Framework 4.8.
 

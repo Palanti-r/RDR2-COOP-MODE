@@ -15,8 +15,8 @@ application. **Version: 1.0.0 (protocol 14).**
 The first major fork release is built and tested by GitHub Actions.
 Use matching fork builds on all players and a compatible relay. Protocol 14 deliberately rejects protocol 13 clients and relays; update all peers and dedicated/mock servers together. The packet layout is unchanged.
 
-[Windows builds](https://github.com/Palanti-r/rdr2-coop/actions/workflows/build-settings.yml) ·
-[Fork releases](https://github.com/Palanti-r/rdr2-coop/releases) ·
+[Windows builds](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) ·
+[Fork releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) ·
 [Changelog](CHANGELOG.md) · [Release history](COMMIT_HISTORY.md) ·
 [Issues](https://github.com/Palanti-r/rdr2-coop/issues)
 
@@ -44,10 +44,8 @@ changes and their validation status.
 
 ### Windows — fork settings package
 
-1. Download **RDR2-Coop-Settings.zip** from the fork's
-   [Releases](https://github.com/Palanti-r/rdr2-coop/releases).
-   Development builds are also available from successful runs of the
-   [Build Windows settings app workflow](https://github.com/Palanti-r/rdr2-coop/actions/workflows/build-settings.yml).
+1. Download **RDR2-Coop-Settings.zip** under **Artifacts** on a successful
+   [Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml).
    If a package is unavailable, use the local build instructions below.
 2. Close the game, extract the archive and open its `RDR2-Coop/` directory.
    Copy `RDR2Coop.asi`, the complete `RDR2Coop/` runtime folder,
@@ -55,8 +53,8 @@ changes and their validation status.
    Copy `scripts/RDR2Coop.ini` only if missing; back up existing settings and
    runtime (including its save backups) before updating. See the included
    `README-WINDOWS.txt` for legacy-loader precautions.
-3. If missing, install a compatible ScriptHookRDR2 (`dinput8.dll` and
-   `ScriptHookRDR2.dll`) from its official source. No separate co-op setup EXE.
+3. For a fresh install, copy the included `dinput8.dll` and `ScriptHookRDR2.dll`
+   from the same directory beside `RDR2.exe`. Keep a newer working ScriptHook installation when updating.
 4. Open `RDR2CoopCharacterPicker.exe` in the game folder (requires .NET Framework 4.8).
    For playable NPCs, choose **Install character mods** to install the built-in guest profiles. If prompted for Lenny’s Mod Loader, select its Beta 11 ZIP or unpacked folder.
    Configure Host or Guest, save settings and restart the game.
