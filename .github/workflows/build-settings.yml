@@ -8,6 +8,11 @@ on:
     paths:
       - 'tools/CharacterPicker/**'
       - '.github/workflows/build-settings.yml'
+      - '.github/workflows/prepare-release.yml'
+      - 'tools/windows_release.py'
+      - 'tools/test_windows_release.py'
+      - 'tools/publish-windows-release.sh'
+      - 'VERSION'
   workflow_dispatch:
 
 permissions:
@@ -17,11 +22,37 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      release_version: ${{ steps.release.outputs.version }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
+
+      - name: Test release preparation and publication
+        run: python3 tools/test_windows_release.py
+
+      - name: Identify release version
+        id: release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="$(cat VERSION)"
+            [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Tag does not match VERSION"; exit 1; }
+            python3 tools/windows_release.py notes > /dev/null
+          elif [[ "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
+            previous="$(git show "$BEFORE:VERSION")"
+            version="$(python3 tools/windows_release.py candidate "$previous")"
+          else
+            version=""
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         env:
@@ -77,7 +108,10 @@ jobs:
 
   publish:
     needs: [build, test-uninstall]
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/master' && github.event.head_commit.message == 'Release v1.0.0'))
+    if: github.event_name == 'push' && needs.build.outputs.release_version != ''
+    concurrency:
+      group: publish-windows-v${{ needs.build.outputs.release_version }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -91,38 +125,9 @@ jobs:
         with:
           name: RDR2-Coop-Settings.zip
           path: release-assets
+          skip-decompress: true
 
       - name: Publish verified Windows package
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(tr -d '\r\n' < VERSION)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          tag="v$version"
-          args=()
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            [[ "$GITHUB_REF_NAME" == "$tag" ]] || { echo "Tag does not match VERSION"; exit 1; }
-            args+=(--verify-tag)
-          else
-            [[ "$GITHUB_REF" == refs/heads/master && "$version" == 1.0.0 ]]
-            existing="$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")"
-            if [[ -n "$existing" ]]; then
-              target="$(printf '%s\n' "$existing" | tail -n 1 | cut -f1)"
-              [[ "$target" == "$GITHUB_SHA" ]] || { echo "Existing tag targets a different commit"; exit 1; }
-              args+=(--verify-tag)
-            else
-              args+=(--target "$GITHUB_SHA")
-            fi
-          fi
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite its files."
-            exit 0
-          fi
-          awk -v prefix="## $version " 'index($0,prefix)==1 { active=1; next } /^## / && active { exit } active { print }' CHANGELOG.md > release-notes.txt
-          test -s release-notes.txt
-          package=release-assets/RDR2-Coop-Settings.zip
-          test -s "$package"
-          sha256sum "$package" > release-assets/SHA256SUMS.txt
-          gh release create "$tag" "$package" release-assets/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" "${args[@]}" --title "RDR2 Co-op $version" --notes-file release-notes.txt
+        run: bash tools/publish-windows-release.sh

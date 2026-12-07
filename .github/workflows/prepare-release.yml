@@ -1,0 +1,53 @@
+name: Prepare Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, for example 1.0.1'
+        required: true
+        type: string
+      note:
+        description: 'Optional player-facing note to add to the Unreleased changelog'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require master
+        if: github.ref != 'refs/heads/master'
+        run: echo 'Run this workflow from master.' && exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare release branch
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+          RELEASE_NOTE: ${{ inputs.note }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/windows_release.py prepare "$VERSION_INPUT" --note="$RELEASE_NOTE"
+          version="$(cat VERSION)"
+          branch="release/v$version"
+          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
+          if [[ -n "$tag" ]]; then
+            echo "Tag v$version already exists. Choose a new version."
+            exit 1
+          fi
+          existing="$(git ls-remote --heads origin "refs/heads/$branch")"
+          if [[ -z "$existing" ]]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- VERSION CHANGELOG.md COMMIT_HISTORY.md README.md
+            git commit -m "Prepare Windows release v$version"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/master...$branch?expand=1"
+          echo "Review the prepared branch and [open the release pull request]($url). Merge it into master to publish v$version after the Windows checks pass." >> "$GITHUB_STEP_SUMMARY"

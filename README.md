@@ -25,7 +25,7 @@ supported story characters.
 
 ## Getting started
 
-1. Download `RDR2-Coop-Settings.zip` from **Artifacts** on a successful [Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml).
+1. Download `RDR2-Coop-Settings.zip` from [Releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases). Development builds are available under **Artifacts** on a successful [Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml).
 2. Close the game and back up your saves and existing co-op files. Extract the archive and copy `dinput8.dll`, `ScriptHookRDR2.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` folder, and `RDR2CoopCharacterPicker.exe` with its `.exe.config` into the folder containing `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. See the included `README-WINDOWS.txt` for safe updates and legacy-loader precautions.
 3. Check that the bundled [ScriptHookRDR2](https://www.dev-c.com/rdr2/scripthookrdr2/) supports your game version; update it if needed. The settings app requires .NET Framework 4.8. Optional playable NPC profiles require Lenny's Mod Loader (LML).
 4. Open the settings EXE, configure **Host** or **Guest**, and click **Save settings**.
@@ -62,7 +62,7 @@ Only add registry services you trust.
 
 ## More information
 
-[Full player guide](GUIDE.md) · [Build from source](BUILDING.md) · [Changelog](CHANGELOG.md)
+[Full player guide](GUIDE.md) · [Build from source](BUILDING.md) · [Publish a Windows release](BUILDING.md#publish-a-windows-release) · [Changelog](CHANGELOG.md)
 
 This is an experimental fan project for Story Mode only, not Red Dead Online.
 Use separate backup saves. Actual sync rates depend on game FPS and network
