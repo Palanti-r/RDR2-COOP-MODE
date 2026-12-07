@@ -25,8 +25,10 @@ No separate setup executable is needed.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
    forwarding if UPnP is unavailable (default 27460).
 
-For uninstall, close the game and move RDR2Coop.asi out of the game folder.
-Back up the RDR2Coop directory and scripts settings before removing the
-remaining co-op files. Leave shared ScriptHook files and other mods intact.
+To uninstall, close RDR2, open RDR2CoopCharacterPicker.exe, click
+Uninstall co-op and confirm the game folder. The installed picker removes
+itself and reports the result. Story saves and backups are kept. Select the
+shared-files box only if you also want to remove the matching ScriptHook,
+ASI loader, LML and character companion files used by other mods.
 Optional enRage patch and legacy loader files are not installed automatically.
 See README-SETTINGS.txt and README-PLAYERS.txt for more information.

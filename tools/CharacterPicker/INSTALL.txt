@@ -32,7 +32,14 @@ Copy into the game folder (no setup EXE)
    forwarding if UPnP is unavailable (default 27460).
 
 
-See README-WINDOWS.txt for backup and uninstall details.
+To uninstall, close RDR2 and click Uninstall co-op in the picker. Confirm
+the game folder. This removes the installed picker, packaged co-op runtime,
+settings, logs and playable-character profile. Your story saves, backups and
+unrecognized files stay in place. If you also use other mods, keep the
+shared-files box unchecked. Selecting it removes checksum-matching ScriptHook,
+ASI loader, LML Beta 11 and character companion files. Different versions are
+kept. You can run the picker from the extracted download to retry a partial
+uninstall. You can delete the downloaded ZIP and extracted copy separately.
 Personal packages must remain for personal use.
 
 Choose Guest or Host

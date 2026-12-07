@@ -69,8 +69,14 @@ sealed class CharacterPicker : Form
         grid.Controls.Add(_status, 0, 4);
         var installMods = new FrontierButton { Text = "Install character mods…", AutoSize = true, Height = 42 };
         installMods.Click += (_, __) => InstallCharacterMods(null);
+        var uninstall = new FrontierButton { Text = "Uninstall co-op…", AutoSize = true, Height = 42 };
+        uninstall.Click += (_, __) =>
+        {
+            string target = ChooseGameDirectory(_diagnostics.GameDirectory, "Uninstall co-op");
+            if (target != null && UninstallDialog.ConfirmAndStart(this, target)) Close();
+        };
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
-        actions.Controls.AddRange(new Control[] { installMods, _save });
+        actions.Controls.AddRange(new Control[] { uninstall, installMods, _save });
         grid.Controls.Add(actions, 1, 4);
         Controls.Add(grid);
 
@@ -206,23 +212,28 @@ sealed class CharacterPicker : Form
         }
     }
 
-    void InstallCharacterMods(string game)
+    string ChooseGameDirectory(string game, string title)
     {
-        game = game ?? _diagnostics.GameDirectory;
         if (game == null || !File.Exists(Path.Combine(game, "RDR2.exe")))
         {
             using (var folder = new FolderBrowserDialog { Description = "Choose the folder containing RDR2.exe.", ShowNewFolderButton = false })
             {
-                if (folder.ShowDialog(this) != DialogResult.OK) return;
+                if (folder.ShowDialog(this) != DialogResult.OK) return null;
                 game = folder.SelectedPath;
             }
         }
         if (!File.Exists(Path.Combine(game, "RDR2.exe")))
         {
-            MessageBox.Show(this, "Choose the folder containing RDR2.exe.", "Install character mods");
-            return;
+            MessageBox.Show(this, "Choose the folder containing RDR2.exe.", title);
+            return null;
         }
-        game = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(game, "RDR2.exe")));
+        return Path.GetDirectoryName(Path.GetFullPath(Path.Combine(game, "RDR2.exe")));
+    }
+
+    void InstallCharacterMods(string game)
+    {
+        game = ChooseGameDirectory(game ?? _diagnostics.GameDirectory, "Install character mods");
+        if (game == null) return;
         if (!string.Equals(game, _diagnostics.GameDirectory, StringComparison.OrdinalIgnoreCase)) SetGameFolder(game);
         using (var dialog = new PlayableNpcDialog(game, _iniPath))
             if (dialog.ShowDialog(this) == DialogResult.OK) UseNativeReloadModels(dialog.InstalledModels);
