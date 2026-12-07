@@ -9,7 +9,7 @@ using System.Threading;
 static class LmlInstaller
 {
     // Files in the author's RDR2 Beta 11 ModLoader directory. Install the ASI last.
-    static readonly (string name, int size, string hash)[] Files =
+    internal static readonly (string name, int size, string hash)[] Files =
     {
         ("lml.ini", 108, "d1932b7eb430177ea3f00c7ad61f8cd817cff954da2a5516a153d0838a6197dd"),
         ("ModManager.Core.dll", 253440, "af7414144c9fe726bee4b8031024758cf92b25917deed41c7d76fa1a056a4a65"),

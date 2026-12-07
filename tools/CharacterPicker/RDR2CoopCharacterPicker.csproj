@@ -24,6 +24,7 @@
     <EmbeddedResource Include="../../art/fonts/Oswald-OFL.txt" LogicalName="CoopOswaldLicense" />
     <EmbeddedResource Include="Data/metapeds.ymt" LogicalName="CoopPlayableCharacters.ymt" />
     <EmbeddedResource Include="$(PersonalLmlArchive)" Condition="'$(Configuration)' == 'Personal' and '$(PersonalLmlArchive)' != ''" LogicalName="CoopLmlBeta11.zip" />
+    <EmbeddedResource Include="$(CoopRuntimeManifest)" Condition="'$(CoopRuntimeManifest)' != ''" LogicalName="CoopRuntimeFiles" />
     <EmbeddedResource Include="../../VERSION" LogicalName="CoopVersion" />
     <EmbeddedResource Include="../../RDR2Coop.ini" LogicalName="CoopSettings.ini" />
   </ItemGroup>

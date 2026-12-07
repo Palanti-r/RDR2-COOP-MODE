@@ -171,7 +171,19 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     prepare_legacy_reference(base)
     for target in ("net9.0", "net48"):
         run("dotnet", "build", "src/RDR2Coop.csproj", "-c", "Release", f"-p:TargetFrameworks={target}")
-    run("dotnet", "build", "tools/CharacterPicker/RDR2CoopCharacterPicker.csproj", "-c", picker_config, *picker_args)
+    # Embed the exact private runtime paths from the verified base. The uninstaller
+    # never needs to trust a list supplied by the game directory.
+    prefix = PACKAGE_ROOT + "RDR2Coop/"
+    with ZipFile(base) as upstream:
+        runtime_files = sorted(entry.filename[len(PACKAGE_ROOT):] for entry in upstream.infolist()
+                               if entry.filename.startswith(prefix) and not entry.is_dir())
+    if "RDR2Coop/RDR2Coop.dll" not in runtime_files:
+        raise SystemExit("The upstream package has no co-op runtime.")
+    with tempfile.TemporaryDirectory() as temporary:
+        manifest = Path(temporary) / "runtime-files.txt"
+        manifest.write_text("\n".join(runtime_files) + "\n", encoding="utf-8")
+        run("dotnet", "build", "tools/CharacterPicker/RDR2CoopCharacterPicker.csproj", "-c", picker_config,
+            f"-p:CoopRuntimeManifest={manifest}", *picker_args)
     picker = TOOL / "bin" / picker_config / "net48"
     mod = ROOT / "src" / "bin" / "Release"
     ini = ROOT / "RDR2Coop.ini"
