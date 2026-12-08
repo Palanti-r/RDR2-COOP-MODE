@@ -161,6 +161,7 @@ static partial class NetTests
         Run("UDP receive timestamps, bounded batches and event ordering", DatagramInboxRules);
         Run("snapshot history, wraparound and movement between packets", SnapshotHistoryRules);
         Run("bounded relay login windows", RelayLoginWindows);
+        Run("socket relay buffer ownership and forwarding allocations", RelayBufferOwnership);
         Run("NPC outfit recovery waits for safe persistent empty components", GuestOutfitRecoveryRules);
         Run("selected NPC default outfit: once per selection, safe stable ped and native preset", GuestDefaultOutfitRules);
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);

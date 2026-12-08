@@ -78,6 +78,40 @@ static partial class NetTests
             "world playback uses the same sequence order");
     }
 
+    static void RelayBufferOwnership()
+    {
+        var relay = new Relay("", () => 1.0, null);
+        var host = new IPEndPoint(IPAddress.Loopback, 1241);
+        var guest = new IPEndPoint(IPAddress.Loopback, 1242);
+        foreach (var endpoint in new[] { host, guest })
+        {
+            var hello = relay.Handle(Protocol.Hello("player", endpoint == host), endpoint)[0].data;
+            var challenge = Protocol.Read(hello, hello.Length);
+            relay.Handle(Protocol.Auth(challenge.Nonce, ""), endpoint);
+        }
+        byte[] state = Protocol.State(At(1, 0));
+        var borrowed = relay.Handle(state, host);
+        Check(borrowed.Count == 1 && borrowed[0].to.Equals(guest) && borrowed[0].data[5] != 0
+            && state[5] == 0 && !ReferenceEquals(borrowed[0].data, state), "public relay call preserves caller's buffer");
+        var owned = relay.Handle(state, host, ownsBuffer: true);
+        Check(owned.Count == 1 && owned[0].to.Equals(guest) && state[5] == borrowed[0].data[5]
+            && ReferenceEquals(owned[0].data, state), "socket relay forwards the stamped receive buffer");
+
+#if NET9_0_OR_GREATER
+        // Isolate payload-copy costs. Both paths use the same room, datagram and fan-out.
+        const int iterations = 20000;
+        long Measure(bool owns)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < iterations; i++) relay.Handle(state, host, owns);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        long copied = Measure(false), reused = Measure(true);
+        Console.WriteLine($"UDP relay allocation per {state.Length}-byte state, one recipient: " +
+            $"{copied / iterations} B copied, {reused / iterations} B reused ({iterations} forwards/path)");
+#endif
+    }
+
     static void RelayLoginWindows()
     {
         double now = 0;
