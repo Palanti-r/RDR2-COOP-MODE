@@ -17,6 +17,9 @@ sealed class ConnectionPage : FrontierPage
     readonly Button _showGuestPassword = new Button { AutoSize = true, Text = "Show", AccessibleName = "Show guest room password" };
     readonly Button _showHostPassword = new Button { AutoSize = true, Text = "Show", AccessibleName = "Show host room password" };
 
+    readonly Button _test = new FrontierButton { Text = "Test connection", AutoSize = true };
+    readonly Label _testResult = new Label { AutoSize = true, MaximumSize = new Size(720, 0) };
+
     public bool Hosting => _mode.SelectedIndex == 1;
     public event EventHandler RoleChanged;
 
@@ -50,6 +53,10 @@ sealed class ConnectionPage : FrontierPage
 
         AddWide(fields, _guestGroup);
         AddWide(fields, _hostGroup);
+        AddRow(fields, "", _test);
+        AddWide(fields, _testResult);
+        AddNote(fields, "Tests an IP/hostname and UDP port without joining or checking the password. Host mode tests the local relay; start Story Mode first.");
+        _test.Click += async (_, __) => await TestConnection();
         AddNote(fields, "Save settings, then restart RDR2 to use the selected mode.");
         scroll.Controls.Add(fields);
         Controls.Add(scroll);
@@ -63,6 +70,31 @@ sealed class ConnectionPage : FrontierPage
         };
         _mode.SelectedIndex = 0;
         VisibleChanged += (_, __) => { if (!Visible) HidePasswords(); };
+    }
+
+    async System.Threading.Tasks.Task TestConnection()
+    {
+        _test.Enabled = false;
+        try
+        {
+            string address = Hosting ? "127.0.0.1" : _guestServer.Text.Trim();
+            int port = int.Parse(Port(Hosting ? _hostPort.Text : _guestPort.Text, "UDP port"));
+            if (string.IsNullOrWhiteSpace(address))
+                throw new ArgumentException("Enter a server IP address or DNS hostname, not a room-list name.");
+            _testResult.Text = "Testing " + address + " UDP " + port + "…";
+            var reply = await RoomProbe.CheckAsync(address, port);
+            if (IsDisposed || Disposing) return;
+            _testResult.Text = (reply.Version == WireProtocol.Version ? "Reachable" : "Protocol mismatch (expected " + WireProtocol.Version + ")")
+                + ": " + address + ":" + port + ", " + reply.ElapsedMs + " ms, protocol " + reply.Version
+                + ", " + reply.Players + "/" + reply.Max + " players."
+                + (reply.Players == reply.Max ? " Room is full." : "")
+                + (reply.HasPassword ? " Password required (not checked)." : " No password advertised.");
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is System.Net.Sockets.SocketException || ex is TimeoutException)
+        {
+            if (!IsDisposed && !Disposing) _testResult.Text = "Test failed: " + ex.Message;
+        }
+        finally { if (!IsDisposed && !Disposing) _test.Enabled = true; }
     }
 
     public void LoadSettings(Ini ini)

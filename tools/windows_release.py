@@ -42,7 +42,7 @@ def prepare(version, note):
     unreleased = section(changelog, "Unreleased")
     if not unreleased or section(changelog, version_heading(version)):
         raise ValueError("Expected an Unreleased section and a new version in CHANGELOG.md.")
-    protocol = re.search(r"public const int Version\s*=\s*(\d+)", Path("src/Net/Protocol.cs").read_text())
+    protocol = re.search(r"public const int Version\s*=\s*(\d+)", Path("src/Net/RoomProbe.cs").read_text())
     if not protocol:
         raise ValueError("Cannot identify the co-op protocol version.")
     date = datetime.now(timezone.utc).date().isoformat()

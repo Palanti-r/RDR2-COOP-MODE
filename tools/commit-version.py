@@ -37,7 +37,7 @@ def main():
         sys.exit("Unrecognized version: " + current)
     version = match[1] + str(int(match[2]) + 1)
     day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-    protocol = re.search(r"public const int Version\s*=\s*(\d+)", git("show", ":src/Net/Protocol.cs"))
+    protocol = re.search(r"public const int Version\s*=\s*(\d+)", git("show", ":src/Net/RoomProbe.cs"))
     if not protocol:
         sys.exit("Cannot identify staged protocol version.")
     changelog = originals[1].decode("utf-8")
