@@ -9,7 +9,7 @@
 // and this class's locked fields: never natives, Game.*, Say, events or Drop
 // (a native from a foreign thread deadlocks or aborts the script).
 using System;
-using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -59,7 +59,10 @@ namespace RDR2Coop.Net
         readonly bool _preferHost;
         readonly Action<string> _networkLog;
         readonly bool _verboseNetworkLog;
-        readonly ConcurrentQueue<byte[]> _inbox = new ConcurrentQueue<byte[]>();
+        readonly DatagramInbox _inbox = new DatagramInbox();
+        readonly DatagramInbox.Entry[] _batch = new DatagramInbox.Entry[DatagramInbox.BatchSize];
+        readonly Stopwatch _receiveClock = Stopwatch.StartNew();
+        long _lastArrivalMs;
         readonly Thread _receiver;
         volatile bool _running = true;
         long _lastHeardMs, _connectedMs;
@@ -134,8 +137,20 @@ namespace RDR2Coop.Net
             if (State == LinkState.Closed) return;
             _lastPollTick = Environment.TickCount;
 
-            while (_inbox.TryDequeue(out var data))
-                Handle(data, nowMs);
+            long receiverNow = _receiveClock.ElapsedMilliseconds;
+            int count = _inbox.Drain(_batch);
+            for (int i = 0; i < count; i++)
+            {
+                var item = _batch[i];
+                _batch[i] = default(DatagramInbox.Entry);
+                var type = (PacketType)item.Data[4];
+                if ((type == PacketType.State || type == PacketType.World) && receiverNow - item.ReceivedMs > StallMs) continue;
+                // Translate socket arrival time to the caller's monotonic clock. Two packets
+                // handled on the same frame can still be several milliseconds apart.
+                _lastArrivalMs = Math.Max(_lastArrivalMs, item.GameTime(nowMs, receiverNow));
+                Handle(item.Data, nowMs, _lastArrivalMs);
+                if (State == LinkState.Closed) return;
+            }
 
             bool sentHello = HelloIfDue(State == LinkState.Connected ? KeepaliveEveryMs : HelloEveryMs);
 
@@ -291,7 +306,7 @@ namespace RDR2Coop.Net
 
         public string NameOf(byte id) => Roster.Find(e => e.Id == id).Name ?? "?";
 
-        void Handle(byte[] data, long nowMs)
+        void Handle(byte[] data, long nowMs, long arrivedMs)
         {
             var p = Protocol.Read(data, data.Length);
             if (p == null) return;
@@ -336,6 +351,7 @@ namespace RDR2Coop.Net
                     HostId = p.HostId;
                     if (fresh)
                     {
+                        _assembler.Clear();
                         _seenHits.Clear();
                         _seenOrder.Clear();
                         State = LinkState.Connected;
@@ -368,8 +384,8 @@ namespace RDR2Coop.Net
             }
 
             if (State != LinkState.Connected || p.From == 0 || p.From == MyId) return;
-            if (p.Type == PacketType.State) StateReceived?.Invoke(p.From, p.State, nowMs);
-            else if (p.Type == PacketType.World && _assembler.Add(p.From, p.World, out var whole)) WorldReceived?.Invoke(p.From, whole, nowMs);
+            if (p.Type == PacketType.State) StateReceived?.Invoke(p.From, p.State, arrivedMs);
+            else if (p.Type == PacketType.World && _assembler.Add(p.From, p.World, out var whole)) WorldReceived?.Invoke(p.From, whole, arrivedMs);
             else if (p.Type == PacketType.Hit && FirstTime(p.From, p.Hit.Seq)) HitReceived?.Invoke(p.From, p.Hit);
             else if (p.Type == PacketType.Party) PartyReceived?.Invoke(p.From, p.Party);
             else if (p.Type == PacketType.Appearance) AppearanceReceived?.Invoke(p.From, p.Appearance);
@@ -431,7 +447,7 @@ namespace RDR2Coop.Net
                     var from = any;
                     var data = _udp.Receive(ref from);
                     // Only the relay's own packets can ever be game traffic, so filter
-                    // LAN noise here (the inbox stays byte[]-only and Poll does no compare).
+                    // LAN noise before it reaches the game-thread queue.
                     if (from.Equals(_server))
                     {
                         if (_verboseNetworkLog)
@@ -439,7 +455,7 @@ namespace RDR2Coop.Net
                             Interlocked.Increment(ref _receivedPackets);
                             Interlocked.Add(ref _receivedBytes, data.Length);
                         }
-                        if (!Stalled || KeepWhileStalled(data)) _inbox.Enqueue(data);
+                        if (!Stalled || KeepWhileStalled(data)) _inbox.Add(data, _receiveClock.ElapsedMilliseconds);
                     }
                 }
                 catch (SocketException e) { if (_running) RememberSocketError(ref _receiveSocketError, e.SocketErrorCode); }

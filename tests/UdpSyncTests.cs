@@ -1,0 +1,93 @@
+using System;
+using System.Net;
+using RDR2Coop.Net;
+
+static partial class NetTests
+{
+    static void DatagramInboxRules()
+    {
+        var inbox = new DatagramInbox();
+        var batch = new DatagramInbox.Entry[DatagramInbox.BatchSize];
+        var first = Protocol.State(At(1, 0));
+        var last = Protocol.State(At(2, 10));
+        var notice = Protocol.NoticePacket(new NoticeMsg { Text = "hello" }, Protocol.Broadcast);
+        inbox.Add(first, 1000);
+        inbox.Add(notice, 1004);
+        inbox.Add(last, 1010);
+        Check(inbox.Drain(batch) == 3 && batch[1].Data == notice, "cross-class FIFO order");
+        var interp = new Interpolator(10);
+        interp.Push(Protocol.Read(batch[0].Data, first.Length).State, batch[0].GameTime(215, 1015));
+        interp.Push(Protocol.Read(batch[2].Data, last.Length).State, batch[2].GameTime(215, 1015));
+        Near(interp.Sample(215).Position.X, 5, "distinct socket times survive a shared game frame");
+
+        for (int i = 0; i <= DatagramInbox.SnapshotCapacity; i++) inbox.Add(first, i);
+        inbox.Add(notice, 999);
+        Check(inbox.Drain(batch) == batch.Length && batch[0].ReceivedMs == 1, "oldest motion evicted; one batch per frame");
+        int count, total = batch.Length;
+        bool gotNotice = false;
+        while ((count = inbox.Drain(batch)) != 0)
+        {
+            total += count;
+            for (int i = 0; i < count; i++) if (batch[i].Data == notice) gotNotice = true;
+        }
+        Check(total == DatagramInbox.SnapshotCapacity + 1 && gotNotice, "snapshot pressure preserves game events");
+        for (int i = 0; i <= DatagramInbox.EventCapacity; i++) inbox.Add(notice, i);
+        var welcome = Header(PacketType.Welcome);
+        inbox.Add(welcome, 1000);
+        count = inbox.Drain(batch);
+        Check(count == DatagramInbox.EventCapacity && batch[count - 1].Data == welcome, "bounded events retain relay control");
+        var oversize = new byte[Protocol.MaxDatagramBytes + 1];
+        Array.Copy(first, oversize, first.Length);
+        inbox.Add(oversize, 0);
+        Check(inbox.Drain(batch) == 0 && Protocol.Read(oversize, oversize.Length) == null, "packet size limit before decoding");
+        Check(Protocol.Read(first, first.Length + 1) == null && Protocol.Read(new byte[2], 7) == null, "invalid declared lengths");
+    }
+
+    static void SnapshotHistoryRules()
+    {
+        var interp = new Interpolator(0);
+        for (uint seq = 0; seq < 200; seq++) interp.Push(At(seq, seq), seq * 10);
+        Near(interp.Sample(0).Position.X, 72, "oldest retained snapshot after ring wraps");
+        Near(interp.Sample(1985).Position.X, 198.5f, "interpolate across wrapped history");
+        interp.Clear();
+        var a = At(uint.MaxValue, 0, flags: StateFlags.Driving);
+        a.Pose = PoseFlags.Aiming;
+        a.AimAt = new Vec3(0, 0, 10);
+        var b = a;
+        b.Seq = 0;
+        b.Velocity = new Vec3(10, 0, 0);
+        b.MountPosition = new Vec3(20, 0, 0);
+        b.AimAt = new Vec3(10, 0, 10);
+        Check(interp.Push(a, 100) && interp.Push(b, 200) && !interp.Push(a, 201), "player sequence wrap");
+        Near(interp.Sample(150).AimAt.X, 5, "aim follows the interpolated pose");
+        Near(interp.Sample(300).MountPosition.X, 21, "driven vehicle follows its velocity during a missing update");
+
+        var asm = new WorldAssembler();
+        WorldSnapshot Part(uint seq, byte piece) => new WorldSnapshot { Seq = seq, Part = piece, PartCount = 2 };
+        Check(!asm.Add(1, Part(uint.MaxValue, 0), out _) && !asm.Add(1, Part(0, 0), out _), "overlap across world sequence wrap");
+        Check(asm.Add(1, Part(0, 1), out var world) && world.Seq == 0, "newer world completes immediately");
+        Check(!asm.Add(1, Part(uint.MaxValue, 1), out _), "late older world cannot roll back display");
+        asm.Clear();
+        Check(!asm.Add(1, Part(0, 0), out _) && asm.Add(1, Part(0, 1), out _), "reconnected peer can restart the sequence");
+        asm.Clear();
+        for (uint seq = 1; seq <= 3; seq++) asm.Add(1, Part(seq, 0), out _);
+        Check(!asm.Add(1, Part(1, 1), out _) && asm.Add(1, Part(2, 1), out _) && asm.Add(1, Part(3, 1), out _),
+            "retain exactly two overlapping worlds");
+        var buffer = new WorldBuffer();
+        Check(buffer.Push(Snap(uint.MaxValue), 100) && buffer.Push(Snap(0), 110) && !buffer.Push(Snap(uint.MaxValue), 120),
+            "world playback uses the same sequence order");
+    }
+
+    static void RelayLoginWindows()
+    {
+        double now = 0;
+        var relay = new Relay("", () => now, null);
+        var hello = Protocol.Hello("player", false);
+        var addr = new IPEndPoint(IPAddress.Loopback, 1241);
+        for (int i = 0; i < 20; i++) Check(relay.Handle(hello, addr).Count == 1, "login window allowance");
+        now = 9;
+        Check(relay.Handle(hello, addr).Count == 0, "limit reached");
+        now = 10;
+        Check(relay.Handle(hello, addr).Count == 1, "rejected retry does not extend an expired login window");
+    }
+}

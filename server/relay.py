@@ -35,6 +35,7 @@ re-announces every minute and drops off a few minutes after the relay stops).
 Python 3.6+, no other dependencies; Linux, Windows or macOS. See README-SERVER.md.
 """
 import argparse
+from collections import deque
 import ipaddress
 import hashlib
 import hmac
@@ -55,6 +56,8 @@ MAX_PLAYERS = 4
 TIMEOUT_S = 10.0
 CHALLENGE_TTL_S = 10.0
 LOST_HOST_S = 120.0    # a dropped host who prefers hosting gets the role back if it rejoins within this
+MAX_HELLO_ADDRESSES = 512
+MAX_HELLOS = 20
 MAX_PENDING = 256      # half-open logins held at once
 BROADCAST = 255
 MAX_PACKET = 1400
@@ -129,17 +132,26 @@ class Relay:
         return [(header(REJECT, 0, 0) + short_string(reason.encode()), addr)]
 
     def rate_limited(self, ip, now):
-        times = [t for t in self.hello_times.get(ip, []) if now - t < 10]
+        times = self.hello_times.get(ip)
+        if times is None:
+            if len(self.hello_times) >= MAX_HELLO_ADDRESSES:
+                return True
+            times = self.hello_times[ip] = deque()
+        while times and now - times[0] >= 10:
+            times.popleft()
+        if len(times) >= MAX_HELLOS:
+            return True
         times.append(now)
-        self.hello_times[ip] = times
-        return len(times) > 20
+        return False
 
     # -- main entry ------------------------------------------------------
     def handle(self, data, addr):
         now = self.clock()
+        if len(data) > MAX_PACKET:
+            return []
         if len(data) >= QUERY_SIZE and data[:4] == QUERY:
             return [(ANSWER + struct.pack("<iBB", VERSION, len(self.players), MAX_PLAYERS) + short_string(self.name.encode()) + bytes([bool(self.key)]), addr)]
-        if len(data) < 7 or len(data) > MAX_PACKET or data[:4] != MAGIC:
+        if len(data) < 7 or data[:4] != MAGIC:
             return []
         ptype, to = data[4], data[6]
         body = data[7:]
@@ -172,7 +184,9 @@ class Relay:
         return [(out, target.addr)] if target else []
 
     def on_hello(self, body, addr, now):
-        # Spoofed-address floods: per-address limit, and a cap on half-open logins.
+        if len(body) < 6 or 6 + body[5] > len(body):
+            return []
+        # Bound both the login history and the number of half-open logins.
         if self.rate_limited(addr[0], now) or (addr not in self.pending and len(self.pending) >= MAX_PENDING):
             return []
         version, role = struct.unpack_from("<iB", body, 0)

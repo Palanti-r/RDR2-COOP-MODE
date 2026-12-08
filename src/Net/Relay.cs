@@ -15,7 +15,7 @@ namespace RDR2Coop.Net
 {
     public sealed class Relay
     {
-        const int MaxPlayers = 4, MaxPending = 256, MaxPacket = 1400, MaxName = 32;
+        const int MaxPlayers = 4, MaxPending = 256, MaxHelloAddresses = 512, MaxHellos = 20, MaxName = 32;
         const double TimeoutS = 10.0, ChallengeTtlS = 10.0;
         const double LostHostS = 120.0;   // a dropped host who prefers hosting gets the role back if it rejoins within this
         const byte Broadcast = 255, Guest = 0, Host = 1;
@@ -94,8 +94,13 @@ namespace RDR2Coop.Net
             return Cat(Header(PacketType.Roster, 0, Broadcast), body.ToArray());
         }
 
-        List<(byte[], IPEndPoint)> ToAll(byte[] data, IPEndPoint except = null) =>
-            _players.Values.Where(p => !p.Addr.Equals(except)).Select(p => (data, p.Addr)).ToList();
+        List<(byte[], IPEndPoint)> ToAll(byte[] data, IPEndPoint except = null)
+        {
+            var results = new List<(byte[], IPEndPoint)>(_players.Count);
+            foreach (var p in _players.Values)
+                if (!p.Addr.Equals(except)) results.Add((data, p.Addr));
+            return results;
+        }
 
         static List<(byte[], IPEndPoint)> Reject(IPEndPoint addr, string reason) =>
             new List<(byte[], IPEndPoint)> { (Cat(Header(PacketType.Reject, 0, 0), ShortString(reason)), addr) };
@@ -112,19 +117,27 @@ namespace RDR2Coop.Net
 
         bool RateLimited(IPAddress ip, double now)
         {
-            if (!_helloTimes.TryGetValue(ip, out var times)) _helloTimes[ip] = times = new List<double>();
-            times.RemoveAll(t => now - t >= 10);
+            if (!_helloTimes.TryGetValue(ip, out var times))
+            {
+                if (_helloTimes.Count >= MaxHelloAddresses) return true;
+                _helloTimes[ip] = times = new List<double>();
+            }
+            if (times.Count == MaxHellos && now - times[0] < 10) return true;
+            if (times.Count != 0 && now - times[0] >= 10) times.RemoveAll(t => now - t >= 10);
             times.Add(now);
-            return times.Count > 20;
+            return false;
         }
 
         // One packet in, the packets to send back out.
-        public List<(byte[] data, IPEndPoint to)> Handle(byte[] data, IPEndPoint addr)
+        public List<(byte[] data, IPEndPoint to)> Handle(byte[] data, IPEndPoint addr) => Handle(data, addr, false);
+
+        internal List<(byte[] data, IPEndPoint to)> Handle(byte[] data, IPEndPoint addr, bool ownsBuffer)
         {
+            if (data == null || data.Length > Protocol.MaxDatagramBytes) return None;
             double now = _clock();
             if (data.Length >= QuerySize && data[0] == 'R' && data[1] == 'D' && data[2] == 'C' && data[3] == 'Q')
                 return new List<(byte[], IPEndPoint)> { (QueryAnswer(), addr) };
-            if (data.Length < 7 || data.Length > MaxPacket || data[0] != 'R' || data[1] != 'D' || data[2] != 'C' || data[3] != 'O')
+            if (data.Length < 7 || data[0] != 'R' || data[1] != 'D' || data[2] != 'C' || data[3] != 'O')
                 return None;
             var type = (PacketType)data[4];
             byte to = data[6];
@@ -152,7 +165,7 @@ namespace RDR2Coop.Net
                 default:
                     return None;
             }
-            var output = (byte[])data.Clone();
+            var output = ownsBuffer ? data : (byte[])data.Clone();
             output[5] = player.Id;   // the server stamps the sender
             if (type != PacketType.Hit && type != PacketType.Action && !(type == PacketType.Notice && to != Broadcast))
                 return ToAll(output, addr);
@@ -162,12 +175,12 @@ namespace RDR2Coop.Net
 
         List<(byte[], IPEndPoint)> OnHello(byte[] data, IPEndPoint addr, double now)
         {
-            // Spoofed-address floods: per-address limit, and a cap on half-open logins.
+            if (data.Length < 13 || 13 + data[12] > data.Length) return None;
+            // Bound both the login history and the number of half-open logins.
             if (RateLimited(addr.Address, now) || (!_pending.ContainsKey(addr) && _pending.Count >= MaxPending)) return None;
             int version = BitConverter.ToInt32(data, 7);
             byte role = data[11];
             int n = data[12];
-            if (13 + n > data.Length) return None;
             string name = new string(Encoding.UTF8.GetString(data, 13, n).Where(c => !char.IsControl(c)).ToArray());
             if (name.Length > 32) name = name.Substring(0, 32);
             string build = "";   // the mod version and build, from 0.9.0-beta.7 on; the join log shows who runs what
@@ -311,22 +324,29 @@ namespace RDR2Coop.Net
             var any = new IPEndPoint(IPAddress.Any, 0);
             while (_running)
             {
-                var output = new List<(byte[] data, IPEndPoint to)>();
+                List<(byte[] data, IPEndPoint to)> output = null;
                 try
                 {
                     var from = any;
                     var data = _udp.Receive(ref from);
-                    lock (_relay) { output.AddRange(_relay.Handle(data, from)); TrackEmpty(); }
+                    lock (_relay) { output = _relay.Handle(data, from, ownsBuffer: true); TrackEmpty(); }
                 }
                 catch (SocketException) { }      // timeout, or a reset we couldn't switch off
                 catch (ObjectDisposedException) { return; }
-                lock (_relay) { output.AddRange(_relay.Expire()); TrackEmpty(); }
-                foreach (var (data, to) in output)
-                {
-                    try { _udp.Send(data, data.Length, to); }
-                    catch (SocketException) { }
-                    catch (ObjectDisposedException) { return; }
-                }
+                List<(byte[] data, IPEndPoint to)> expired;
+                lock (_relay) { expired = _relay.Expire(); TrackEmpty(); }
+                if (output != null) Send(output);
+                Send(expired);
+            }
+        }
+
+        void Send(List<(byte[] data, IPEndPoint to)> packets)
+        {
+            foreach (var (data, to) in packets)
+            {
+                try { _udp.Send(data, data.Length, to); }
+                catch (SocketException) { }
+                catch (ObjectDisposedException) { return; }
             }
         }
 

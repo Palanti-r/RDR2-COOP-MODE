@@ -226,7 +226,7 @@ namespace RDR2Coop.Net
     }
 
     // Puts a snapshot's parts back together. A snapshot with a lost part is
-    // dropped (the next one is 50 ms away), never shown half-empty.
+    // superseded by newer complete snapshots, never shown half-empty.
     public sealed class WorldAssembler
     {
         sealed class Pending
@@ -236,17 +236,39 @@ namespace RDR2Coop.Net
             public int Have;
         }
 
-        readonly Dictionary<byte, Pending> _bySender = new Dictionary<byte, Pending>();
-        readonly Dictionary<byte, uint> _lastDone = new Dictionary<byte, uint>();
+        sealed class Window
+        {
+            public Pending Newest, Previous;
+            public uint Delivered;
+            public bool HasDelivered;
+        }
+
+        // Adjacent snapshots can overlap on the wire. Keep two in flight per sender;
+        // publish complete worlds immediately and never roll back a delivered world.
+        readonly Dictionary<byte, Window> _bySender = new Dictionary<byte, Window>();
 
         public bool Add(byte from, WorldSnapshot part, out WorldSnapshot whole)
         {
             whole = default(WorldSnapshot);
-            if (part.PartCount == 0 || part.Part >= part.PartCount) return false;
-            if (_lastDone.TryGetValue(from, out var done) && part.Seq <= done) return false;
-            if (!_bySender.TryGetValue(from, out var p) || part.Seq > p.Seq)
-                _bySender[from] = p = new Pending { Seq = part.Seq, Parts = new WorldSnapshot[part.PartCount] };
-            else if (part.Seq < p.Seq || p.Parts.Length != part.PartCount) return false;
+            if (part.PartCount == 0 || part.PartCount > WorldSnapshot.MaxParts || part.Part >= part.PartCount) return false;
+            if (!_bySender.TryGetValue(from, out var window)) _bySender[from] = window = new Window();
+            if (window.HasDelivered && !Protocol.NewerSnapshot(part.Seq, window.Delivered)) return false;
+
+            var p = window.Newest;
+            if (p == null || Protocol.NewerSnapshot(part.Seq, p.Seq))
+            {
+                window.Previous = p;
+                window.Newest = p = new Pending { Seq = part.Seq, Parts = new WorldSnapshot[part.PartCount] };
+            }
+            else if (p.Seq != part.Seq)
+            {
+                if (!Protocol.NewerSnapshot(p.Seq, part.Seq)) return false;
+                p = window.Previous;
+                if (p == null || Protocol.NewerSnapshot(part.Seq, p.Seq))
+                    window.Previous = p = new Pending { Seq = part.Seq, Parts = new WorldSnapshot[part.PartCount] };
+                else if (p.Seq != part.Seq) return false;
+            }
+            if (p.Parts.Length != part.PartCount) return false;
             if (p.Parts[part.Part].PartCount != 0) return false;   // duplicate
             p.Parts[part.Part] = part;
             if (++p.Have < p.Parts.Length) return false;
@@ -255,23 +277,32 @@ namespace RDR2Coop.Net
                                         Vehicles = new List<VehicleState>(), Trains = new List<TrainState>() };
             foreach (var x in p.Parts)
             {
-                whole.Entities.AddRange(x.Entities ?? new List<EntityState>());
-                whole.Vehicles.AddRange(x.Vehicles ?? new List<VehicleState>());
-                whole.Trains.AddRange(x.Trains ?? new List<TrainState>());
+                Append(whole.Entities, x.Entities, WorldSnapshot.MaxEntities);
+                Append(whole.Vehicles, x.Vehicles, WorldSnapshot.MaxVehicles);
+                Append(whole.Trains, x.Trains, WorldSnapshot.MaxTrains);
             }
-            // Whatever the sender claimed, never more than a full snapshot.
-            whole.Entities = whole.Entities.Take(WorldSnapshot.MaxEntities).ToList();
-            whole.Vehicles = whole.Vehicles.Take(WorldSnapshot.MaxVehicles).ToList();
-            whole.Trains = whole.Trains.Take(WorldSnapshot.MaxTrains).ToList();
-            _bySender.Remove(from);
-            _lastDone[from] = p.Seq;
+            if (p == window.Newest) window.Newest = null;
+            window.Previous = null;
+            window.Delivered = p.Seq;
+            window.HasDelivered = true;
             return true;
+        }
+
+        static void Append<T>(List<T> result, List<T> part, int limit)
+        {
+            if (part == null || result.Count >= limit) return;
+            if (part.Count <= limit - result.Count) result.AddRange(part);
+            else for (int i = 0; result.Count < limit; i++) result.Add(part[i]);
+        }
+
+        public void Clear()
+        {
+            _bySender.Clear();
         }
 
         public void Forget(byte from)
         {
             _bySender.Remove(from);
-            _lastDone.Remove(from);
         }
     }
 
