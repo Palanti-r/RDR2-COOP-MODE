@@ -59,7 +59,7 @@ namespace RDR2Coop.Net
         readonly bool _preferHost;
         readonly Action<string> _networkLog;
         readonly bool _verboseNetworkLog;
-        readonly ConcurrentQueue<(IPEndPoint from, byte[] data)> _inbox = new ConcurrentQueue<(IPEndPoint, byte[])>();
+        readonly ConcurrentQueue<byte[]> _inbox = new ConcurrentQueue<byte[]>();
         readonly Thread _receiver;
         volatile bool _running = true;
         long _lastHeardMs, _connectedMs;
@@ -134,8 +134,8 @@ namespace RDR2Coop.Net
             if (State == LinkState.Closed) return;
             _lastPollTick = Environment.TickCount;
 
-            while (_inbox.TryDequeue(out var msg))
-                if (msg.from.Equals(_server)) Handle(msg.data, nowMs);
+            while (_inbox.TryDequeue(out var data))
+                Handle(data, nowMs);
 
             bool sentHello = HelloIfDue(State == LinkState.Connected ? KeepaliveEveryMs : HelloEveryMs);
 
@@ -430,12 +430,17 @@ namespace RDR2Coop.Net
                 {
                     var from = any;
                     var data = _udp.Receive(ref from);
-                    if (_verboseNetworkLog && from.Equals(_server))
+                    // Only the relay's own packets can ever be game traffic, so filter
+                    // LAN noise here (the inbox stays byte[]-only and Poll does no compare).
+                    if (from.Equals(_server))
                     {
-                        Interlocked.Increment(ref _receivedPackets);
-                        Interlocked.Add(ref _receivedBytes, data.Length);
+                        if (_verboseNetworkLog)
+                        {
+                            Interlocked.Increment(ref _receivedPackets);
+                            Interlocked.Add(ref _receivedBytes, data.Length);
+                        }
+                        if (!Stalled || KeepWhileStalled(data)) _inbox.Enqueue(data);
                     }
-                    if (!Stalled || KeepWhileStalled(data)) _inbox.Enqueue((from, data));
                 }
                 catch (SocketException e) { if (_running) RememberSocketError(ref _receiveSocketError, e.SocketErrorCode); }
                 catch (ObjectDisposedException) { return; }
