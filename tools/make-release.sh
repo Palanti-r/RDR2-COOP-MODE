@@ -79,7 +79,7 @@ sign() {   # sign <file in dist> <asset name>
 }
 sign dist/shdn/scripts/RDR2Coop.dll RDR2Coop.dll
 sign dist/RDR2Coop/RDR2Coop.dll RDR2Coop.net9.dll
-PROTO=$(sed -n 's/.*public const int Version = \([0-9]*\);.*/\1/p' src/Net/Protocol.cs)
+PROTO=$(sed -n 's/.*public const int Version = \([0-9]*\);.*/\1/p' src/Net/RoomProbe.cs)
 # The RDR2Coop.Api this mod was built against (bump <Version> there whenever api/ changes): the .NET 9 updater
 # refuses the one-press update and points at the zip when the installed Api is older (src/Mod/Updater.cs).
 API=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' api/Api/RDR2Coop.Api.csproj)
