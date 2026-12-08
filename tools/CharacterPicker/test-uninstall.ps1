@@ -26,13 +26,23 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $Package).Path, $root)
     $packageDir = Join-Path $root 'RDR2-Coop'
     [void][IO.Directory]::CreateDirectory($game)
-    foreach ($name in @($picker, "$picker.config", 'RDR2Coop.asi', 'RDR2Coop', 'dinput8.dll', 'ScriptHookRDR2.dll')) {
-        Copy-Item -LiteralPath (Join-Path $packageDir $name) -Destination $game -Recurse
-    }
-    # Loading exactly as the worker does permits removing the installed copy itself.
-    [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $game $picker)))
+    [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $packageDir $picker)))
+    ExpectFailure { [CoopInstaller]::Install($packageDir, $game) } 'RDR2.exe'
     ExpectFailure { [RDR2CoopUninstall]::Remove($game, $true) } 'RDR2.exe'
     Put "$game/RDR2.exe"
+    Put "$game/scripts/RDR2Coop.ini" 'my settings'
+    Put "$game/other.asi" 'unrelated mod'
+    Put "$game/RDR2Coop.asi" 'conflicting loader'
+    ExpectFailure { [CoopInstaller]::Install($packageDir, $game) } 'Different co-op file'
+    Check (!(Test-Path -LiteralPath "$game/$picker")) 'Conflict must be found before installation.'
+    [IO.File]::Delete("$game/RDR2Coop.asi")
+    [void][CoopInstaller]::Install($packageDir, $game)
+    Check ([IO.File]::Exists("$game/RDR2Coop/RDR2Coop.dll")) 'Runtime not installed.'
+    Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Install overwrote settings.'
+    Check ([IO.File]::ReadAllText("$game/other.asi") -eq 'unrelated mod') 'Install changed unrelated file.'
+    Check (([CoopInstaller]::Install($packageDir, $game)).Contains('Installed 0 files')) 'Retry was not idempotent.'
+    [IO.File]::Delete("$game/scripts/RDR2Coop.ini")
+    [IO.Directory]::Delete("$game/scripts")
     Put "$game/RDR2Coop/backup/hostworld-joined.txt"
     ExpectFailure { [RDR2CoopUninstall]::Remove($game, $false) } 'recovery'
     Check ([IO.File]::Exists("$game/RDR2Coop.asi")) 'Recovery must be checked before removing the loader.'

@@ -199,7 +199,7 @@ namespace RDR2Coop.Net
 
     public static class Protocol
     {
-        public const int Version = 14; // fork compatibility boundary; packet layout unchanged
+        public const int Version = WireProtocol.Version; // packet layout unchanged
         public const byte Broadcast = 255;
         static readonly byte[] Magic = { (byte)'R', (byte)'D', (byte)'C', (byte)'O' };
         const int MaxNameLength = 32;

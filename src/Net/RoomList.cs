@@ -97,7 +97,7 @@ namespace RDR2Coop.Net
             using (var udp = new UdpClient(0) { EnableBroadcast = true })
             {
                 ServerLink.IgnoreConnectionResets(udp);
-                var query = Relay.QueryMagic.Concat(new byte[Relay.QuerySize - Relay.QueryMagic.Length]).ToArray();
+                var query = RoomProbe.CreateQuery();
                 try { udp.Send(query, query.Length, new IPEndPoint(IPAddress.Broadcast, port)); }
                 catch (SocketException e) { networkLog?.Invoke($"component=discovery event=lan_send_failed target=broadcast socket_error={e.SocketErrorCode}"); }
                 try { udp.Send(query, query.Length, new IPEndPoint(IPAddress.Loopback, port)); }   // a server on this PC
@@ -131,11 +131,10 @@ namespace RDR2Coop.Net
         // Old relays have no byte and required passwords; old clients ignore the trailing byte.
         internal static Room ReadLanAnswer(byte[] a, IPEndPoint from)
         {
-            if (a.Length < 11 || a[0] != 'R' || a[1] != 'D' || a[2] != 'C' || a[3] != 'A' || 11 + a[10] > a.Length) return null;
-            int end = 11 + a[10];
-            return new Room { Address = from.Address.ToString(), Port = from.Port, Version = BitConverter.ToInt32(a, 4),
-                              Players = a[8], Max = a[9], Name = Encoding.UTF8.GetString(a, 11, a[10]), Lan = true,
-                              HasPassword = a.Length == end || a[end] != 0 };
+            var reply = RoomProbe.ReadReply(a);
+            return reply == null ? null : new Room { Address = from.Address.ToString(), Port = from.Port, Version = reply.Version,
+                              Players = reply.Players, Max = reply.Max, Name = reply.Name, Lan = true,
+                              HasPassword = reply.HasPassword };
         }
 
         /// <summary>The list server's JSON as rooms (its own fields only; the browser's row flags stay at their defaults).</summary>

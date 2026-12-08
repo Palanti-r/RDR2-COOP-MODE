@@ -27,13 +27,13 @@ public static class RDR2CoopUninstall
         catch (DirectoryNotFoundException) { return null; }
     }
 
-    static void CheckLink(string path)
+    internal static void CheckLink(string path)
     {
         if ((Attributes(path).GetValueOrDefault() & FileAttributes.ReparsePoint) != 0)
             throw new IOException("This path is a link or junction. Open the real installation folder or move the link aside: " + path);
     }
 
-    static string SafePath(string game, string relative)
+    internal static string SafePath(string game, string relative)
     {
         string path = game;
         foreach (string part in relative.Split('/'))
@@ -62,9 +62,14 @@ public static class RDR2CoopUninstall
     static void AddRuntimeFiles(string game, ISet<string> files)
     {
         if (!Directory.Exists(SafePath(game, "RDR2Coop"))) return;
+        foreach (var name in RuntimeFiles()) files.Add(name);
+    }
+
+    internal static IEnumerable<string> RuntimeFiles()
+    {
         using (var stream = typeof(RDR2CoopUninstall).Assembly.GetManifestResourceStream("CoopRuntimeFiles"))
         {
-            if (stream == null) throw new InvalidDataException("Use the picker from the full Windows package to remove the bundled runtime.");
+            if (stream == null) throw new InvalidDataException("Use the picker from the full Windows package to manage the bundled runtime.");
             using (var reader = new StreamReader(stream))
             {
                 string name;
@@ -72,7 +77,7 @@ public static class RDR2CoopUninstall
                 {
                     if (!name.StartsWith("RDR2Coop/", StringComparison.Ordinal))
                         throw new InvalidDataException("Invalid runtime manifest.");
-                    if (!name.StartsWith("RDR2Coop/backup/", StringComparison.OrdinalIgnoreCase)) files.Add(name);
+                    if (!name.StartsWith("RDR2Coop/backup/", StringComparison.OrdinalIgnoreCase)) yield return name;
                 }
             }
         }

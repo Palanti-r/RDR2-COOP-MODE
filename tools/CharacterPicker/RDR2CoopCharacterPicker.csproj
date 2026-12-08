@@ -18,6 +18,7 @@
     <Compile Include="../Common.cs" Link="Common.cs" />
     <Compile Include="../../src/Net/CharacterPolicy.cs" Link="CharacterPolicy.cs" />
     <Compile Include="../../src/Net/Ini.cs" Link="Ini.cs" />
+    <Compile Include="../../src/Net/RoomProbe.cs" Link="RoomProbe.cs" />
     <Compile Include="../../src/Net/RoomRegistrySettings.cs" Link="RoomRegistrySettings.cs" />
     <Compile Include="../../src/Net/LiveDebugConfig.cs" Link="LiveDebugConfig.cs" />
     <EmbeddedResource Include="../../art/fonts/Oswald.ttf" LogicalName="CoopOswald" />

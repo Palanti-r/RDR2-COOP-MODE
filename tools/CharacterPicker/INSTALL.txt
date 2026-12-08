@@ -6,7 +6,16 @@ is pinned separately by the package builder. The bundle includes the standard lo
 support libraries, the legacy build, and the settings app. The settings
 app uses .NET Framework 4.8.
 
-Copy into the game folder (no setup EXE)
+Install with the settings app
+-----------------------------
+Extract the full Windows ZIP outside the game. Run RDR2CoopCharacterPicker.exe
+from the extracted RDR2-Coop folder, choose Install co-op, select the folder
+containing RDR2.exe, and confirm. Close the game and back up saves beforehand.
+The installer copies the modern loader, runtime, launcher, settings and missing
+shared loaders. It never overwrites existing files; for updates with different
+co-op binaries, follow the manual update steps below.
+
+Copy into the game folder (manual installation)
 -----------------------------------------
 1. Close RDR2. Extract the ZIP to a temporary folder. Open its RDR2-Coop
    folder. Back up your game saves, existing co-op files and settings.
@@ -88,6 +97,11 @@ then check Recent logs in the picker.
 
 If you can't connect
 --------------------
+In Connection, enter the server IP or DNS hostname and port, then click Test
+connection. It checks UDP discovery, protocol and room occupancy without
+joining or checking the password. Host mode tests localhost while the game
+is running; it does not prove external reachability.
+
 Open Diagnostics, click Refresh diagnostics, and open Network log for
 recent results. Copy network log copies the redacted connection log.
 For more detail, click Enable detailed network logging, restart RDR2,

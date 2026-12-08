@@ -35,8 +35,34 @@ static partial class NetTests
         Check(count == 120, "120 Hz on 240 FPS ticks: " + count);
     }
 
+    static void DirectRoomProbe()
+    {
+        var relay = new Relay("test-password", () => 0, null, "Probe room");
+        byte[] query = RoomProbe.CreateQuery();
+        Check(query.Length == Relay.QuerySize && query.Take(4).SequenceEqual(Relay.QueryMagic), "discovery request wire format");
+        using (var socket = new UdpClient(0))
+        {
+            socket.Client.ReceiveTimeout = 2000;
+            var target = new IPEndPoint(IPAddress.Loopback, ((IPEndPoint)socket.Client.LocalEndPoint).Port);
+            var worker = System.Threading.Tasks.Task.Run(() =>
+            {
+                var from = new IPEndPoint(IPAddress.Any, 0);
+                var request = socket.Receive(ref from);
+                foreach (var answer in relay.Handle(request, from)) socket.Send(answer.Item1, answer.Item1.Length, answer.Item2);
+            });
+            var reply = RoomProbe.Check(target, 2000);
+            worker.GetAwaiter().GetResult();
+            Check(reply.Version == Protocol.Version && reply.Name == "Probe room" && reply.HasPassword, "valid relay reply");
+            Check(reply.Players == 0 && relay.PlayerCount == 0, "probe must not join the room");
+        }
+        Check(RoomProbe.ReadReply(new byte[] { 1, 2, 3 }) == null, "reject short packet");
+        Check(RoomProbe.ReadReply(new byte[] { 82, 68, 67, 65, 14, 0, 0, 0, 0, 4, 9 }) == null, "reject truncated name");
+        Check(RoomProbe.ReadReply(new byte[] { 82, 68, 67, 65, 14, 0, 0, 0, 0, 4, 0 }).HasPassword, "legacy password flag");
+    }
+
     static int Main()
     {
+        Run("direct read-only UDP connection probe", DirectRoomProbe);
         Run("state packet round trip", StateRoundTrip);
         Run("garbage and truncated packets are ignored", RejectsGarbage);
         Run("long names are cut to 32 bytes", LongNames);
