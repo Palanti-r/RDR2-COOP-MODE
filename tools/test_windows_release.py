@@ -26,7 +26,7 @@ class WindowsReleaseTests(unittest.TestCase):
         release.README.write_text("![Version](https://img.shields.io/badge/version-1.0.0-8b221e)\n")
         release.HISTORY.write_text("# History\n\n## 1.0.0 — December\n")
         release.CHANGELOG.write_text("# Changes\n\n## Unreleased\n\n- Fix reconnect.\n\n## 1.0.0 (fork release, December)\n- First release.\n")
-        protocol = Path("src/Net/Protocol.cs")
+        protocol = Path("src/Net/RoomProbe.cs")
         protocol.parent.mkdir(parents=True)
         protocol.write_text("public const int Version = 14;")
 
@@ -42,7 +42,7 @@ class WindowsReleaseTests(unittest.TestCase):
         self.assertIn("## Unreleased\n\n## 1.0.2", release.CHANGELOG.read_text())
 
     def test_prepare_from_repository_metadata(self):
-        for path in (release.VERSION, release.README, release.HISTORY, release.CHANGELOG, Path("src/Net/Protocol.cs")):
+        for path in (release.VERSION, release.README, release.HISTORY, release.CHANGELOG, Path("src/Net/RoomProbe.cs")):
             shutil.copyfile(TOOLS.parent / path, path)
         previous = release.VERSION.read_text().strip()
         major, minor, patch = release.number(previous)
