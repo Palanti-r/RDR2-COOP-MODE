@@ -139,7 +139,7 @@ def set_ini(path, section_values):
 # ---------------------------------------------------------------- patching
 def apply_patch(old, patch):
     """Applies an RDCOPAT1 patch: bsdiff's control/diff/extra blocks, each
-    raw-deflate compressed (so the Windows installer can read it too)."""
+    raw-deflate compressed for compatibility with the patch format."""
     if patch[:8] != b"RDCOPAT1":
         raise ValueError("not an RDCOPAT1 patch")
     new_size, lc, ld, le = struct.unpack("<qqqq", patch[8:40])

@@ -46,6 +46,7 @@ class PersonalLoaderTests(unittest.TestCase):
             with ZipFile(output) as z:
                 for name, path in files.items():
                     self.assertEqual(z.read(builder.PACKAGE_ROOT + name), path.read_bytes())
+                self.assertFalse(builder.OMIT_SETUP.intersection(z.namelist()))
 
     def test_missing_loader(self):
         with tempfile.TemporaryDirectory() as temp:

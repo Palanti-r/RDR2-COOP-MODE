@@ -148,7 +148,7 @@ The script recreates `dist/` and runs the automated tests. For a fresh standard-
 | `RDR2Coop/RDR2Coop.dll` (the mod, .NET 9) | `src/Net`, `src/Mod` | `src/RDR2Coop.csproj` (target `net9.0`) |
 | `RDR2Coop/runtime/` (the .NET 9 runtime, laid out as a dotnet install) | Microsoft's runtime pack (MIT; its licence files are in there) | `host/make-runtime.sh` |
 | `shdn/scripts/RDR2Coop.dll` (the mod for ScriptHookRDR2DotNet, .NET Framework 4.8; enRage hosts) | `src/Net`, `src/Mod` | `build.sh` (mono csc) / `src/RDR2Coop.csproj` (target `net48`) |
-| `RDR2CoopSetup.exe` (legacy upstream installer; not in the fork settings ZIP) | `tools/WinSetup` | `tools/WinSetup/RDR2CoopSetup.csproj` |
+| `RDR2CoopCharacterPicker.exe` (Windows settings and safe uninstall) | `tools/CharacterPicker` | `tools/CharacterPicker/RDR2CoopCharacterPicker.csproj` |
 | `setup.py`, `server/relay.py`, `server/setup-server.sh` (installer and server downloads) | as is (Python / shell, not compiled) | - |
 
 `api/` is a port of ScriptHookRDR2DotNet V2 by crosire and Halen84. Its zlib licence and attribution are in `api/LICENSE` and `api/NOTICE` and ship as `RDR2Coop/NOTICE.txt`. Both game installations require ScriptHookRDR2. [ScriptHookRDR2 by Alexander Blade](https://www.dev-c.com/rdr2/scripthookrdr2/)

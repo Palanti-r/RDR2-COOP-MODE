@@ -15,6 +15,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 TOOL = Path(__file__).resolve().parent
 ROOT = TOOL.parents[1]
 PACKAGE_ROOT = "RDR2-Coop/"
+# The pinned upstream archive still contains the retired Windows installer.
+# Never reintroduce it into the fork's copy-to-game package.
 OMIT_SETUP = {PACKAGE_ROOT + "RDR2CoopSetup.exe", PACKAGE_ROOT + "RDR2CoopSetup.exe.config"}
 BASE_VERSION = "0.9.0-beta.8.7"
 BASE_NAME = f"RDR2-Coop-Windows-{BASE_VERSION}.zip"
@@ -189,7 +191,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     ini = ROOT / "RDR2Coop.ini"
     replacements = {
         "VERSION.txt": ROOT / "VERSION",
-        "README-WINDOWS.txt": ROOT / "tools" / "WinSetup" / "README-WINDOWS.txt",
+        "README-WINDOWS.txt": TOOL / "README-WINDOWS.txt",
         "README-PLAYERS.txt": ROOT / "README-PLAYERS.txt",
         "server/relay.py": ROOT / "server" / "relay.py",
         "RDR2Coop/RDR2Coop.dll": mod / "net9.0" / "RDR2Coop.dll",

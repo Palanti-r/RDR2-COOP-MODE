@@ -5,7 +5,7 @@
 #   RDR2-Coop-Server-<v>.zip                optional: the server (relay + guide + Linux service)
 #   RDR2-Coop-Linux-Installer-<v>.zip       optional: setup.py + prefix script
 #   RDR2-Coop-Full-<v>.zip                  GitHub release: all of them in one (incl. the enRage patch)
-#   RDR2-Coop-Windows-<v>.zip               GitHub release: mod + server + enRage patch + Windows installer exe
+#   RDR2-Coop-Windows-<v>.zip               GitHub release: copy-to-game mod + server + enRage patch + settings app
 #   RDR2-Coop-enRage-Patch-<pv>.zip         optional: the enRage co-op patch (binary patch)
 # All unpack into a folder called RDR2-Coop, so they land together. The main file
 # carries the .NET runtime (Microsoft, MIT; ~35 MB zipped), so its first Nexus
@@ -198,9 +198,10 @@ This separate download is for the ScriptHookRDR2DotNet version of co-op only
      RDR2-Coop folder (adds the enrage-coop-patch folder).
   2. Put the official enRage $ENRAGE_VERSION zip from Nexus in that folder too
      (or have enRage already installed in the game).
-  3. Run the installer (Windows: RDR2CoopSetup.exe; Linux: python3 setup.py),
-     say you usually host, and yes to enRage.
-Your official enRage is kept; uninstalling the co-op mod puts it back.
+  3. On Linux, run python3 setup.py, say you usually host, and yes to enRage.
+     On Windows, use the standard copy-to-game loader with its built-in
+     in-memory patch instead; the legacy setup executable is no longer shipped.
+Your official enRage is kept; the Linux installer restores it on uninstall.
 Not made or supported by the enRage author; all credit for enRage to them.
 EOF
 
@@ -238,21 +239,22 @@ openssl dgst -sha256 -verify release/.stage/release-key.pub -signature "$UPLOAD/
 mkdir -p release/.stage/full && cp -r "$MAIN" release/.stage/full/ && cp -r "$SHDN"/. "$SERVER"/. "$TOOLS"/. "$ADDON"/. release/.stage/full/$N/
 (cd release/.stage/full && zip -qr "../../upload/RDR2-Coop-Full-$VERSION.zip" "$N")
 
-# GitHub: Windows version: the mod + ScriptHookRDR2DotNet build + server + enRage patch +
-# RDR2CoopSetup.exe, with ScriptHookRDR2DotNet V2 bundled (zlib licence; the enRage
-# option needs it) since Windows can't unpack its .rar.
-dotnet build tools/WinSetup/RDR2CoopSetup.csproj -c Release -nologo -v q > /dev/null
-dotnet build tools/CharacterPicker/RDR2CoopCharacterPicker.csproj -c Release -nologo -v q > /dev/null
+# GitHub: Windows copy-to-game package; no separate setup executable.
 WIN=release/.stage/win/$N
 mkdir -p release/.stage/win && cp -r "$MAIN" release/.stage/win/ && cp -r "$SHDN"/. "$SERVER"/. "$ADDON"/. "$WIN"/
-cp tools/WinSetup/bin/Release/net48/RDR2CoopSetup.exe tools/WinSetup/bin/Release/net48/RDR2CoopSetup.exe.config "$WIN/"
+# Embed the exact runtime file list so the settings app can safely uninstall.
+MANIFEST="$(pwd)/release/.stage/windows-runtime-files.txt"
+(cd "$WIN" && find RDR2Coop -type f | LC_ALL=C sort) > "$MANIFEST"
+dotnet build tools/CharacterPicker/RDR2CoopCharacterPicker.csproj -c Release -nologo -v q --no-incremental "-p:CoopRuntimeManifest=$MANIFEST" > /dev/null
+cp third_party/scripthook/dinput8.dll third_party/scripthook/ScriptHookRDR2.dll "$WIN/"
 cp tools/CharacterPicker/bin/Release/net48/RDR2CoopCharacterPicker.exe tools/CharacterPicker/bin/Release/net48/RDR2CoopCharacterPicker.exe.config "$WIN/"
 # Nothing we build may carry the build machine's paths (a .pdb path names the home folder).
-for f in "$WIN/RDR2CoopSetup.exe" "$WIN/RDR2CoopCharacterPicker.exe" dist/RDR2Coop/RDR2Coop.dll dist/RDR2Coop/RDR2Coop.Core.dll dist/RDR2Coop/RDR2Coop.Api.dll dist/shdn/scripts/RDR2Coop.dll dist/RDR2Coop.asi; do
+for f in "$WIN/RDR2CoopCharacterPicker.exe" dist/RDR2Coop/RDR2Coop.dll dist/RDR2Coop/RDR2Coop.Core.dll dist/RDR2Coop/RDR2Coop.Api.dll dist/shdn/scripts/RDR2Coop.dll dist/RDR2Coop.asi; do
   if [ -f "$f" ] && { strings -n 6 "$f"; strings -n 6 -el "$f"; } | grep -q "$HOME"; then echo "privacy: $f contains $HOME (a debug path?), not releasing" >&2; exit 1; fi
 done
 mkdir -p "$WIN/scripthookdotnet" && cp vendor/scripthookdotnet/* "$WIN/scripthookdotnet/"
-cp tools/WinSetup/README-WINDOWS.txt "$WIN/"
+cp tools/CharacterPicker/README-WINDOWS.txt "$WIN/"
+cp tools/CharacterPicker/INSTALL.txt "$WIN/README-SETTINGS.txt"
 (cd release/.stage/win && zip -qr "../../upload/RDR2-Coop-Windows-$VERSION.zip" "$N")
 (cd release/.stage/addon && zip -qr "../../upload/RDR2-Coop-enRage-Patch-$PATCH_VERSION.zip" "$N")
 grep -qx "coop $VERSION" "$BUILT" || echo "coop $VERSION" >> "$BUILT"

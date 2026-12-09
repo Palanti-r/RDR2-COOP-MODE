@@ -178,9 +178,10 @@ ENRAGE (optional, host only)
   time it starts, then asks you to restart the game.
 
 UNINSTALL
-  Windows: run RDR2CoopSetup.exe again and type U, or by hand delete
-           RDR2Coop.asi, the RDR2Coop folder and scripts\RDR2Coop.ini (on the
-           ScriptHookRDR2DotNet version: scripts\RDR2Coop.dll and the ini).
+  Windows: close RDR2, open RDR2CoopCharacterPicker.exe and click
+           Uninstall co-op. Keep the shared-files option unchecked if other
+           mods use ScriptHook or LML. Story saves and backups are preserved.
+           See README-WINDOWS.txt for details.
   Linux:   python3 setup.py --uninstall (also puts your official enRage back).
 
 IF F10 DOES NOTHING
