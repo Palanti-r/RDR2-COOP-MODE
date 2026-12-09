@@ -107,6 +107,9 @@ jobs:
       - name: Test uninstall using the packaged Windows picker
         shell: powershell
         run: ./tools/CharacterPicker/test-uninstall.ps1 -Package ./dist/RDR2-Coop-Settings.zip
+      - name: Test rounded control resize painting
+        shell: powershell
+        run: ./tools/CharacterPicker/test-resize-paint.ps1 -Package ./dist/RDR2-Coop-Settings.zip
 
   publish:
     needs: [build, test-uninstall]
