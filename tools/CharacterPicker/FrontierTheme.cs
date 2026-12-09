@@ -47,7 +47,7 @@ static class FrontierTheme
 
     public static void Apply(Control control, bool paper = false)
     {
-        if (control is FrontierPage || control is TabPage) paper = true;
+        if (control is FrontierPage || control is TabPage || control is FrontierHelp) paper = true;
         if (control is Form || control is FrontierPages || control is FrontierPaper || control is FrontierBanner) paper = false;
         Color back = paper ? Paper : Ink, fore = paper ? Ink : Cream;
         if (control is TabPage page) page.UseVisualStyleBackColor = false;
@@ -151,6 +151,9 @@ sealed class FrontierButton : Button
 
 class FrontierPage : UserControl
 {
+    // Shown at the top of the tab's paper by FrontierPages so every tab explains
+    // what it is for. Empty means no banner for that tab.
+    public string HelpText { get; set; }
     public FrontierPage(string title)
     {
         Text = title; AutoScaleMode = AutoScaleMode.None;
@@ -172,6 +175,17 @@ sealed class FrontierPaper : Panel
     }
 }
 
+// Word-wrapped "what this tab does" line the pages show above their content.
+sealed class FrontierHelp : Label
+{
+    public FrontierHelp()
+    {
+        AutoSize = true; Dock = DockStyle.Top;
+        MaximumSize = new Size(1000, 0);
+        Font = FrontierTheme.Navigation; Margin = new Padding(4, 4, 4, 12);
+    }
+}
+
 sealed class FrontierPages : UserControl
 {
     readonly FlowLayoutPanel _navigation = new FlowLayoutPanel
@@ -180,6 +194,7 @@ sealed class FrontierPages : UserControl
         AutoScroll = true, Padding = new Padding(0, 0, 8, 0), Margin = new Padding(0, 0, 12, 0)
     };
     readonly FrontierPaper _paper = new FrontierPaper();
+    readonly FrontierHelp _help = new FrontierHelp();
     readonly Dictionary<FrontierPage, FrontierButton> _buttons = new Dictionary<FrontierPage, FrontierButton>();
     FrontierPage _selected;
     public event EventHandler SelectedIndexChanged;
@@ -196,6 +211,9 @@ sealed class FrontierPages : UserControl
                 _selected = value;
                 _buttons[value].Active = true; _buttons[value].Invalidate();
                 value.Show(); value.BringToFront();
+                _help.Text = value.HelpText ?? "";
+                _help.Visible = _help.Text.Length > 0;
+                _help.BringToFront();
                 _navigation.ScrollControlIntoView(_buttons[value]);
             }
             finally { _paper.ResumeLayout(true); }
@@ -211,6 +229,7 @@ sealed class FrontierPages : UserControl
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         grid.Controls.Add(_navigation, 0, 0); grid.Controls.Add(_paper, 1, 0);
         Controls.Add(grid);
+        _paper.Controls.Add(_help);
     }
     public void AddPage(FrontierPage page, string label = null)
     {
