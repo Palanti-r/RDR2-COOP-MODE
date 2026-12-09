@@ -13,6 +13,12 @@ static class FrontierTheme
     public static readonly Font Heading = new Font("Segoe UI", 22f, FontStyle.Bold);
     public static readonly Font Navigation = new Font("Segoe UI", 12f, FontStyle.Regular);
 
+    // Rounded corners depend on the entire current client rectangle. During
+    // resize, repaint the old edge too, not just the newly exposed strip.
+    public const ControlStyles RoundedPaintStyles = ControlStyles.UserPaint
+        | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
+        | ControlStyles.ResizeRedraw;
+
     public static GraphicsPath Rounded(RectangleF r, float radius)
     {
         var path = new GraphicsPath();
@@ -89,11 +95,14 @@ sealed class FrontierBanner : Panel
     readonly string _version;
     public FrontierBanner(string title)
     {
-        _version = title; Dock = DockStyle.Fill; DoubleBuffered = true;
+        SetStyle(FrontierTheme.RoundedPaintStyles, true);
+        _version = title; Dock = DockStyle.Fill;
         Margin = new Padding(0, 0, 0, 12);
     }
     protected override void OnPaint(PaintEventArgs e)
     {
+        // OnPaintBackground clears the invalidated area to Ink before this
+        // full-size shape is drawn, including the previous corner locations.
         FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 11, FrontierTheme.Red);
         using (var heading = new Font("Segoe UI", 30f, FontStyle.Bold))
             TextRenderer.DrawText(e.Graphics, "RDR2 CO-OP", heading,
@@ -115,7 +124,7 @@ sealed class FrontierButton : Button
     bool _hover, _pressed;
     public FrontierButton()
     {
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        SetStyle(FrontierTheme.RoundedPaintStyles, true);
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         UseVisualStyleBackColor = false;
@@ -151,7 +160,11 @@ class FrontierPage : UserControl
 
 sealed class FrontierPaper : Panel
 {
-    public FrontierPaper() { DoubleBuffered = true; Padding = new Padding(12); Dock = DockStyle.Fill; Margin = new Padding(0); }
+    public FrontierPaper()
+    {
+        SetStyle(FrontierTheme.RoundedPaintStyles, true);
+        Padding = new Padding(12); Dock = DockStyle.Fill; Margin = new Padding(0);
+    }
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         base.OnPaintBackground(e);
@@ -224,7 +237,7 @@ sealed class FrontierPortrait : Button
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         UseVisualStyleBackColor = false;
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        SetStyle(FrontierTheme.RoundedPaintStyles, true);
     }
     protected override void OnPaint(PaintEventArgs e)
     {
