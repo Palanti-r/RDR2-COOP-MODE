@@ -17,7 +17,6 @@ Use matching fork builds on all players and a compatible relay. Protocol 14 deli
 
 [Windows builds](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) ·
 [Fork releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) ·
-[Changelog](CHANGELOG.md) · [Release history](COMMIT_HISTORY.md) ·
 [Issues](https://github.com/Palanti-r/rdr2-coop/issues)
 
 ## Features
@@ -37,8 +36,8 @@ Use matching fork builds on all players and a compatible relay. Protocol 14 deli
 These are features present in the source. In-game compatibility is still experimental: mission
 coverage, native inventory actions, visual rendering and model changes depend on
 the game state and loader. Use separate test saves; do not assume every mission
-or character is compatible. See the [changelog](CHANGELOG.md) for individual
-changes and their validation status.
+or character is compatible. Individual changes and their validation status are
+listed with each pull request.
 
 ## Download and install
 
@@ -451,8 +450,7 @@ python3 -m unittest -v test_mock_server
 ```
 
 Builds and tests do not replace in-game validation. See
-[VERSION](VERSION), [CHANGELOG.md](CHANGELOG.md) and
-[COMMIT_HISTORY.md](COMMIT_HISTORY.md) for release history.
+[VERSION](VERSION) and the [releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) for release history.
 
 ## Credits and license
 
