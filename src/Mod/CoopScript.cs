@@ -28,7 +28,7 @@ namespace RDR2Coop.Mod
             public Interpolator Interp;
             public Puppet Puppet;
             public long ModelRetryMs;
-            public int FarBlip;            // their marker while too far for a puppet
+            public int FarBlip;            // position marker while the teammate has no entity marker
             public long FarBlipMs;
             public PlayerState Last;
             public bool HasLast;
@@ -923,17 +923,17 @@ namespace RDR2Coop.Mod
                     FarMarker(r, kv.Key, now);
                     continue;
                 }
-                Blips.Remove(ref r.FarBlip);   // close enough: the puppet carries their marker
                 var st = r.Interp.Sample(now);
-                if (r.Puppet == null || r.Puppet.PedModel != st.PedModel)
+                if (r.Puppet == null || !r.Puppet.Exists || r.Puppet.PedModel != st.PedModel)
                 {
                     Trace($"puppet {kv.Key}: spawn");
+                    FarMarker(r, kv.Key, now);   // Spawn can yield while the model streams.
                     r.Puppet?.Delete();
                     r.Puppet = Puppet.Spawn(st.PedModel, ENTITY.GET_ENTITY_MODEL(me.Handle), ToGame(st.Position), st.Heading, _link.NameOf(kv.Key));
                     r.AppliedLook = 0;
                     r.AppliedWeapon = 0;
                     r.ModelRetryMs = now + 5000;
-                    if (r.Puppet == null) continue;   // model still streaming; try next tick
+                    if (r.Puppet == null) continue;
                 }
                 else if (r.Puppet.ActualPedModel != st.PedModel && now >= r.ModelRetryMs)
                 {
@@ -950,6 +950,8 @@ namespace RDR2Coop.Mod
                         Log($"remote player model restored: {st.PedModel:X8}");
                     }
                 }
+                if (!r.Puppet.EnsureMapMarker(now)) FarMarker(r, kv.Key, now);
+                else if (r.FarBlip != 0) Blips.Remove(ref r.FarBlip);
                 // Their clothes, once we have them (only for the actually spawned model).
                 if (r.HasLook && r.Look.Model == r.Puppet.ActualPedModel && r.Look.Signature() != r.AppliedLook && now - r.LookAppliedMs > 5000)   // rebuilding the clothes resets the pose: not more than once in 5 s
                 {
@@ -1542,14 +1544,14 @@ namespace RDR2Coop.Mod
             AppDomain.CurrentDomain.SetData("rdr2coop.copies", null);
         }
 
-        // Too far away for a puppet: a named marker at where they are, moved once a
-        // second, so the map shows everyone in the session wherever they ride.
+        // Track the last network position until a live entity marker takes over.
         void FarMarker(Remote r, byte id, long now)
         {
             if (!r.HasLast) { Blips.Remove(ref r.FarBlip); return; }
             if (r.FarBlip == 0 || !MAP.DOES_BLIP_EXIST(r.FarBlip))
             {
-                r.FarBlip = MAP.BLIP_ADD_FOR_COORDS(MISC.GET_HASH_KEY("BLIP_STYLE_FRIENDLY"), ToGame(r.Last.Position));
+                Blips.Mine.Remove(r.FarBlip);
+                r.FarBlip = Blips.AddForCoords("BLIP_STYLE_FRIENDLY", ToGame(r.Last.Position));
                 if (r.FarBlip != 0) { MAP._SET_BLIP_NAME(r.FarBlip, _link.NameOf(id)); Blips.Mine.Add(r.FarBlip); }
                 r.FarBlipMs = now;
             }

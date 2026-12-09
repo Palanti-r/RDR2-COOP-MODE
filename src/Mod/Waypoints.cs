@@ -51,7 +51,7 @@ namespace RDR2Coop.Mod
                 if (m.Blip == 0 || !MAP.DOES_BLIP_EXIST(m.Blip))
                 {
                     Blips.Mine.Remove(m.Blip);
-                    m.Blip = MAP.BLIP_ADD_FOR_COORDS(MISC.GET_HASH_KEY(Style), CoopScript.ToGame(m.At));
+                    m.Blip = Blips.AddForCoords(Style, CoopScript.ToGame(m.At));
                     if (m.Blip == 0) continue;
                     // Names come from strangers: no ~ < > (the game's text markup).
                     string name = new string(link.NameOf(kv.Key).Where(c => c != '~' && c != '<' && c != '>').ToArray()) + "'s waypoint";

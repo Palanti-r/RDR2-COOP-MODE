@@ -140,7 +140,7 @@ namespace RDR2Coop.Mod
                 int mount = Peds.Spawn(horse, spot + new Vector3(0f, 0f, 0.5f), me.Heading);
                 if (mount != 0) { _peds.Add(mount); PED.SET_PED_ONTO_MOUNT(ped, mount, -1, true); }
                 TASK.TASK_COMBAT_PED(ped, me.Handle, 0, 16);
-                int blip = MAP.BLIP_ADD_FOR_ENTITY(MISC.GET_HASH_KEY("BLIP_STYLE_ENEMY"), ped);
+                int blip = Blips.AddForEntity("BLIP_STYLE_ENEMY", ped);
                 if (blip != 0) _blips.Add(blip);
             }
             return true;

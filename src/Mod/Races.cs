@@ -42,7 +42,7 @@ namespace RDR2Coop.Mod
                 if (mission) Blips.Remove(ref _blip);
                 else if (_blip == 0 || !MAP.DOES_BLIP_EXIST(_blip))
                 {
-                    _blip = MAP.BLIP_ADD_FOR_COORDS(MISC.GET_HASH_KEY("BLIP_STYLE_OBJECTIVE"), CoopScript.ToGame(race.Finish));
+                    _blip = Blips.AddForCoords("BLIP_STYLE_OBJECTIVE", CoopScript.ToGame(race.Finish));
                     if (_blip != 0)
                     {
                         MAP._SET_BLIP_NAME(_blip, "Race finish");

@@ -29,7 +29,7 @@ namespace RDR2Coop.Mod
         // Guest: the host's markers drawn here.
         List<Objective> _theirs = new List<Objective>();
         byte _theirsFrom;
-        readonly List<int> _marks = new List<int>();
+        int[] _marks = Array.Empty<int>();
         long _lastAskMs = -AskEveryMs;
         bool _wasAtOne;
 
@@ -107,19 +107,25 @@ namespace RDR2Coop.Mod
         {
             if (from != link.HostId || link.IAmHost || !Sync.Markers) return;
             list = list ?? new List<Objective>();
-            if (from == _theirsFrom && MissionMarkers.Same(list, _theirs)) return;   // the host repeats its list every few seconds
-            ClearMarks();
-            _theirs = list;
-            _theirsFrom = from;
-            string name = Plain(link.NameOf(from)) + "'s mission";
-            foreach (var o in _theirs)
+            if (from != _theirsFrom || !MissionMarkers.Same(list, _theirs))
             {
-                int b = MAP.BLIP_ADD_FOR_COORDS(MISC.GET_HASH_KEY("BLIP_STYLE_OBJECTIVE"), CoopScript.ToGame(o.Position));
-                if (b == 0) continue;
-                MAP._SET_BLIP_NAME(b, name);
-                _marks.Add(b);
+                ClearMarks();
+                _theirs = list;
+                _theirsFrom = from;
+                _marks = new int[list.Count];
+                CoopScript.Log($"{link.NameOf(from)}'s mission markers: {_theirs.Count}");
             }
-            CoopScript.Log($"{link.NameOf(from)}'s mission markers: {_theirs.Count}");
+
+            // Repeated snapshots also repair a missing native handle without
+            // removing any objectives that are still visible.
+            for (int i = 0; i < _theirs.Count; i++)
+            {
+                int b = _marks[i];
+                if (b != 0 && MAP.DOES_BLIP_EXIST(b)) continue;
+                b = Blips.AddForCoords("BLIP_STYLE_OBJECTIVE", CoopScript.ToGame(_theirs[i].Position));
+                _marks[i] = b;
+                if (b != 0) MAP._SET_BLIP_NAME(b, Plain(link.NameOf(from)) + "'s mission");
+            }
         }
 
         public void OnAtObjective(byte from, ServerLink link, long now)
@@ -151,7 +157,7 @@ namespace RDR2Coop.Mod
         void ClearMarks()
         {
             foreach (var b in _marks) { int x = b; Blips.Remove(ref x); }
-            _marks.Clear();
+            _marks = Array.Empty<int>();
             _theirs = new List<Objective>();
             _theirsFrom = 0;
         }

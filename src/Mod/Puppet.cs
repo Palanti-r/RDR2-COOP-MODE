@@ -21,6 +21,8 @@ namespace RDR2Coop.Mod
         int _horse;
         uint _horseModel;
         int _blip;
+        string _name;
+        long _nextBlipCheckMs;
         long _lastTaskMs;
         bool _standing, _horseStanding;
         // Our player sitting behind this stand-in (ride double): the game threw them off within a second or two when
@@ -56,11 +58,19 @@ namespace RDR2Coop.Mod
             PED.SET_PED_CAN_BE_TARGETTED(ped, false);
             PED.SET_PED_RELATIONSHIP_GROUP_HASH(ped, MISC.GET_HASH_KEY("PLAYER"));
 
-            int blip = MAP.BLIP_ADD_FOR_ENTITY(MISC.GET_HASH_KEY("BLIP_STYLE_FRIENDLY"), ped);
-            if (blip != 0) MAP._SET_BLIP_NAME(blip, name);
-            Blips.Note(blip);
+            return new Puppet { PedModel = requested, ActualPedModel = model, _ped = ped, _name = name };
+        }
 
-            return new Puppet { PedModel = requested, ActualPedModel = model, _ped = ped, _blip = blip };
+        public bool EnsureMapMarker(long now)
+        {
+            if (now < _nextBlipCheckMs) return _blip != 0;
+            _nextBlipCheckMs = now + 1000;
+            if (_blip != 0 && MAP.DOES_BLIP_EXIST(_blip)) return true;
+            _blip = Blips.AddForEntity("BLIP_STYLE_FRIENDLY", _ped);
+            if (_blip == 0) return false;
+            MAP._SET_BLIP_NAME(_blip, _name);
+            Blips.Note(_blip);
+            return true;
         }
 
         // The weapon in their hand (0 or unarmed: empty hands). Given with no ammo:
@@ -219,18 +229,13 @@ namespace RDR2Coop.Mod
             _horseModel = 0;
         }
 
-        public unsafe void Delete()
+        public void Delete()
         {
             Carried.Delete();
-            if (_blip != 0 && MAP.DOES_BLIP_EXIST(_blip))
-            {
-                int blip = _blip;
-                MAP.REMOVE_BLIP(&blip);
-            }
+            Blips.Remove(ref _blip);
             DeleteHorse();
             Peds.Delete(_ped);
             _ped = 0;
-            _blip = 0;
         }
     }
 }
