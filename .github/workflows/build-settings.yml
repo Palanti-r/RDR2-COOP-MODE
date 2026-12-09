@@ -104,6 +104,9 @@ jobs:
           name: RDR2-Coop-Settings.zip
           path: dist
           skip-decompress: true
+      - name: Verify the launcher icon in the player ZIP
+        shell: powershell
+        run: ./tools/CharacterPicker/test-package-icon.ps1 -Package ./dist/RDR2-Coop-Settings.zip
       - name: Test uninstall using the packaged Windows picker
         shell: powershell
         run: ./tools/CharacterPicker/test-uninstall.ps1 -Package ./dist/RDR2-Coop-Settings.zip

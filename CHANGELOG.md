@@ -5,15 +5,23 @@ the server's relay.py together with the mod.
 
 ## Unreleased
 
-- Add an editable Room registries page to the Windows settings app. Search all configured registries concurrently, merge duplicates, retain LAN discovery and announce public rooms to the primary registry. Shorten the README and retain detailed instructions in GUIDE.md.
-- Remove gameplay location pings (the Session action, F6 binding, world beams and temporary ping map markers). Ignore old gameplay ping notices while preserving protocol 14, latency display and normal teammate markers.
-- Simplify Windows distribution to a direct-copy package: omit the separate setup EXE and its configuration, keep the settings picker and complete loader/runtime, and document manual ScriptHook prerequisites, safe upgrades and firewall setup.
-- Replace the shared Clothes character list with individual character pages. Cycle each model's own native outfits with Q/E or Left/Right, and only equip the currently selected and active NPC model. Keep the story protagonist wardrobe native.
-- Match the satchel category navigation to the Session menu: top-right tabs, Q/E or LB/RB key caps and a red underline. Preserve the existing grid and transfer controls.
-- Default to the maximum-quality network profile: 60 Hz player sync, 30 Hz world sync, 50 ms interpolation and 100 ms AI retask interval. Preserve user overrides and protocol 14.
-- Assign F1 emote wheel, F2 satchel, F3 money transfer, F5 party list, F6 ping and F12 scoreboard by default. Keep existing function-key controls and reserve F8 for the legacy console. Show friendly preset names in character-selection and model-switch messages.
-- Remove automatic developer log uploads and the startup Y/N consent prompt; keep local diagnostic logs and explicit opt-in local mission recordings.
-- Simplify Windows diagnostics to essential installed files and core runtime checks, removing the version-specific full runtime manifest.
+## 1.0.1 (fork release, 2026-12-09) - protocol 14
+
+**Install on Windows**
+
+1. Close RDR2 and back up your Story Mode saves. Extract `RDR2-Coop-Settings.zip`, open the extracted `RDR2-Coop` folder, and copy **everything inside it** into the game folder containing `RDR2.exe`. When updating, keep your settings, your `RDR2Coop/backup/` folder and any newer working ScriptHook files.
+2. Open `RDR2CoopCharacterPicker.exe` beside `RDR2.exe`. Under **Connection**, choose **Host** or **Guest** and save. Hosts can choose a room name and password. Guests can enter the host's address or use the in-game room browser. The default port is **UDP 27460**.
+3. Start Story Mode, load a save and press **F10 twice within three seconds** to open the co-op menu. All players and dedicated relays need protocol 14.
+
+**What's new**
+
+- The main Windows launcher now shows the two-rider sunset icon in Explorer, on the taskbar and in its title bar. The icon is built into the EXE.
+- Install or uninstall co-op from the launcher and test UDP connectivity in Connection and review local logs in Diagnostics. The ZIP includes ScriptHook and the ASI loader.
+- Player movement preserves UDP arrival timing. Late packets cannot roll back accepted state, and overlapping world updates can complete when fragments arrive out of order. The relay uses less memory per forwarded update. The default targets are 120 Hz for players and 40 Hz for the world, with 35 ms smoothing and a 75 ms AI retask interval. Your existing settings take precedence.
+- Search multiple room registries alongside LAN games, hide duplicate rooms, and choose the primary registry for public hosting.
+- Guests can browse each supported character's native outfits using Q/E or Left/Right. The host keeps the story wardrobe. Use **Install character mods** for the optional playable NPC profiles.
+- The satchel has category tabs. Hold F1 for emotes, use F2 for the satchel, F3 for money transfers, F5 for the party list and F12 for the scoreboard. F6 is unassigned after removal of gameplay location pings. Latency and teammate markers remain available.
+- Diagnostics now focus on installation and runtime checks. Diagnostic logs stay local and mission recordings are opt-in.
 
 ## 1.0.0 (fork release, 2 Dec 2026) - protocol 14
 
