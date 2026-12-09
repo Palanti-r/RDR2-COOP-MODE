@@ -7,6 +7,8 @@ the server's relay.py together with the mod.
 
 ## 1.0.1 (fork release, 2026-12-09) - protocol 14
 
+![RDR2 Co-op launcher icon showing two riders at sunset](https://raw.githubusercontent.com/Palanti-r/RDR2-COOP-MODE/cc655695e5710bbc9c96f91e496dabbc84fc3cc0/art/release-notes/launcher-v1.0.1.png)
+
 **Install on Windows**
 
 1. Close RDR2 and back up your Story Mode saves. Extract `RDR2-Coop-Settings.zip`, open the extracted `RDR2-Coop` folder, and copy **everything inside it** into the game folder containing `RDR2.exe`. When updating, keep your settings, your `RDR2Coop/backup/` folder and any newer working ScriptHook files.

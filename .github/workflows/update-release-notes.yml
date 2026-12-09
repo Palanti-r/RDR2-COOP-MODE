@@ -1,0 +1,60 @@
+name: Update published release notes
+
+on:
+  pull_request:
+    branches: [master]
+    types: [closed]
+    paths: ['CHANGELOG.md']
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-notes/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Apply the reviewed change to the published release body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES_BRANCH: ${{ github.head_ref }}
+          MERGED_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${NOTES_BRANCH#release-notes/}"
+          [[ "$tag" == "v$(cat VERSION)" ]] || { echo "Branch version differs from VERSION"; exit 1; }
+          gh release view "$tag" --json isDraft,body > "$RUNNER_TEMP/live-notes.json"
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from tools import windows_release as release
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          version = release.VERSION.read_text().strip()
+          release.number(version)
+          notes = release.release_notes(version)
+          live = json.loads((temp / "live-notes.json").read_text())
+          if live["isDraft"]:
+              raise SystemExit("This workflow updates published releases only.")
+          if live["body"].strip() == notes:
+              raise SystemExit(0)
+          previous = subprocess.check_output(
+              ["git", "show", os.environ["MERGED_SHA"] + "^1:CHANGELOG.md"], text=True)
+          section = release.section(previous, release.version_heading(version))
+          if not section or section["body"].strip() != live["body"].strip():
+              raise SystemExit("Published notes differ from the previous changelog. Reconcile them before editing.")
+          (temp / "reviewed-notes.md").write_text(notes + "\n", encoding="utf-8")
+          PY
+          if [[ -f "$RUNNER_TEMP/reviewed-notes.md" ]]; then
+            gh release edit "$tag" --notes-file "$RUNNER_TEMP/reviewed-notes.md"
+          fi
