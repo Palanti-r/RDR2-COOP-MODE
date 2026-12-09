@@ -202,7 +202,11 @@ namespace RDR2Coop.Net
         public const int Version = WireProtocol.Version; // packet layout unchanged
         public const byte Broadcast = 255;
         static readonly byte[] Magic = { (byte)'R', (byte)'D', (byte)'C', (byte)'O' };
+        public const int MaxDatagramBytes = 1400;
         const int MaxNameLength = 32;
+
+        // Protocol counters are unsigned and wrap; a half-range jump has no unambiguous order.
+        internal static bool NewerSnapshot(uint sequence, uint previous) => unchecked((int)(sequence - previous)) > 0;
 
         public static byte[] Hello(string name, bool preferHost, string build = "") =>
             Write(new Packet { Type = PacketType.Hello, ProtocolVersion = Version, PreferHost = preferHost, Name = name, Build = build });
@@ -384,11 +388,16 @@ namespace RDR2Coop.Net
             }
         }
 
+        internal static bool HasHeader(byte[] data, int length)
+        {
+            return data != null && length >= 7 && length <= MaxDatagramBytes && length <= data.Length
+                && data[0] == Magic[0] && data[1] == Magic[1] && data[2] == Magic[2] && data[3] == Magic[3];
+        }
+
         // Returns null for anything that isn't a well-formed packet.
         public static Packet Read(byte[] data, int length)
         {
-            if (data == null || length < 7) return null;
-            for (int i = 0; i < 4; i++) if (data[i] != Magic[i]) return null;
+            if (!HasHeader(data, length)) return null;
             try
             {
                 using (var ms = new MemoryStream(data, 4, length - 4))

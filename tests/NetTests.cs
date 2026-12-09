@@ -158,6 +158,10 @@ static partial class NetTests
         Run("guest model: vanilla transition waits for both globals and player handle", GuestModelTransitionRules);
         Run("guest model changes survive relay forwarding", GuestModelRelay);
         Run("fractional snapshot cadence and no catch-up bursts", SnapshotCadenceRules);
+        Run("UDP receive timestamps, bounded batches and event ordering", DatagramInboxRules);
+        Run("snapshot history, wraparound and movement between packets", SnapshotHistoryRules);
+        Run("bounded relay login windows", RelayLoginWindows);
+        Run("socket relay buffer ownership and forwarding allocations", RelayBufferOwnership);
         Run("NPC outfit recovery waits for safe persistent empty components", GuestOutfitRecoveryRules);
         Run("selected NPC default outfit: once per selection, safe stable ped and native preset", GuestDefaultOutfitRules);
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
@@ -2840,8 +2844,8 @@ static partial class NetTests
         WorldSnapshot P(uint seq, int part) { var pk = Protocol.World(new WorldSnapshot { Seq = seq, Entities = ents, Vehicles = vehs })[part]; return Protocol.Read(pk, pk.Length).World; }
         var asm = new WorldAssembler();
         Check(!asm.Add(1, P(1, 0), out _), "seq 1 part 0 waits");
-        Check(!asm.Add(1, P(2, 1), out _), "seq 2 part 1 replaces the unfinished seq 1");
-        Check(!asm.Add(1, P(1, 1), out _), "late part of the dropped seq 1 ignored");
+        Check(!asm.Add(1, P(2, 1), out _), "seq 2 part 1 can arrive before seq 1 finishes");
+        Check(asm.Add(1, P(1, 1), out var prior) && prior.Seq == 1, "overlapping seq 1 completes without waiting for seq 2");
         Check(asm.Add(1, P(2, 0), out var whole) && whole.Seq == 2, "seq 2 completes (parts out of order)");
         Check(!asm.Add(1, P(2, 0), out _), "repeat after completion ignored");
         Check(!asm.Add(2, P(3, 0), out _) && asm.Add(1, P(3, 0), out _) == false, "senders kept apart");

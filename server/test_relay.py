@@ -257,6 +257,7 @@ class RelayTest(unittest.TestCase):
         for i in range(2000):
             self.r.handle(hello(f"x{i}"), (f"10.{i // 250}.{i % 250}.1", 5000 + i))
         self.assertLessEqual(len(self.r.pending), R.MAX_PENDING)
+        self.assertLessEqual(len(self.r.hello_times), R.MAX_HELLO_ADDRESSES)
         self.clock.t += 60
         self.r.expire()
         self.assertEqual(len(self.r.pending), 0, "expired logins go")
@@ -283,6 +284,11 @@ class RelayTest(unittest.TestCase):
     def test_hello_flood_is_rate_limited(self):
         outs = [self.r.handle(hello("spam"), ("4.4.4.4", p)) for p in range(30)]
         self.assertEqual(sum(1 for o in outs if o), 20)
+        self.assertEqual(len(self.r.hello_times["4.4.4.4"]), R.MAX_HELLOS)
+        self.clock.t += 9
+        self.assertTrue(self.r.rate_limited("4.4.4.4", self.clock()))
+        self.clock.t += 1
+        self.assertFalse(self.r.rate_limited("4.4.4.4", self.clock()))
 
 
 if __name__ == "__main__":

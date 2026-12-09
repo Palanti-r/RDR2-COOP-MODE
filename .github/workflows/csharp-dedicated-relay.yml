@@ -5,6 +5,8 @@ on:
     paths:
       - 'server-csharp/**'
       - 'server-csharp-tests/**'
+      - 'server/relay.py'
+      - 'server/test_relay.py'
       - 'src/Net/**'
       - 'tests/**'
       - '.github/workflows/csharp-dedicated-relay.yml'
@@ -15,6 +17,8 @@ on:
     paths:
       - 'server-csharp/**'
       - 'server-csharp-tests/**'
+      - 'server/relay.py'
+      - 'server/test_relay.py'
       - 'src/Net/**'
       - 'tests/**'
       - '.github/workflows/csharp-dedicated-relay.yml'
@@ -34,6 +38,9 @@ jobs:
           dotnet-version: '9.0.x'
       - name: Build dedicated relay
         run: dotnet publish server-csharp/RDR2Coop.Server.csproj -c Release -o "$RUNNER_TEMP/relay"
+      - name: Test Python UDP relay
+        working-directory: server
+        run: python3 -m unittest test_relay
       - name: Test standalone server
         run: dotnet run --project server-csharp-tests/RDR2Coop.Server.Tests.csproj -c Release
       - name: Existing game clients against Python, built-in and standalone C# relays

@@ -441,7 +441,7 @@ namespace RDR2Coop.Mod
             _link.StateReceived += (from, s, at) =>
             {
                 var r = RemoteFor(from);
-                r.Interp.Push(s, at);
+                if (!r.Interp.Push(s, at)) return;
                 r.Last = s;
                 r.HasLast = true;
                 r.HeardMs = at;
@@ -736,7 +736,7 @@ namespace RDR2Coop.Mod
                 if (AppDomain.CurrentDomain.GetData("rdr2coop.enrageNotice") is string notice) { Say(notice); Log(notice); }
             }
             Trace("tick: poll");
-            _link.Poll(now);
+            _link.Poll(_clock.ElapsedMilliseconds);
             TickAppearanceDiagnostics(now);
             TickGuestModelLease(now);
             if (gap > 2000) _explosions.Clear();   // partners' blasts kept while we were frozen: long over, not into the game now

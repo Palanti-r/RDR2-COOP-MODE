@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - 'tools/CharacterPicker/**'
+      - 'src/Net/**'
+      - 'src/Mod/CoopScript.cs'
       - '.github/workflows/build-settings.yml'
       - '.github/workflows/prepare-release.yml'
       - 'tools/windows_release.py'
