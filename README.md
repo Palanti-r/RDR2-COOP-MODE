@@ -2,7 +2,7 @@
 
 **Ride together. Fight together. Share the frontier.**
 
-![Version](https://img.shields.io/badge/version-1.0.0-8b221e)
+![Version](https://img.shields.io/badge/version-1.0.1-8b221e)
 ![Players](https://img.shields.io/badge/players-1--4-493429)
 ![Protocol](https://img.shields.io/badge/protocol-14-493429)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)

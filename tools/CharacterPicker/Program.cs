@@ -13,7 +13,9 @@ static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         string game = args.Length == 2 && args[0] == "--install-character-mods" ? args[1] : null;
-        Application.Run(new CharacterPicker(game));
+        using (var icon = new Icon(typeof(Program), "Launcher.ico"))
+        using (var picker = new CharacterPicker(game) { Icon = icon })
+            Application.Run(picker);
     }
 }
 

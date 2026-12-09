@@ -3,6 +3,7 @@
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>RDR2CoopCharacterPicker</AssemblyName>
+    <ApplicationIcon>Launcher.ico</ApplicationIcon>
     <LangVersion>7.3</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <DebugType>none</DebugType>
@@ -21,6 +22,7 @@
     <Compile Include="../../src/Net/RoomProbe.cs" Link="RoomProbe.cs" />
     <Compile Include="../../src/Net/RoomRegistrySettings.cs" Link="RoomRegistrySettings.cs" />
     <Compile Include="../../src/Net/LiveDebugConfig.cs" Link="LiveDebugConfig.cs" />
+    <EmbeddedResource Include="Launcher.ico" LogicalName="Launcher.ico" />
     <EmbeddedResource Include="../../art/fonts/Oswald.ttf" LogicalName="CoopOswald" />
     <EmbeddedResource Include="../../art/fonts/Oswald-OFL.txt" LogicalName="CoopOswaldLicense" />
     <EmbeddedResource Include="Data/metapeds.ymt" LogicalName="CoopPlayableCharacters.ymt" />

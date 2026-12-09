@@ -1,5 +1,10 @@
 # Fork release history
 
+## 1.0.1 — 2026-12-09
+
+- Embedded the two-rider artwork in the Windows launcher and verified the packaged icons at ten sizes.
+- Shipped the merged launcher installation, diagnostics, character wardrobe and UDP synchronization changes. See [the release notes](CHANGELOG.md) for installation and settings.
+
 ## 1.0.0 — 2 December 2026
 
 - Story Mode co-op for up to four players, with Arthur as host and selectable guest character presets.
