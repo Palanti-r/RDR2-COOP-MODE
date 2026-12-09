@@ -13,7 +13,8 @@ namespace RDR2Coop.Mod
         const ulong GetCachedObjective = 0x15A4461BEB788096UL;
         const ulong DoesLabelExist = 0x73C258C68D6F55B6UL;
         const ulong GetLabelByHash = 0xBD5DD5EAE2B6CE14UL;
-        const int ReadEvery = 500, RepeatEvery = 2000;
+        const ulong GetMissionFlag = 0xB15CD1CF58771DE1UL; // MISC::GET_MISSION_FLAG
+        const int ReadEvery = 250, RepeatEvery = 1000;
         readonly MissionTaskState _guest = new MissionTaskState();
         long _nextRead, _lastSend = -RepeatEvery;
         uint _seq;
@@ -55,7 +56,10 @@ namespace RDR2Coop.Mod
                 _wasHost = true;
                 if (now < _nextRead) return;
                 _nextRead = now + ReadEvery;
-                string mission = MissionProbe.StoryMission && MissionTask.MissionId(running) ? running : "";
+                // Host's native mission flag includes missions absent from the
+                // hard-coded story script list. Do not start local guest missions.
+                bool nativeMission = Function.Call<bool>(GetMissionFlag);
+                string mission = MissionTask.ActiveMission(running, MissionProbe.StoryMission, nativeMission);
                 string text = mission.Length > 0 && !MissionProbe.InMissionScene ? ReadObjective() : "";
                 bool changed = mission != _mission || text != _text;
                 _mission = mission; _text = text;
@@ -70,8 +74,12 @@ namespace RDR2Coop.Mod
             if (!Visuals.MissionTasks || !_guest.Visible(now) || menuOpen || Activities.Busy ||
                 MissionProbe.InMissionScene || Cutscenes.Playing || HUD.IS_PAUSE_MENU_ACTIVE() ||
                 HUD.IS_HUD_HIDDEN() || !CAM.IS_SCREEN_FADED_IN()) return;
-            var lines = new List<(string, Color)> { ("HOST MISSION  /  " + _guest.Mission, Color.FromArgb(245, 220, 184, 107)) };
-            string objective = _guest.Text.Length > 0 ? _guest.Text : "Host mission active - objective text unavailable";
+            // Show the actual host-supplied objective text (plain text without
+            // control markup), not the mission script ID or a guessed task.
+            // During a transition/scene there may be no cached objective.
+            string objective = MissionTask.DisplayObjective(_guest.Text);
+            if (objective.Length == 0) return;
+            var lines = new List<(string, Color)> { ("HOST OBJECTIVE", Color.FromArgb(245, 220, 184, 107)) };
             foreach (string line in Ui.Wrap(objective, 64))
                 lines.Add((line, Color.FromArgb(245, 245, 238, 219)));
             Ui.Panel(lines, 640f, 332f, 505f);

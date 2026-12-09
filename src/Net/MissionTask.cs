@@ -10,6 +10,18 @@ namespace RDR2Coop.Net
     public static class MissionTask
     {
         public const int FreshMs = 7000;
+        public const string UnlistedMission = "active_mission";
+
+        // The script list is only an identification hint. Native mission state
+        // also covers missions the current build has not catalogued.
+        public static string ActiveMission(string running, bool storyMission, bool nativeMission)
+        {
+            if (storyMission && MissionId(running)) return running;
+            return nativeMission || storyMission ? UnlistedMission : "";
+        }
+
+        // Script identifiers (e.g. saloon1) are routing metadata, never a HUD title.
+        public static string DisplayObjective(string text) => Clean(text);
         public static string Clean(string text)
         {
             string s = Regex.Replace(text ?? "", "~[^~]*~|<[^>]*>", "");

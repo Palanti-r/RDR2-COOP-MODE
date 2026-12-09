@@ -752,6 +752,7 @@ namespace RDR2Coop.Mod
             if (_link.State != LinkState.Connected)
             {
                 _guestReload.Reset();
+                _missionTasks.Clear();
                 _cutscenes.Reset("disconnected");
                 return;
             }
@@ -779,6 +780,9 @@ namespace RDR2Coop.Mod
                 }
                 return;
             }
+            // Publish/receive the mission HUD independently of world ownership
+            // and before guest character swaps can skip the rest of the tick.
+            _missionTasks.Tick(_link, _missionProbe.Running, now, _browser.IsOpen || PickList.IsOpen);
             if (TryGuestCharacter(me, now)) { _guestReload.Reset(); return; }   // the game may have replaced this ped
             TickGuestOutfitRecovery(me, now);
             var reloadMode = CharacterPolicy.ReloadMode(_guestReloadEnabled, _guestCharacter, _guestNativeReloadModels);
@@ -1067,7 +1071,6 @@ namespace RDR2Coop.Mod
             if (_link.IAmHost) _env.HostTick(_link, now);
             if (_link.IAmHost) _assist.HostTick(_link, id => _remotes.TryGetValue(id, out var x) && x.HasLast ? x.Last : (PlayerState?)null, now);
             else _assist.GuestTick(_link, _party.IsMember, hostState, now);
-            _missionTasks.Tick(_link, _missionProbe.Running, now, _browser.IsOpen || PickList.IsOpen);
 
             Trace("tick: down");
             // Down / revive.
