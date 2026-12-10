@@ -12,7 +12,7 @@ with credit in the CHANGELOG.
 - Voice chat already exists: every dedicated server hands out a password-locked
   voice channel (see `#find-a-partner`). A second voice system is not wanted.
 - Keep the player-facing text in the style of the existing messages ("Co-op:
-  ...") and add a `CHANGELOG.md` line under the unreleased version.
+  ...") and add a `tools/release-notes/coop.md` line under the unreleased version.
 
 ## Building
 `./build.sh` builds the mod (net48 via mono `csc`, net9 via `dotnet`), the
@@ -42,7 +42,7 @@ Setup
 - Upstream: https://github.com/BigCheeseThe3st/rdr2-coop. Fork it to my GitHub account,
   clone my fork, add upstream as a remote. Before every new piece of work:
   git fetch upstream && git checkout -b <issue-number>-<short-name> upstream/main
-- Read README.md, BUILDING.md, CONTRIBUTING.md and CHANGELOG.md first and keep to them.
+- Read README.md, BUILDING.md, CONTRIBUTING.md and tools/release-notes/coop.md first and keep to them.
 - The mod is C# in src/Net (pure network/protocol code, no game calls) and src/Mod
   (game-facing code). api/ is a port of ScriptHookRDR2DotNet; don't change it unless an issue
   needs a native that's missing. host/ (the .asi loader), the updater, release signing and the
@@ -63,7 +63,7 @@ Work
   scripts\RDR2Coop.log shows the fix working or not.
 - Pure logic goes in src/Net with a test in tests/NetTests.cs (the existing Check(...)
   style); game calls stay in src/Mod.
-- Add one line to CHANGELOG.md under the unreleased version at the top, in the existing voice.
+- Add one line to tools/release-notes/coop.md under the unreleased version at the top, in the existing voice.
 - Don't add dependencies, don't add a second voice-chat system (servers already provide voice
   channels), don't touch update/signing code, don't rename or move files.
 

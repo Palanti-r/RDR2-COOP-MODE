@@ -52,6 +52,36 @@ try {
         } finally { $control.Dispose() }
     }
     Write-Output 'Windows rounded-control paint checks passed.'
+
+    # Exercise selection and layout on the tabs in the actual packaged launcher.
+    $pickerType = $assembly.GetType('CharacterPicker', $true)
+    $picker = $pickerType.GetConstructor([type[]]@([string])).Invoke([object[]]@($null))
+    try {
+        $fields = [Reflection.BindingFlags]'Instance,NonPublic'
+        $tabs = $pickerType.GetField('_tabs', $fields).GetValue($picker)
+        $help = $tabs.GetType().GetField('_help', $fields).GetValue($tabs)
+        $pages = @($tabs.GetType().GetField('_buttons', $fields).GetValue($tabs).Keys)
+        if ($pages.Count -lt 12) { throw "Expected all launcher tabs, found $($pages.Count)" }
+        $picker.Show()
+        foreach ($width in @(960, 1440, 1000)) {
+            $picker.ClientSize = [Drawing.Size]::new($width, 720)
+            foreach ($page in $pages) {
+                $tabs.SelectedTab = $page
+                [System.Windows.Forms.Application]::DoEvents()
+                if (!$page.Visible -or !$help.Visible -or !$help.Text.Trim() -or $help.Text -ne $page.HelpText) {
+                    throw "Missing or stale help on $($page.Text)"
+                }
+                $labelBounds = $help.RectangleToScreen($help.ClientRectangle)
+                $pageBounds = $page.RectangleToScreen($page.ClientRectangle)
+                $needed = $help.GetPreferredSize([Drawing.Size]::new($help.Width, 0))
+                if ($labelBounds.Bottom -gt $pageBounds.Top -or $help.Height -lt $needed.Height -or
+                    $pageBounds.Height -le 0 -or $labelBounds.Right -gt $pageBounds.Right) {
+                    throw "Help overlaps or clips on $($page.Text) at width $width"
+                }
+            }
+        }
+        Write-Output "Verified help on $($pages.Count) tabs at three window widths."
+    } finally { $picker.Dispose() }
 } finally {
     if ([IO.Directory]::Exists($root)) { Remove-Item -LiteralPath $root -Recurse -Force }
 }

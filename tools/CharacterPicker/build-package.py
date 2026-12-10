@@ -202,7 +202,6 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     additions = {
         "server/mock_server.py": ROOT / "server" / "mock_server.py",
         "server/test_mock_server.py": ROOT / "server" / "test_mock_server.py",
-        "COMMIT_HISTORY.md": ROOT / "COMMIT_HISTORY.md",
         "RDR2CoopCharacterPicker.exe": picker / "RDR2CoopCharacterPicker.exe",
         "RDR2CoopCharacterPicker.exe.config": picker / "RDR2CoopCharacterPicker.exe.config",
         "README-SETTINGS.txt": TOOL / "INSTALL.txt",

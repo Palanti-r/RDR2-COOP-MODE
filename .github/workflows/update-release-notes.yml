@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [master]
     types: [closed]
-    paths: ['CHANGELOG.md']
+    paths: ['tools/release-notes/coop.md']
 
 permissions:
   contents: read
@@ -49,7 +49,7 @@ jobs:
           if live["body"].strip() == notes:
               raise SystemExit(0)
           previous = subprocess.check_output(
-              ["git", "show", os.environ["MERGED_SHA"] + "^1:CHANGELOG.md"], text=True)
+              ["git", "show", os.environ["MERGED_SHA"] + "^1:tools/release-notes/coop.md"], text=True)
           section = release.section(previous, release.version_heading(version))
           if not section or section["body"].strip() != live["body"].strip():
               raise SystemExit("Published notes differ from the previous changelog. Reconcile them before editing.")

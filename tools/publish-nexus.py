@@ -37,17 +37,17 @@ IDS_FILE = ROOT / "tools/nexus-file-ids.json"
 
 PRODUCTS = {
     "coop": dict(file_id="8217579", name="RDR2 Coop", category="main", version_file="VERSION",
-                 changelog="CHANGELOG.md", zip="RDR2-Coop-{v}.zip", mod_version=True),
+                 changelog="tools/release-notes/coop.md", zip="RDR2-Coop-{v}.zip", mod_version=True),
     "server": dict(file_id=None, name="RDR2 Coop Server", category="optional",
-                   version_file="VERSION", changelog="CHANGELOG.md",
+                   version_file="VERSION", changelog="tools/release-notes/coop.md",
                    zip="RDR2-Coop-Server-{v}.zip", mod_version=False),
     "installer": dict(file_id=None, name="RDR2 Coop Linux Installer", category="optional",
-                      version_file="VERSION", changelog="CHANGELOG.md",
+                      version_file="VERSION", changelog="tools/release-notes/coop.md",
                       zip="RDR2-Coop-Linux-Installer-{v}.zip", mod_version=False),
-    "beta": dict(file_id=None, name="RDR2 Coop Beta", category="optional", version_file="VERSION", changelog="CHANGELOG.md",
+    "beta": dict(file_id=None, name="RDR2 Coop Beta", category="optional", version_file="VERSION", changelog="tools/release-notes/coop.md",
                  zip="RDR2-Coop-{v}.zip", mod_version=False),   # the main file and the page's version stay on the stable release
     "enrage-patch": dict(file_id="8217585", name="enRage Coop Patch (OBSOLETE AS OF COOP 0.7.66)", category="optional",
-                         version_file="ENRAGE_PATCH_VERSION", changelog="CHANGELOG-ENRAGE-PATCH.md",
+                         version_file="ENRAGE_PATCH_VERSION", changelog="tools/release-notes/enrage.md",
                          zip="RDR2-Coop-enRage-Patch-{v}.zip", mod_version=False),
 }
 

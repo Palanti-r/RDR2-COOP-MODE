@@ -13,7 +13,7 @@
 #   tools/make-release.sh
 #   SKIP_BUILD=1 tools/make-release.sh      packs whatever dist/ holds (testing the zips)
 # Versions: VERSION (mod + installer) and ENRAGE_PATCH_VERSION, each with its
-# entry in CHANGELOG.md / CHANGELOG-ENRAGE-PATCH.md. A mod version that was
+# entry in tools/release-notes/coop.md / tools/release-notes/enrage.md. A mod version that was
 # already built is refused (bump it, or FORCE=1); the enRage patch keeps its
 # version only while the patched DLL is byte-identical.
 # Needs: ~/enrage-private (built: cd src && dotnet build -c Release), the
@@ -26,12 +26,12 @@ PATCHED=$ENRAGE/src/bin/Release/net48/NemesisMod.dll
 VERSION=$(tr -d ' \n' < VERSION)
 PATCH_VERSION=$(tr -d ' \n' < ENRAGE_PATCH_VERSION)
 PATCHED_SHA=$(sha256sum "$PATCHED" | cut -d' ' -f1)
-grep -q "^## $VERSION " CHANGELOG.md || { echo "CHANGELOG.md has no '## $VERSION' entry"; exit 1; }
-grep -q "^## $PATCH_VERSION " CHANGELOG-ENRAGE-PATCH.md || { echo "CHANGELOG-ENRAGE-PATCH.md has no '## $PATCH_VERSION' entry"; exit 1; }
+grep -q "^## $VERSION " tools/release-notes/coop.md || { echo "tools/release-notes/coop.md has no '## $VERSION' entry"; exit 1; }
+grep -q "^## $PATCH_VERSION " tools/release-notes/enrage.md || { echo "tools/release-notes/enrage.md has no '## $PATCH_VERSION' entry"; exit 1; }
 BUILT=release/built-versions.txt
 mkdir -p release && touch "$BUILT"
 if [ -z "${FORCE:-}" ] && grep -qx "coop $VERSION" "$BUILT"; then
-  echo "coop $VERSION was built before: bump VERSION + CHANGELOG.md (or FORCE=1)"; exit 1
+  echo "coop $VERSION was built before: bump VERSION + tools/release-notes/coop.md (or FORCE=1)"; exit 1
 fi
 if grep -q "^enrage-patch $PATCH_VERSION " "$BUILT" && ! grep -qx "enrage-patch $PATCH_VERSION $PATCHED_SHA" "$BUILT"; then
   echo "the enRage patch changed since $PATCH_VERSION was built: bump ENRAGE_PATCH_VERSION + its changelog"; exit 1
@@ -84,7 +84,7 @@ PROTO=$(sed -n 's/.*public const int Version = \([0-9]*\);.*/\1/p' src/Net/RoomP
 # refuses the one-press update and points at the zip when the installed Api is older (src/Mod/Updater.cs).
 API=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' api/Api/RDR2Coop.Api.csproj)
 [ -n "$API" ] || { echo "no <Version> in api/Api/RDR2Coop.Api.csproj"; exit 1; }
-NOTES=$(awk -v v="## $VERSION " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md \
+NOTES=$(awk -v v="## $VERSION " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' tools/release-notes/coop.md \
   | awk '/^- / { if (n++) exit; sub(/^- /, ""); printf "%s", $0; next } n && /^  / { sub(/^ +/, " "); printf "%s", $0 }')   # the first entry, unwrapped
 printf '%s\n%s\n%s\napi %s\n' "$VERSION" "$PROTO" "$NOTES" "$API" > "$UPLOAD/latest.txt"
 echo "signed RDR2Coop.dll + RDR2Coop.net9.dll for the in-game update; latest.txt says $VERSION (protocol $PROTO, api $API)"
@@ -92,7 +92,7 @@ echo "signed RDR2Coop.dll + RDR2Coop.net9.dll for the in-game update; latest.txt
 # Main file: what goes in the game folder, laid out as it goes there, and how.
 cp -r dist/RDR2Coop.asi dist/RDR2Coop dist/scripts "$MAIN/"
 cp README-PLAYERS.txt "$MAIN/"
-cp CHANGELOG.md "$MAIN/CHANGELOG.txt"
+cp tools/release-notes/coop.md "$MAIN/CHANGELOG.txt"
 echo "$VERSION" > "$MAIN/VERSION.txt"
 
 # ScriptHookRDR2DotNet build (enRage hosts). Under shdn/ so unpacking it beside the
@@ -161,7 +161,7 @@ def deflate(b):
 packed = [deflate(b) for b in blocks]
 open(out, "wb").write(b"RDCOPAT1" + struct.pack("<qqqq", n, *map(len, packed)) + b"".join(packed))
 EOF
-cp CHANGELOG-ENRAGE-PATCH.md "$ADDON/enrage-coop-patch/CHANGELOG.txt"
+cp tools/release-notes/enrage.md "$ADDON/enrage-coop-patch/CHANGELOG.txt"
 cat > "$ADDON/enrage-coop-patch/patch.txt" <<EOF
 patch_version=$PATCH_VERSION
 needs_coop=$VERSION

@@ -147,13 +147,13 @@ sealed class CharacterPicker : Form
             case "Connection": return "Choose Host or Guest, then set your player name, room name, port and password. Test a UDP connection here; save settings and restart RDR2 to apply.";
             case "Room registries": return "Add or remove registry URLs and pick the primary one. The Games browser searches every registry plus LAN. Remove all URLs for LAN-only play.";
             case "Visuals": return "What you see of your partners: aim, horses, stance, carrying, names, wear, emotes and the shared HUD font.";
-            case "God Mode / Debug": return "Story Mode development tools: a time-limited god mode, heal the local player and save a network log. Needs a loopback relay with no remote players.";
+            case "God Mode / Debug": return "Save a network log or test god mode and healing. The gameplay tools require a local relay with no remote players.";
             case "Diagnostics": return "Check the installed files, read recent local logs and toggle debug logging for the selected game folder.";
             case "Network": return "Tune send and world update rates, smoothing and vehicle following. Lower the rates if CPU or network load is high.";
-            case "General": return "Core co-op options: your name, update check, guest character, reload recovery and native reload profiles.";
+            case "General": return "Check for updates and configure reload recovery for guest characters.";
             case "Gameplay": return "Share the world with your partners: mission markers and steps, cutscenes, host story, world physics, explosions and mini-games.";
             case "Convenience": return "In-game conveniences: chat, waypoints, the party list, riding double, money gifts, scoreboard, spectate and the emote menu.";
-            case "Key bindings": return "Set the function-key shortcut for each co-op action. Use None to disable a shortcut.";
+            case "Key bindings": return "Assign keyboard shortcuts to co-op actions. Use None to disable a shortcut.";
             case "Advanced": return "Testing and developer options: logging, recordings, travel and other experimental shortcuts.";
             case "Games": return "Enable or disable the co-op table games and contests: poker, blackjack, dominoes, dice and races.";
             default: return "";

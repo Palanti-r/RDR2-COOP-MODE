@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Commit staged changes with a version increment and history entry.
+"""Commit staged changes with a version increment and release note.
 
 Usage: python tools/commit-version.py "Describe the change"
 Run instead of git commit. No automatic push or release.
@@ -22,9 +22,9 @@ def main():
     root = pathlib.Path(git("rev-parse", "--show-toplevel").strip())
     import os
     os.chdir(root)
-    metadata = ["VERSION", "CHANGELOG.md", "COMMIT_HISTORY.md"]
+    metadata = ["VERSION", "tools/release-notes/coop.md"]
     if git("status", "--porcelain", "--", *metadata).strip():
-        sys.exit("Version/history files must be clean before running this helper.")
+        sys.exit("Version and release notes must be clean before running this helper.")
     staged = git("diff", "--cached", "--name-only", "-z").split("\0")
     staged = [path for path in staged if path]
     if not staged:
@@ -41,20 +41,15 @@ def main():
     if not protocol:
         sys.exit("Cannot identify staged protocol version.")
     changelog = originals[1].decode("utf-8")
-    history = originals[2].decode("utf-8")
     heading = "## "
-    if heading not in changelog or heading not in history:
-        sys.exit("Cannot locate history sections.")
+    if heading not in changelog:
+        sys.exit("Cannot locate release note sections.")
     safe_subject = subject.replace("<", "&lt;").replace(">", "&gt;")
-    files = ", ".join("`" + p.replace("`", "'").replace("\n", " ") + "`" for p in staged)
     new_changelog = changelog.replace(heading,
         "## {} (fork development, {}) - protocol {}\n- {}\n\n## ".format(
             version, day, protocol[1], safe_subject), 1)
-    new_history = history.replace(heading,
-        "## {} — {}\n\n- **Commit:** {}\n- **Files:** {}, `VERSION`, `CHANGELOG.md`, `COMMIT_HISTORY.md`.\n\n## ".format(
-            version, day, safe_subject, files), 1)
     try:
-        for path, value in zip(paths, [version + "\n", new_changelog, new_history]):
+        for path, value in zip(paths, [version + "\n", new_changelog]):
             path.write_bytes(value.encode("utf-8"))
         subprocess.check_call(["git", "add", "--", *metadata])
         subprocess.check_call(["git", "commit", "-m", "v{}: {}".format(version, subject)])

@@ -180,9 +180,8 @@ sealed class FrontierHelp : Label
 {
     public FrontierHelp()
     {
-        AutoSize = true; Dock = DockStyle.Top;
-        MaximumSize = new Size(1000, 0);
-        Font = FrontierTheme.Navigation; Margin = new Padding(4, 4, 4, 12);
+        AutoSize = true; Dock = DockStyle.Fill;
+        Font = FrontierTheme.Navigation; Margin = new Padding(0); Padding = new Padding(4, 4, 4, 12);
     }
 }
 
@@ -193,7 +192,8 @@ sealed class FrontierPages : UserControl
         Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
         AutoScroll = true, Padding = new Padding(0, 0, 8, 0), Margin = new Padding(0, 0, 12, 0)
     };
-    readonly FrontierPaper _paper = new FrontierPaper();
+    readonly TableLayoutPanel _layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+    readonly Panel _pages = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
     readonly FrontierHelp _help = new FrontierHelp();
     readonly Dictionary<FrontierPage, FrontierButton> _buttons = new Dictionary<FrontierPage, FrontierButton>();
     FrontierPage _selected;
@@ -204,7 +204,7 @@ sealed class FrontierPages : UserControl
         set
         {
             if (value == _selected || value == null || !_buttons.ContainsKey(value)) return;
-            _paper.SuspendLayout();
+            _layout.SuspendLayout();
             try
             {
                 if (_selected != null) { _selected.Hide(); _buttons[_selected].Active = false; _buttons[_selected].Invalidate(); }
@@ -213,10 +213,9 @@ sealed class FrontierPages : UserControl
                 value.Show(); value.BringToFront();
                 _help.Text = value.HelpText ?? "";
                 _help.Visible = _help.Text.Length > 0;
-                _help.BringToFront();
                 _navigation.ScrollControlIntoView(_buttons[value]);
             }
-            finally { _paper.ResumeLayout(true); }
+            finally { _layout.ResumeLayout(true); }
             SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -227,9 +226,15 @@ sealed class FrontierPages : UserControl
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 225));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        grid.Controls.Add(_navigation, 0, 0); grid.Controls.Add(_paper, 1, 0);
+        var paper = new FrontierPaper();
+        _layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _layout.Controls.Add(_help, 0, 0);
+        _layout.Controls.Add(_pages, 0, 1);
+        paper.Controls.Add(_layout);
+        grid.Controls.Add(_navigation, 0, 0); grid.Controls.Add(paper, 1, 0);
         Controls.Add(grid);
-        _paper.Controls.Add(_help);
     }
     public void AddPage(FrontierPage page, string label = null)
     {
@@ -243,7 +248,7 @@ sealed class FrontierPages : UserControl
         _buttons.Add(page, button);
         _navigation.Controls.Add(button);
         page.Visible = false;
-        _paper.Controls.Add(page);
+        _pages.Controls.Add(page);
         if (_selected == null) SelectedTab = page;
     }
 }
