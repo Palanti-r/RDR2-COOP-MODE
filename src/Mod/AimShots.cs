@@ -110,6 +110,7 @@ namespace RDR2Coop.Mod
         bool Stop(ref long lastTaskMs)
         {
             if (_aiming) { _aiming = false; lastTaskMs = 0; }   // Steer then gives its own order at once, ending the aim
+            _nextMs = 0; // a fresh aim after an interrupted stance must not inherit the old task timer
             return false;
         }
 
