@@ -2761,9 +2761,11 @@ static partial class NetTests
             Check(ini.Get("Coop", "Port", 0) == 27460, "port");
             Check(ini.Get("Coop", "AppearAs", "fallback") == "fallback", "empty value falls back");
             Check(ini.Get("Keys", "ShowStatus", "x") == "F10", "second section");
-            Check(ini.Get("Net", "SendHz", 0) == 120, "maximum player sync default");
-            Check(ini.Get("Net", "WorldHz", 0) == 40, "maximum world sync default");
-            Check(ini.Get("Net", "SmoothingMs", 0) == 35, "quality smoothing default");
+            // Balanced motion defaults match the shipped INI and the runtime
+            // fallbacks in CoopScript; maximum rates remain configurable.
+            Check(ini.Get("Net", "SendHz", 0) == 60, "balanced player sync default (60 Hz)");
+            Check(ini.Get("Net", "WorldHz", 0) == 20, "balanced world sync default (20 Hz)");
+            Check(ini.Get("Net", "SmoothingMs", 0) == 50, "adaptive smoothing floor default (50 ms)");
             Check(ini.Get("Net", "RetaskMs", 0) == 75, "quality retask default");
             Check(ini.Get("Net", "VehicleMode", "") == "glide", "vehicle glide preserved");
             Check(ini.Get("Keys", "Ping", "") == "" && ini.Get("Convenience", "Ping", "") == "", "retired gameplay ping settings absent");

@@ -153,7 +153,7 @@ namespace RDR2Coop.Mod
         long _lastLookCheck;
         readonly LookSender _lookSender = new LookSender();
         SnapshotCadence _stateCadence = new SnapshotCadence(120);
-        int _smoothingMs = 35;
+        int _smoothingMs = 50;
         uint _seq;
         long _lastTickMs;
 
@@ -315,9 +315,9 @@ namespace RDR2Coop.Mod
             Games.Load(ini);
             TraceOn = ini.Get("Testing", "TraceJoins", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);
 
-            int sendHz = Clamp(ini.Get("Net", "SendHz", 120), 5, 120);
-            int worldHz = Clamp(ini.Get("Net", "WorldHz", 40), 2, 40);
-            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 35), 0, 500);
+            int sendHz = Clamp(ini.Get("Net", "SendHz", 60), 5, 120);
+            int worldHz = Clamp(ini.Get("Net", "WorldHz", 20), 2, 40);
+            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 50), 0, 500);
             Peds.RetaskEveryMs = Clamp(ini.Get("Net", "RetaskMs", 75), 50, 1000);
             MirrorWorld.DriveMode = ini.Get("Net", "DriveMode", MirrorWorld.DriveMode);
             MirrorWorld.VehicleMode = ini.Get("Net", "VehicleMode", MirrorWorld.VehicleMode).ToLowerInvariant();
@@ -625,7 +625,7 @@ namespace RDR2Coop.Mod
         Remote RemoteFor(byte id)
         {
             if (!_remotes.TryGetValue(id, out var r))
-                _remotes[id] = r = new Remote { Interp = new Interpolator(_smoothingMs) };
+                _remotes[id] = r = new Remote { Interp = new Interpolator(_smoothingMs, maxExtrapolateMs: 100, adaptive: true) };
             return r;
         }
 
@@ -977,7 +977,7 @@ namespace RDR2Coop.Mod
                 }
                 if (Visuals.Wear) Wear.Show(kv.Key, r.Puppet.Handle, r.AppliedLook, r.Last, now);   // wet, muddy or bloody clothes
                 Trace($"puppet {kv.Key}: follow");
-                int vehicle = VehicleFor(r.Last, kv.Key, owner, myId);
+                int vehicle = VehicleFor(st, kv.Key, owner, myId);
                 // Sitting behind someone (ride double): seated, not steered; its shots still show.
                 if (_ride.Carry(kv.Key, r.Puppet, st, myId, _remotes.TryGetValue(st.RidingWith, out var rider) ? rider.Puppet : null, now))
                     r.Puppet.ShowShots(st);
@@ -995,7 +995,7 @@ namespace RDR2Coop.Mod
                 }
                 // Our game runs the area and they drive one of our real vehicles:
                 // it follows the copy they steer in their game (a train by its speed alone).
-                bool ourVehicle = VehicleWorld(r.Last, kv.Key) == myId;   // the vehicle is ours: they drive its copy (or our area's one)
+                bool ourVehicle = VehicleWorld(st, kv.Key) == myId;   // the vehicle is ours: they drive its copy (or our area's one)
                 bool train = ourVehicle && vehicle != 0 && TrainDrive.IsTrain(vehicle);
                 if (train && Sync.Trains && VEHICLE.GET_PED_IN_VEHICLE_SEAT(vehicle, -1) == r.Puppet.Handle) TrainDrive.FollowDriver(vehicle, st);
                 if (ourVehicle && vehicle != 0 && !train && (st.Flags & StateFlags.Driving) != 0

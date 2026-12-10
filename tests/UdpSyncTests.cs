@@ -62,6 +62,37 @@ static partial class NetTests
         Near(interp.Sample(150).AimAt.X, 5, "aim follows the interpolated pose");
         Near(interp.Sample(300).MountPosition.X, 21, "driven vehicle follows its velocity during a missing update");
 
+        // Mission/bubble metadata must not interrupt otherwise continuous movement.
+        interp.Clear();
+        interp.Push(At(1, 0), 0);
+        interp.Push(At(2, 10, flags: StateFlags.InMission | StateFlags.Bubbles), 100);
+        Near(interp.Sample(50).Position.X, 5, "mission metadata does not snap motion");
+        interp.Clear();
+        var driver = At(1, 0, flags: StateFlags.Driving);
+        driver.VehicleId = 1;
+        var otherCar = driver;
+        otherCar.Seq = 2; otherCar.VehicleId = 2; otherCar.Position = new Vec3(10, 0, 0);
+        interp.Push(driver, 0); interp.Push(otherCar, 100);
+        Check(interp.Sample(40).VehicleId == 1 && interp.Sample(60).VehicleId == 2, "vehicle transitions stay discrete");
+
+        var adaptive = new Interpolator(35, 100, adaptive: true);
+        var moving = At(1, 0); moving.Velocity = new Vec3(10, 0, 0); moving.Pose = PoseFlags.Falling;
+        adaptive.Push(moving, 1000);
+        moving.Seq = 2; moving.Position = new Vec3(0.5f, 0, 0);
+        adaptive.Push(moving, 1050);
+        Check(adaptive.EffectiveDelayMs == 100, "adaptive buffer tracks observed cadence");
+        var before = adaptive.Sample(1150);
+        moving.Seq = 3; moving.Position = new Vec3(2, 0, 0);
+        adaptive.Push(moving, 1200);
+        Check(adaptive.EffectiveDelayMs > 100 && adaptive.EffectiveDelayMs <= 200, "jitter increases bounded delay");
+        Check(adaptive.Sample(1200).Position.X >= before.Position.X, "delay increase never rewinds playback");
+        var expired = adaptive.Sample(2000);
+        Near(expired.Position.X, 3, "bounded extrapolation");
+        Near(expired.Velocity.Length, 0, "expired movement stops AI look-ahead");
+        Check((expired.Pose & PoseFlags.Falling) == 0, "expired fall cannot start a phantom ragdoll");
+        adaptive.Clear();
+        Check(adaptive.EffectiveDelayMs == 35, "reconnect resets adaptive delay");
+
         var asm = new WorldAssembler();
         WorldSnapshot Part(uint seq, byte piece) => new WorldSnapshot { Seq = seq, Part = piece, PartCount = 2 };
         Check(!asm.Add(1, Part(uint.MaxValue, 0), out _) && !asm.Add(1, Part(0, 0), out _), "overlap across world sequence wrap");
