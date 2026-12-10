@@ -625,7 +625,7 @@ namespace RDR2Coop.Mod
         Remote RemoteFor(byte id)
         {
             if (!_remotes.TryGetValue(id, out var r))
-                _remotes[id] = r = new Remote { Interp = new Interpolator(_smoothingMs) };
+                _remotes[id] = r = new Remote { Interp = new Interpolator(_smoothingMs, maxExtrapolateMs: 100, adaptive: true) };
             return r;
         }
 
@@ -977,7 +977,7 @@ namespace RDR2Coop.Mod
                 }
                 if (Visuals.Wear) Wear.Show(kv.Key, r.Puppet.Handle, r.AppliedLook, r.Last, now);   // wet, muddy or bloody clothes
                 Trace($"puppet {kv.Key}: follow");
-                int vehicle = VehicleFor(r.Last, kv.Key, owner, myId);
+                int vehicle = VehicleFor(st, kv.Key, owner, myId);
                 // Sitting behind someone (ride double): seated, not steered; its shots still show.
                 if (_ride.Carry(kv.Key, r.Puppet, st, myId, _remotes.TryGetValue(st.RidingWith, out var rider) ? rider.Puppet : null, now))
                     r.Puppet.ShowShots(st);
@@ -995,7 +995,7 @@ namespace RDR2Coop.Mod
                 }
                 // Our game runs the area and they drive one of our real vehicles:
                 // it follows the copy they steer in their game (a train by its speed alone).
-                bool ourVehicle = VehicleWorld(r.Last, kv.Key) == myId;   // the vehicle is ours: they drive its copy (or our area's one)
+                bool ourVehicle = VehicleWorld(st, kv.Key) == myId;   // the vehicle is ours: they drive its copy (or our area's one)
                 bool train = ourVehicle && vehicle != 0 && TrainDrive.IsTrain(vehicle);
                 if (train && Sync.Trains && VEHICLE.GET_PED_IN_VEHICLE_SEAT(vehicle, -1) == r.Puppet.Handle) TrainDrive.FollowDriver(vehicle, st);
                 if (ourVehicle && vehicle != 0 && !train && (st.Flags & StateFlags.Driving) != 0

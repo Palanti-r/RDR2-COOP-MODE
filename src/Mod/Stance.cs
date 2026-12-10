@@ -10,7 +10,7 @@ namespace RDR2Coop.Mod
 {
     sealed class Stance
     {
-        const PoseFlags Moves = PoseFlags.Jumping | PoseFlags.Climbing | PoseFlags.Falling | PoseFlags.Ragdoll;
+        const PoseFlags Moves = PoseFlags.Jumping | PoseFlags.Climbing | PoseFlags.Falling | PoseFlags.Ragdoll | PoseFlags.Diving | PoseFlags.Evading;
 
         // ---- our own pose, sent with every state ----
         static long _readMs = -1000;
@@ -68,7 +68,7 @@ namespace RDR2Coop.Mod
         bool _ready, _crouched;
         long _crouchMs;
 
-        // Every tick while the puppet is on foot. True while a move plays: steering then only snaps it.
+        // Every tick while the puppet is on foot. True while a move plays: steering waits.
         public bool Show(int ped, PlayerState s, long now)
         {
             if (!Visuals.Stance) return false;

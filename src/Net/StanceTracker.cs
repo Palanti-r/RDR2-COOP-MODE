@@ -2,8 +2,8 @@
 // starts, going limp when they're knocked over or fall a long way, and a look a second after a move
 // ends at whether it got left on another level (below the wall they climbed, up where they jumped
 // from). A move starts only when the stand-in is near them and no other move is playing, so wrong or
-// hostile flags can't make it twitch; while one plays, steering waits (the follow code still snaps it
-// if it falls far behind, so it is never stuck). Pure logic, so it can be tested.
+// hostile flags can't make it twitch; while one plays, steering waits. The hold is bounded and
+// level correction runs after the move. Pure logic, so it can be tested.
 using System;
 
 namespace RDR2Coop.Net
