@@ -64,7 +64,7 @@ namespace RDR2Coop.Mod
         // On foot: true while it aims (its aim order then also walks it, in place of Steer's).
         public bool OnFoot(int ped, PlayerState s, long now, ref long lastTaskMs)
         {
-            if (now - _seenMs > 250) Stop(ref lastTaskMs);   // it rode, sat or lay down meanwhile: start afresh
+            if (now - _seenMs > 250) { Stop(ref lastTaskMs); _nextMs = 0; }   // rode, sat or played a stance: start afresh
             _seenMs = now;
             if (!Visuals.Aiming || (s.Pose & PoseFlags.Aiming) == 0 || s.Weapon == 0) return Stop(ref lastTaskMs);
             if (now < _nextMs) return _aiming;
@@ -109,8 +109,7 @@ namespace RDR2Coop.Mod
 
         bool Stop(ref long lastTaskMs)
         {
-            if (_aiming) { _aiming = false; lastTaskMs = 0; }   // Steer then gives its own order at once, ending the aim
-            _nextMs = 0; // a fresh aim after an interrupted stance must not inherit the old task timer
+            if (_aiming) { _aiming = false; lastTaskMs = 0; _nextMs = 0; }   // Steer then gives its own order at once, ending the aim
             return false;
         }
 

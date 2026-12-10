@@ -3240,9 +3240,16 @@ static partial class NetTests
         var emergency = new StanceTracker();
         emergency.Update(PoseFlags.None, true, 0);
         Check(emergency.Update(PoseFlags.Climbing, true, 100) == (StanceStep.Climb | StanceStep.Hold), "near climb starts");
+        Check(emergency.Update(PoseFlags.Climbing, true, 700) == StanceStep.Hold, "climb still active");
         Check(emergency.Update(PoseFlags.Climbing | PoseFlags.Jumping, true, 1400) == StanceStep.Hold, "climb blocks conflicting jump");
         Check(emergency.Update(PoseFlags.Climbing, false, 1500, emergency: true) == StanceStep.None, "large gap cancels hold");
         Check(emergency.Update(PoseFlags.Climbing, true, 1600) == StanceStep.None, "cancelled climb does not restart from old flag");
+        var failedClimb = new StanceTracker();
+        failedClimb.Update(PoseFlags.None, true, 0);
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 100, localClimbing: false) == (StanceStep.Climb | StanceStep.Hold), "climb gets startup grace");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 700, localClimbing: false) == StanceStep.Hold, "allow native task startup");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 1300, localClimbing: false) == StanceStep.None, "failed native climb releases hold after grace");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 1400, localClimbing: true) == StanceStep.None, "late animation does not rearm the hold");
 
         var f = new StanceTracker();
         f.Update(PoseFlags.None, true, 0);

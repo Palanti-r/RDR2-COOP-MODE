@@ -104,6 +104,7 @@ static partial class NetTests
         recovery.Push(resumed, 1260);
         var corrected = recovery.Sample(1260);
         Near(corrected.Position.X, prediction.Position.X, "small prediction error does not snap on recovery");
+        Check((corrected.Pose & PoseFlags.Aiming) != 0, "fresh aim is restored on receipt");
         float halfway = recovery.Sample(1350).Position.X;
         Check(halfway < corrected.Position.X && halfway > 0.7f, "correction decays gradually");
         var settled = recovery.Sample(1500);

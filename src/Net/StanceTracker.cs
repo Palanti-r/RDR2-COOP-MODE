@@ -35,7 +35,7 @@ namespace RDR2Coop.Net
         bool _limp;   // this knock-over or fall has had its ragdoll
 
         // pose: theirs now; near: the stand-in is within reach of where they are (moves play only then).
-        public StanceStep Update(PoseFlags pose, bool near, long now, bool emergency = false)
+        public StanceStep Update(PoseFlags pose, bool near, long now, bool emergency = false, bool localClimbing = true)
         {
             if (emergency || now - _lastMs > BreakMs)
             {
@@ -45,7 +45,10 @@ namespace RDR2Coop.Net
                 _climbSince = _fallSince = _checkAt = -1;
                 if (emergency) { _lastMs = now; return StanceStep.None; }
             }
-            if ((pose & PoseFlags.Climbing) == 0) _climbSince = -1;
+            // The initial native task gets a short startup window. A longer
+            // hold requires an actual local climb, not just a remote flag.
+            if ((pose & PoseFlags.Climbing) == 0 || (_climbSince >= 0 && now >= _holdUntil && !localClimbing))
+                _climbSince = -1;
             var rose = pose & ~_last;
             var fell = _last & ~pose;
             _last = pose;
