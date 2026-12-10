@@ -782,9 +782,12 @@ namespace RDR2Coop.Mod
             if (TryGuestCharacter(me, now)) { _guestReload.Reset(); return; }   // the game may have replaced this ped
             TickGuestOutfitRecovery(me, now);
             var reloadMode = CharacterPolicy.ReloadMode(_guestReloadEnabled, _guestCharacter, _guestNativeReloadModels);
-            _guestReload.Tick(me, now, reloadMode, reloadMode != GuestReloadMode.Off && !_guestModelTransition.Active
-                && ENTITY.GET_ENTITY_MODEL(me.Handle) == MISC.GET_HASH_KEY(_guestCharacter)
-                && CanSwapGuestCharacter(me));
+            string reloadBlock = reloadMode == GuestReloadMode.Off
+                ? _guestReloadEnabled ? "reload_off model=" + _guestCharacter : "fix_disabled"
+                : _guestModelTransition.Active ? "model_transition"
+                : ENTITY.GET_ENTITY_MODEL(me.Handle) != MISC.GET_HASH_KEY(_guestCharacter) ? "model_mismatch"
+                : SwapBlockReason(me);
+            _guestReload.Tick(me, now, reloadMode, reloadBlock);
             byte myId = _link.MyId;
             var myPos = ToNet(me.Position);
 
@@ -1787,14 +1790,38 @@ namespace RDR2Coop.Mod
             return ped != null && ped.Exists() && CharacterPolicy.HostReady(ENTITY.GET_ENTITY_MODEL(ped.Handle));
         }
 
-        bool CanSwapGuestCharacter(Ped ped, bool preview = false) =>
-            _link.State == LinkState.Connected && !_link.IAmHost && _link.HostId != 0 && !_hostWorld.InHostStory && !HostWorld.Swapping
-            && !MissionProbe.StoryMission && !MissionProbe.InMissionScene && !Activities.Busy && !Activities.BathRunning && !Activities.BarberRunning
-            && !AppearanceActivityBlocked(_clock.ElapsedMilliseconds) && !_down.IsDown
-            && CAM.IS_GAMEPLAY_CAM_RENDERING() && (preview || !PickList.IsOpen) && !_browser.IsOpen && !HUD.IS_PAUSE_MENU_ACTIVE()
-            && CAM.IS_SCREEN_FADED_IN() && PLAYER.IS_PLAYER_CONTROL_ON(Game.Player.Handle)
-            && ped != null && ped.Exists() && !ped.IsDead && !PED.IS_PED_ON_MOUNT(ped.Handle)
-            && !PED.IS_PED_IN_ANY_VEHICLE(ped.Handle, true) && !PED.IS_PED_SWIMMING(ped.Handle) && !PED.IS_PED_RAGDOLL(ped.Handle);
+        bool CanSwapGuestCharacter(Ped ped, bool preview = false) => SwapBlockReason(ped, preview) == null;
+
+        // The same checks in the same order with the first failure named for the
+        // guest reload diagnostics (guest_reload_skip lines in the log).
+        string SwapBlockReason(Ped ped, bool preview = false)
+        {
+            if (_link.State != LinkState.Connected) return "disconnected";
+            if (_link.IAmHost) return "host_role";
+            if (_link.HostId == 0) return "no_host";
+            if (_hostWorld.InHostStory) return "host_story";
+            if (HostWorld.Swapping) return "world_swap";
+            if (MissionProbe.StoryMission) return "story_mission";
+            if (MissionProbe.InMissionScene) return "mission_scene";
+            if (Activities.Busy) return "busy_activity";
+            if (Activities.BathRunning) return "bath_running";
+            if (Activities.BarberRunning) return "barber_running";
+            if (AppearanceActivityBlocked(_clock.ElapsedMilliseconds)) return "appearance_guard";
+            if (_down.IsDown) return "game_down";
+            if (!CAM.IS_GAMEPLAY_CAM_RENDERING()) return "no_gameplay_cam";
+            if (PickList.IsOpen && !preview) return "picklist_open";
+            if (_browser.IsOpen) return "browser_open";
+            if (HUD.IS_PAUSE_MENU_ACTIVE()) return "pause_menu";
+            if (!CAM.IS_SCREEN_FADED_IN()) return "not_faded_in";
+            if (!PLAYER.IS_PLAYER_CONTROL_ON(Game.Player.Handle)) return "no_player_control";
+            if (ped == null || !ped.Exists()) return "ped_missing";
+            if (ped.IsDead) return "ped_dead";
+            if (PED.IS_PED_ON_MOUNT(ped.Handle)) return "on_mount";
+            if (PED.IS_PED_IN_ANY_VEHICLE(ped.Handle, true)) return "in_vehicle";
+            if (PED.IS_PED_SWIMMING(ped.Handle)) return "swimming";
+            if (PED.IS_PED_RAGDOLL(ped.Handle)) return "ragdoll";
+            return null;
+        }
 
         // Do not kill medium_update: it also manages unrelated Story Mode systems.
         // medium_update.c (1491.50), func_106, compares the desired model,

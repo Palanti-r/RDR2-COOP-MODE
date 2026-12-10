@@ -11,43 +11,62 @@ namespace RDR2Coop.Mod
     {
         const uint Reload = 0xE30CD707; // INPUT_RELOAD (respects the player's mapping)
         readonly GuestReloadRecovery _request = new GuestReloadRecovery();
+        readonly ReloadSkipLog _skip = new ReloadSkipLog();
         bool _failed;
+
         public void Reset() => _request.Reset();
 
-        public unsafe void Tick(Ped ped, long now, GuestReloadMode mode, bool safe)
+        // guest_reload_skip names the gate that dropped the attempt: every dropped
+        // reload press logs once, idle gate changes at most every two seconds.
+        // blocked is the caller's first failing guest-role gate (see CoopScript.SwapBlockReason).
+        void NoteSkip(long now, string reason, bool pressed)
         {
-            if (_failed || !safe)
-            {
-                Reset();
-                return;
-            }
+            var log = _skip.Record(now, reason, pressed);
+            if (log != null) CoopScript.Log("guest_reload_skip reason=" + log);
+        }
+
+        public unsafe void Tick(Ped ped, long now, GuestReloadMode mode, string blocked)
+        {
+            if (_failed) { Reset(); NoteSkip(now, "disabled_this_session", false); return; }
             bool pressed = PAD.IS_CONTROL_JUST_PRESSED(0, Reload);
+            if (blocked != null) { Reset(); NoteSkip(now, blocked, pressed); return; }
             if (!pressed && !_request.Active) return;
             try
             {
                 int handle = ped.Handle;
-                if (PED.IS_PED_SHOOTING(handle) || PED.IS_PED_USING_ANY_SCENARIO(handle) || PED.IS_PED_IN_MELEE_COMBAT(handle))
-                { Reset(); return; }
+                if (PED.IS_PED_SHOOTING(handle)) { Reset(); NoteSkip(now, "ped_shooting", pressed); return; }
+                if (PED.IS_PED_USING_ANY_SCENARIO(handle)) { Reset(); NoteSkip(now, "scenario_active", pressed); return; }
+                if (PED.IS_PED_IN_MELEE_COMBAT(handle)) { Reset(); NoteSkip(now, "melee_combat", pressed); return; }
                 uint weapon = 0;
                 // Do not touch holstered guns, bows or a dual-wield inventory.
-                if (!WEAPON.GET_CURRENT_PED_WEAPON(handle, &weapon, true, 0, false)
-                    || !WEAPON.IS_WEAPON_A_GUN(weapon) || WEAPON.IS_WEAPON_BOW(weapon)
-                    || WEAPON.GET_CURRENT_PED_WEAPON_ENTITY_INDEX(handle, 1) != 0)
-                { Reset(); return; }
+                if (!WEAPON.GET_CURRENT_PED_WEAPON(handle, &weapon, true, 0, false) || !WEAPON.IS_WEAPON_A_GUN(weapon))
+                { Reset(); NoteSkip(now, "no_drawn_gun", pressed); return; }
+                if (WEAPON.IS_WEAPON_BOW(weapon)) { Reset(); NoteSkip(now, "bow_drawn", pressed); return; }
+                if (WEAPON.GET_CURRENT_PED_WEAPON_ENTITY_INDEX(handle, 1) != 0) { Reset(); NoteSkip(now, "offhand_weapon", pressed); return; }
                 int entity = WEAPON.GET_CURRENT_PED_WEAPON_ENTITY_INDEX(handle, 0);
-                if (entity == 0) { Reset(); return; }
+                if (entity == 0) { Reset(); NoteSkip(now, "no_weapon_entity", pressed); return; }
                 uint ammoType = WEAPON.GET_PED_AMMO_TYPE_FROM_WEAPON(handle, weapon);
                 int clip = 0;
-                if (!WEAPON.GET_AMMO_IN_CLIP(handle, &clip, weapon)) { Reset(); return; }
+                if (!WEAPON.GET_AMMO_IN_CLIP(handle, &clip, weapon)) { Reset(); NoteSkip(now, "clip_read_failed", pressed); return; }
                 int capacity = Function.Call<int>(0xA38DCFFCEA8962FAUL, handle, weapon, true); // GET_MAX_AMMO_IN_CLIP
                 int total = Function.Call<int>(0x015A522136D7F951UL, handle, weapon); // GET_AMMO_IN_PED_WEAPON
+                // Same gate as GuestReloadRecovery.Update: a full clip or no spare ammo needs nothing.
+                if (capacity <= clip || total <= clip)
+                { Reset(); NoteSkip(now, $"ammo clip={clip} capacity={capacity} total={total}", pressed); return; }
                 bool reloading = _request.Active && PED.IS_PED_RELOADING(handle);
+                bool wasActive = _request.Active;
                 var action = _request.Update(handle, entity, weapon, ammoType, clip, capacity, total, now, pressed, reloading, mode);
-                if (action == GuestReloadRecovery.Action.None) return;
+                if (action == GuestReloadRecovery.Action.None)
+                {
+                    if (pressed && !wasActive && _request.Active)   // the press was accepted: proves input detection works
+                        CoopScript.Log($"guest_reload_request model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} clip={clip} total={total} capacity={capacity} mode={mode}");
+                    NoteSkip(now, null, false);   // every gate open: the skip memory clears
+                    return;
+                }
                 if (action == GuestReloadRecovery.Action.RequestNativeReload)
                 {
                     TASK.TASK_RELOAD_WEAPON(handle, true);
-                    CoopScript.Log($"guest_reload_retry model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} clip={clip} total={total} mode={mode}");
+                    CoopScript.Log($"guest_reload_retry model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} entity={entity} clip={clip} total={total} mode={mode}");
                     return;
                 }
 

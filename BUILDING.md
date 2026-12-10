@@ -101,8 +101,10 @@ task. A partial reserve also uses only the native task.
 
 A round entering the clip, a weapon or ammo change, shooting or leaving safe
 free roam cancels the pending attempt. Arthur, epilogue John, dual-wield and
-mounted reloads use the game's own controls. Look for `guest_reload_retry`
-or `guest_reload_recovery` in `RDR2Coop.log` when testing. The reload task
+mounted reloads use the game's own controls. Look for `guest_reload_skip`,
+`guest_reload_request`, `guest_reload_retry` or `guest_reload_recovery` in
+`RDR2Coop.log` when testing; a skip line names the gate that dropped your
+Reload press. The reload task
 requires the game to have a compatible animation for that model.
 [RedM report on reloading after a model swap](https://forum.cfx.re/t/redm-guns-not-reloading/2338748/3)
 
