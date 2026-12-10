@@ -2539,6 +2539,15 @@ static partial class NetTests
 
     static void MissionTaskSnapshots()
     {
+        Check(MissionTask.ActiveMission("saloon1", true, false) == "saloon1", "known story mission");
+        Check(MissionTask.ActiveMission(null, false, true) == MissionTask.UnlistedMission, "unlisted native mission");
+        Check(MissionTask.ActiveMission("bad id", true, false) == MissionTask.UnlistedMission, "unknown active story");
+        Check(MissionTask.ActiveMission("saloon1", false, false) == "", "inactive mission ignores stale script");
+        Check(MissionTask.DisplayObjective("~y~Find Lenny~s~") == "Find Lenny", "host wording without markup");
+        Check(MissionTask.DisplayObjective("") == "", "no fabricated objective");
+        var unknown = new MissionTaskState();
+        Check(unknown.Accept(2, 2, MissionTask.Encode(1, MissionTask.UnlistedMission, "Follow the wagon"), 0)
+            && unknown.Visible(0) && unknown.Text == "Follow the wagon", "unlisted mission reaches guest");
         var state = new MissionTaskState();
         string task = MissionTask.Encode(1, "mudtown1", "~y~Follow the host~s~");
         Check(!state.Accept(3, 2, task, 100), "non-host rejected");
