@@ -153,7 +153,7 @@ namespace RDR2Coop.Mod
         long _lastLookCheck;
         readonly LookSender _lookSender = new LookSender();
         SnapshotCadence _stateCadence = new SnapshotCadence(120);
-        int _smoothingMs = 35;
+        int _smoothingMs = 50;
         uint _seq;
         long _lastTickMs;
 
@@ -315,9 +315,9 @@ namespace RDR2Coop.Mod
             Games.Load(ini);
             TraceOn = ini.Get("Testing", "TraceJoins", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);
 
-            int sendHz = Clamp(ini.Get("Net", "SendHz", 120), 5, 120);
-            int worldHz = Clamp(ini.Get("Net", "WorldHz", 40), 2, 40);
-            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 35), 0, 500);
+            int sendHz = Clamp(ini.Get("Net", "SendHz", 60), 5, 120);
+            int worldHz = Clamp(ini.Get("Net", "WorldHz", 20), 2, 40);
+            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 50), 0, 500);
             Peds.RetaskEveryMs = Clamp(ini.Get("Net", "RetaskMs", 75), 50, 1000);
             MirrorWorld.DriveMode = ini.Get("Net", "DriveMode", MirrorWorld.DriveMode);
             MirrorWorld.VehicleMode = ini.Get("Net", "VehicleMode", MirrorWorld.VehicleMode).ToLowerInvariant();
