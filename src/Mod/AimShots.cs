@@ -105,6 +105,14 @@ namespace RDR2Coop.Mod
             return true;
         }
 
+        // A stance task replaces the current aim order. Forget the cached
+        // aim state even if the stance ended before the normal timeout.
+        public void Suspend(ref long lastTaskMs)
+        {
+            Stop(ref lastTaskMs);
+            _nextMs = 0;
+        }
+
         uint _whyLogged, _mismatchLogged;
 
         bool Stop(ref long lastTaskMs)
