@@ -45,7 +45,7 @@ jobs:
           if [[ -z "$existing" ]]; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add -- VERSION CHANGELOG.md COMMIT_HISTORY.md README.md
+            git add -- VERSION tools/release-notes/coop.md README.md
             git commit -m "Prepare Windows release v$version"
             git push origin "HEAD:refs/heads/$branch"
           fi

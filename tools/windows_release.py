@@ -6,8 +6,7 @@ import re
 
 
 VERSION = Path("VERSION")
-CHANGELOG = Path("CHANGELOG.md")
-HISTORY = Path("COMMIT_HISTORY.md")
+CHANGELOG = Path("tools/release-notes/coop.md")
 README = Path("README.md")
 
 
@@ -28,7 +27,7 @@ def version_heading(version):
 def release_notes(version):
     match = section(CHANGELOG.read_text(encoding="utf-8"), version_heading(version))
     if not match or not match["body"].strip():
-        raise ValueError(f"CHANGELOG.md has no release notes for {version}.")
+        raise ValueError(f"{CHANGELOG} has no release notes for {version}.")
     return match["body"].strip()
 
 
@@ -41,7 +40,7 @@ def prepare(version, note):
     changelog = CHANGELOG.read_text(encoding="utf-8")
     unreleased = section(changelog, "Unreleased")
     if not unreleased or section(changelog, version_heading(version)):
-        raise ValueError("Expected an Unreleased section and a new version in CHANGELOG.md.")
+        raise ValueError(f"Expected an Unreleased section and a new version in {CHANGELOG}.")
     protocol = re.search(r"public const int Version\s*=\s*(\d+)", Path("src/Net/RoomProbe.cs").read_text())
     if not protocol:
         raise ValueError("Cannot identify the co-op protocol version.")
@@ -49,16 +48,11 @@ def prepare(version, note):
     notes = [part for part in (unreleased["body"].strip(), "- " + note.strip() if note.strip() else "") if part]
     body = "\n".join(notes) or f"- Windows co-op package for version {version}."
     entry = f"## {version} (fork release, {date}) - protocol {protocol[1]}\n\n{body}\n\n"
-    history = HISTORY.read_text(encoding="utf-8")
-    history, count = re.subn(r"^## ", lambda m: f"## {version} — {date}\n\n{body}\n\n## ", history, count=1, flags=re.M)
-    if not count:
-        raise ValueError("Cannot locate the release history.")
     readme = README.read_text(encoding="utf-8")
     # Keep the existing badge style in player documentation.
     readme = re.sub(r"(shields\.io/badge/version-)[0-9]+\.[0-9]+\.[0-9]+-", rf"\g<1>{version}-", readme, count=1)
     VERSION.write_text(version + "\n", encoding="utf-8")
     CHANGELOG.write_text(changelog[:unreleased.start()] + "## Unreleased\n\n" + entry + changelog[unreleased.end():], encoding="utf-8")
-    HISTORY.write_text(history, encoding="utf-8")
     README.write_text(readme, encoding="utf-8")
 
 

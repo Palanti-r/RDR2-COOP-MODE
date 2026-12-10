@@ -156,7 +156,7 @@ The script recreates `dist/` and runs the automated tests. For a fresh standard-
 ## Publish a Windows release
 
 1. Open **Actions → Prepare Windows release → Run workflow** and select `master`. Enter a new version such as `1.0.1` or `1.0.2`, plus an optional note for players.
-2. Open the link in the run summary, click **Create pull request**, review the changelog and merge the release PR into `master` under the usual branch rules. The branch updates `VERSION`, the README badge and both history files. The picker, both mod builds and the Windows package read the same version.
+2. Open the link in the run summary, click **Create pull request**, review the changelog and merge the release PR into `master` under the usual branch rules. The branch updates `VERSION`, the README badge and the [release notes](tools/release-notes/coop.md). The picker, both mod builds and the Windows package read the same version.
 3. After the merged commit passes the Windows build and uninstall tests, download `RDR2-Coop-Settings.zip` and `SHA256SUMS.txt` from **Releases → v1.0.1** (or your chosen version). To check a download locally, place both files in the same folder and run `sha256sum -c SHA256SUMS.txt`.
 
 If publication is interrupted, use **Re-run failed jobs** on the **Build Windows settings app** run for the release commit. It resumes the draft for that tag. Published assets are preserved. Maintainers can also push a `vX.Y.Z` tag matching the checked-in `VERSION` and changelog to use the same build and publish checks.

@@ -11,6 +11,7 @@ on:
       - 'src/Mod/CoopScript.cs'
       - '.github/workflows/build-settings.yml'
       - '.github/workflows/prepare-release.yml'
+      - 'tools/release-notes/**'
       - 'tools/windows_release.py'
       - 'tools/test_windows_release.py'
       - 'tools/publish-windows-release.sh'
@@ -110,7 +111,7 @@ jobs:
       - name: Test uninstall using the packaged Windows picker
         shell: powershell
         run: ./tools/CharacterPicker/test-uninstall.ps1 -Package ./dist/RDR2-Coop-Settings.zip
-      - name: Test rounded control resize painting
+      - name: Test launcher tab help and resize painting
         shell: powershell
         run: ./tools/CharacterPicker/test-resize-paint.ps1 -Package ./dist/RDR2-Coop-Settings.zip
 

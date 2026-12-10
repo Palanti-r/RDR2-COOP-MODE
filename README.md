@@ -62,7 +62,7 @@ Only add registry services you trust.
 
 ## More information
 
-[Full player guide](GUIDE.md) · [Build from source](BUILDING.md) · [Publish a Windows release](BUILDING.md#publish-a-windows-release) · [Changelog](CHANGELOG.md)
+[Full player guide](GUIDE.md) · [Build from source](BUILDING.md) · [Publish a Windows release](BUILDING.md#publish-a-windows-release)
 
 This is an experimental fan project for Story Mode only, not Red Dead Online.
 Use separate backup saves. Actual sync rates depend on game FPS and network

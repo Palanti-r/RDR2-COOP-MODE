@@ -24,7 +24,7 @@ class WindowsReleaseTests(unittest.TestCase):
         self.addCleanup(os.chdir, original)
         release.VERSION.write_text("1.0.0\n")
         release.README.write_text("![Version](https://img.shields.io/badge/version-1.0.0-8b221e)\n")
-        release.HISTORY.write_text("# History\n\n## 1.0.0 — December\n")
+        release.CHANGELOG.parent.mkdir(parents=True)
         release.CHANGELOG.write_text("# Changes\n\n## Unreleased\n\n- Fix reconnect.\n\n## 1.0.0 (fork release, December)\n- First release.\n")
         protocol = Path("src/Net/RoomProbe.cs")
         protocol.parent.mkdir(parents=True)
@@ -36,13 +36,12 @@ class WindowsReleaseTests(unittest.TestCase):
             self.assertEqual(release.publish_version(old), new)
             self.assertEqual(release.publish_version(new), "")
             self.assertIn(new, release.README.read_text())
-            self.assertIn("## " + new, release.HISTORY.read_text())
         self.assertEqual(release.release_notes("1.0.1"), "- Fix reconnect.")
         self.assertEqual(release.release_notes("1.0.2"), "- Update the launcher.")
         self.assertIn("## Unreleased\n\n## 1.0.2", release.CHANGELOG.read_text())
 
     def test_prepare_from_repository_metadata(self):
-        for path in (release.VERSION, release.README, release.HISTORY, release.CHANGELOG, Path("src/Net/RoomProbe.cs")):
+        for path in (release.VERSION, release.README, release.CHANGELOG, Path("src/Net/RoomProbe.cs")):
             shutil.copyfile(TOOLS.parent / path, path)
         previous = release.VERSION.read_text().strip()
         major, minor, patch = release.number(previous)
@@ -67,7 +66,6 @@ class WindowsReleaseTests(unittest.TestCase):
                     ["git", "clone", "-q", "--bare", ".", "remote.git"], ["git", "remote", "add", "origin", "remote.git"]):
             subprocess.run(cmd, check=True)
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-        Path("tools").mkdir()
         shutil.copy(TOOLS / "windows_release.py", "tools")
         Path("release-assets").mkdir()
         package = Path("release-assets/RDR2-Coop-Settings.zip")
