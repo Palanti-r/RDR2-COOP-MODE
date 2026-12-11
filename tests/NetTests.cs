@@ -166,6 +166,7 @@ static partial class NetTests
         Run("selected NPC default outfit: once per selection, safe stable ped and native preset", GuestDefaultOutfitRules);
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
         Run("NPC reload recovery waits for a stalled reload and rejects changed weapon or ammo", GuestReloadRecoveryRules);
+        Run("reload skip diagnostics: a dropped press reports once, standing or flickering gates are rate limited", ReloadSkipLogging);
         Run("native reload list accepts explicitly configured NPC guests", GuestNativeReloadModels);
         foreach (var guest in CharacterPolicy.Guests)
             Run("playable guest preset: " + guest.name + " (" + guest.model + ")", () => CheckPlayableGuest(guest.model));
@@ -2191,6 +2192,21 @@ static partial class NetTests
         Tick(100, true);
         r.Reset();
         Check(Tick(2100) == none && !r.Active, "unsafe activity cancels");
+    }
+
+    static void ReloadSkipLogging()
+    {
+        var s = new ReloadSkipLog();
+        Check(s.Record(100, null, false) == null, "no gate is blocking");
+        Check(s.Record(1000, "ped_shooting", false) == "ped_shooting", "a new gate is reported");
+        Check(s.Record(1100, "ped_shooting", false) == null, "a standing gate is not repeated");
+        Check(s.Record(1200, "ped_shooting", true) == "ped_shooting", "a dropped reload press is always reported");
+        Check(s.Record(1300, "bow_drawn", false) == null, "a gate change inside the press cooldown stays quiet");
+        Check(s.Record(3300, "bow_drawn", false) == "bow_drawn", "the cooldown expires for a flickering gate");
+        Check(s.Record(3400, "bow_drawn", false) == null, "the idle report does not repeat");
+        Check(s.Record(3500, null, false) == null, "open gates clear the memory without a report");
+        Check(s.Record(3600, "bow_drawn", false) == null, "a repeat block waits out the cooldown");
+        Check(s.Record(5700, "bow_drawn", false) == "bow_drawn", "and reports once it expires");
     }
 
     static void GuestDefaultOutfitRules()
