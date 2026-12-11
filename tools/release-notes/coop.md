@@ -4,6 +4,15 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Windows settings tabs now show help that wraps with the window; published builds and
+  development artifacts are documented separately.
+- The guest HUD displays available host objective text rather than internal
+  mission IDs. Distant co-op markers can appear on the radar edge.
+- New development defaults are 60 Hz player / 20 Hz world, 50 ms smoothing
+  and 75 ms retask. Existing INI settings are kept. Adaptive playback,
+  bounded prediction and small-error correction improve remote movement
+  recovery. Climb holds release when a remote task fails or a player falls
+  too far behind. Native behavior still needs live testing.
 - Partners can show their aim from horseback, including a seated co-op passenger.
   Short timed rider-only aim tasks renew while aiming and expire within 500 ms
   of the last order; no broad task clearing just to stop mounted aiming. Foot

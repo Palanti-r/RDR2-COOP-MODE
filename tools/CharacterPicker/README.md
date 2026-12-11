@@ -1,12 +1,18 @@
 # RDR2 Co-op Settings for Windows
 
-Use `RDR2CoopCharacterPicker.exe` to set up a guest or host connection, and edit co-op settings. Character selection is available only in the game. The app remembers both connection profiles when you switch between them.
+Use `RDR2CoopCharacterPicker.exe` to set up a guest or host connection, and edit co-op settings. Character selection is available only in the game. The app remembers both connection profiles when you switch between them. Each tab has a short help line above its controls.
 
 ## Download and install
 
-Open the [Build Windows settings app workflow](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml), choose a successful run, and download **RDR2-Coop-Settings.zip** under **Artifacts**. The workflow runs on pushes to `master`. You can also start it with **Run workflow**.
+Open the [Build Windows settings app workflow](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml), choose a successful run, and download **RDR2-Coop-Settings.zip** under **Artifacts**. Use a published [release](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) for a stable build. For recent fixes use a successful run for the commit you want; maintainers can also start the workflow manually.
 
 Extract the ZIP, open `RDR2-Coop/`, and copy `dinput8.dll`, `ScriptHookRDR2.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` directory, `RDR2CoopCharacterPicker.exe` and its `.exe.config` beside `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. No separate setup EXE is included. Check that the bundled ScriptHookRDR2 supports your game version. Follow `README-SETTINGS.txt` and `README-WINDOWS.txt` for upgrade, backup and legacy-loader precautions. Open the picker in the game folder; it uses .NET Framework 4.8.
+
+### Install, update and remove
+
+- **Fresh install or repair:** close the game and run the picker from the extracted `RDR2-Coop/` folder. Choose **Install co-op…** and select the game folder. It copies missing files and refuses to overwrite different co-op binaries.
+- **Update:** use the manual copy above and follow the bundled `README-WINDOWS.txt`. Preserve your INI, character selection, backups and any newer working ScriptHook files. Use only one co-op loader.
+- **Uninstall:** with the game closed, choose **Uninstall co-op…** and confirm the target folder. Keep the shared-files box unchecked if other mods use ScriptHook, the ASI loader or LML. Backups and story saves remain; save any INI or logs you want to keep first.
 
 ## Build the ZIP locally
 
@@ -48,6 +54,21 @@ Open **Connection** and choose a mode.
 Click **Save settings** and restart RDR2. The selected mode becomes active. Both profiles are kept in the INI, including their separate room passwords, so keep your installed INI private.
 
 The other tabs cover general settings, visuals, gameplay, convenience, networking, key bindings, games, and advanced options. Select a row to read its description. These settings apply in either mode and also take effect after a restart.
+
+### Test a connection
+
+In **Connection**, enter the address or hostname and UDP port, then choose
+**Test connection**. It checks room discovery, protocol and occupancy
+without joining or validating the password. Host mode tests localhost while
+the game relay is running. To verify public reachability, run the guest
+probe from outside the host's network; a working local probe is not a WAN test.
+
+### Network settings
+
+The current development defaults are 60 Hz player and 20 Hz world targets,
+50 ms smoothing and 75 ms retask. Existing INI values are preserved on upgrade.
+See the [network defaults](../../GUIDE.md#network-synchronization-defaults)
+before changing settings, and restart the game after saving.
 
 ## Character selection
 

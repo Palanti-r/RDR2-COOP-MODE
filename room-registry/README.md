@@ -34,7 +34,7 @@ Private registration is for local testing only. An announcement registers an add
 | POST | /v1/remove | Remove source IPv4 + port |
 | GET | /healthz | Liveness |
 
-Announcements accept name, port, players, max, version. Existing optional ipv4 is ignored intentionally: only an actual source address or explicitly trusted reverse proxy is accepted. IPv6-only registration is not supported. Ports 1024–65535; 4 players max; 32 printable name characters; 3 rooms per address; 1000 rooms stored; 200 returned. Rooms expire after 180 seconds without a heartbeat. State is in memory; a restart empties the list until hosts reannounce (normally every 60 seconds). No passwords are sent to the registry.
+Announcements accept name, port, players, max, version and optional `hasPassword`. Omit the field for older announce clients; the registry treats it as protected. It is a display hint, not an authentication check. Existing optional ipv4 is ignored intentionally: only an actual source address or explicitly trusted reverse proxy is accepted. IPv6-only registration is not supported. Ports 1024–65535; 4 players max; 32 printable name characters; 3 rooms per address; 1000 rooms stored; 200 returned. Rooms expire after 180 seconds without a heartbeat. State is in memory; a restart empties the list until hosts reannounce (normally every 60 seconds). No passwords are sent to the registry.
 
 ## Public VPS deployment
 
@@ -85,7 +85,7 @@ On a built-in host also set Public=Yes. For a dedicated relay:
 python3 server/relay.py --password-file password.txt --public --list-server https://rooms.example.com
 ```
 
-Run the Python command from the repository root. Guests set the same ListServer URL and refresh F10 > Games. LAN discovery remains unchanged. The default upstream URL is deliberately unchanged until a real registry is deployed.
+Run the Python command from the repository root. In the Windows launcher, add the same base URL under **Room registries** and select **Make primary** on the built-in host if this registry should receive announcements. Save settings, restart and refresh **F10 twice → Games**. The browser searches all configured registries plus LAN; removing all URLs selects LAN-only discovery. Dedicated relays announce to the single URL supplied by their CLI. The upstream Worker stays the default unless configured otherwise.
 
 ## Limitations
 

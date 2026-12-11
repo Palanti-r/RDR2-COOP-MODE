@@ -55,7 +55,10 @@ Choose Guest or Host
 --------------------
 Open Connection, pick Guest to join a room or Host to start one, then
 enter its connection details. Click Save settings and restart RDR2.
-The app remembers both profiles.
+The app remembers both profiles. Short help appears above each settings tab.
+On the development build, defaults under [Net] are SendHz=60, WorldHz=20,
+SmoothingMs=50, RetaskMs=75 and VehicleMode=glide. Existing INI values are
+preserved. Match the build and settings on both PCs when comparing movement.
 
 Join as a guest in Story Mode, stand on foot in free roam, press F10 twice
 and choose a preset in the in-game Character tab. The settings EXE no
