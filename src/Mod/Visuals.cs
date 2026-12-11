@@ -46,11 +46,12 @@ namespace RDR2Coop.Mod
         public static bool Trains = true;       // trains players drive, and ones the mod didn't know
         public static bool MiniGames = true;    // co-op stands back while you play poker, blackjack, dominoes...
         public static bool Bubbles = false;     // every game runs its own world; nearby players' worlds show alongside (src/Net/Bubbles.cs)
+        public static bool FriendlyFire = true;  // damage between players crosses both ways (see src/Net/ServerLink.cs)
 
         public static void Load(Ini ini)
         {
             Markers = On(ini, "Markers"); MissionSteps = On(ini, "MissionSteps"); OwnMissionsAsGuest = ini.Get("Gameplay", "OwnMissionsAsGuest", "No").Trim().Equals("Yes", System.StringComparison.OrdinalIgnoreCase); Explosions = On(ini, "Explosions");
-            Law = On(ini, "Law"); Doors = On(ini, "Doors"); Trains = On(ini, "Trains"); MiniGames = On(ini, "MiniGames");
+            Law = On(ini, "Law"); Doors = On(ini, "Doors"); Trains = On(ini, "Trains"); MiniGames = On(ini, "MiniGames"); FriendlyFire = On(ini, "FriendlyFire");
             Cutscenes.On = On(ini, "Cutscenes");
             HostWorld.On = On(ini, "HostWorld");
             NoSlowMo.On = On(ini, "NoSlowMotion");
