@@ -87,8 +87,13 @@ namespace RDR2Coop.Mod
                 _crouchMs = now;
             }
             var them = CoopScript.ToGame(s.Position);
-            bool near = (s.Pose & Moves) != 0 && Peds.Position(ped).DistanceTo(them) < 3f;   // only read while they make a move
-            var step = _moves.Update(s.Pose, near, now);
+            float gap = Peds.Position(ped).DistanceTo(them);
+            bool near = (s.Pose & Moves) != 0 && gap < 3f;
+            // A large separation must never be prolonged by a local animation.
+            // Release the hold and let the normal distance-aware steering recover.
+            bool localClimbing = (s.Pose & PoseFlags.Climbing) != 0 &&
+                (PED.IS_PED_CLIMBING(ped) || PED.IS_PED_VAULTING(ped) || PED._IS_PED_CLIMBING_LADDER(ped));
+            var step = _moves.Update(s.Pose, near, now, gap > Peds.TeleportDistance * 2f, localClimbing);
             if ((step & StanceStep.Jump) != 0) TASK.TASK_JUMP(ped, true);
             if ((step & StanceStep.Dive) != 0) { TASK.TASK_JUMP(ped, true); _diveCheckAt = now + 300; _diveKind = "a dive"; }   // a leap from where it runs: off the edge into the water, or forward
             if ((step & StanceStep.Evade) != 0)

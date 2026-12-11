@@ -112,6 +112,7 @@ static partial class NetTests
         Run("world population stays local until a copy can render and returns after a sustained loss", WorldPopulationRules);
         Run("shot counter: new shots across wrap, capped burst", ShotCounter);
         Run("aim: a point along the camera, re-aim only when it moves", AimPoints);
+        Run("mounted aim: renewal, expiry, seat transitions and movement ownership", MountedAimRules);
         Run("stance: one jump per jump, near them, one move at a time, then a level check", StanceJumps);
         Run("stance: dives into water, the sprinting dive and diving out of the way", StanceDives);
         Run("poker cards: the game's card models, faces and town decks", PokerCardNames);
@@ -3157,6 +3158,45 @@ static partial class NetTests
         Check(Aim.Moved(me, new Vec3(0, 2, 0), new Vec3(0, 2, 0.3f)), "close up, 30 cm re-aims");
     }
 
+    static void MountedAimRules()
+    {
+        var aim = new MountedAim();
+        var from = new Vec3(0, 0, 0);
+        var target = new Vec3(0, 20, 0);
+        var moved = new Vec3(5, 20, 0);
+        Check(aim.ShouldIssue(1, false, true, 7, from, target, 0), "initial rider aim");
+        Check(!aim.ShouldIssue(1, false, true, 7, from, moved, 20), "rate limit rapid target changes");
+        Check(aim.ShouldIssue(1, false, true, 7, from, moved, 75), "changed aim after minimum interval");
+        Check(!aim.ShouldIssue(1, false, true, 7, from, moved, 374), "no repeated task before renewal");
+        Check(aim.ShouldIssue(1, false, true, 7, from, moved, 375), "renew before timed task expires");
+        Check(!aim.ShouldIssue(1, false, false, 7, from, moved, 380), "release or steering ownership stops renewal");
+        Check(aim.ShouldIssue(1, false, true, 7, from, moved, 381), "fresh aim immediately after release");
+        Check(aim.ShouldIssue(1, true, true, 7, from, moved, 382), "driver to passenger resets");
+        Check(aim.ShouldIssue(2, true, true, 7, from, moved, 383), "new horse resets");
+        Check(aim.ShouldIssue(2, true, true, 8, from, moved, 384), "weapon change resets");
+        Check(!aim.ShouldIssue(0, true, true, 8, from, moved, 385), "no native mount, no task");
+        Check(!aim.ShouldIssue(2, true, true, 8, from, from, 386), "reject aim on self");
+        aim.Reset();
+        Check(aim.ShouldIssue(2, true, true, 8, from, target, 387), "reset starts fresh");
+        Check(MountedAim.RenewMs < MountedAim.HoldMs && MountedAim.HoldMs <= 500, "bounded timed task");
+
+        var s = At(1, 0, flags: StateFlags.Mounted); s.Weapon = 7; s.Pose = PoseFlags.Aiming;
+        Check(MountedAim.WantsAim(s), "driver eligible");
+        s.Flags = StateFlags.None; s.RidingWith = 2;
+        Check(MountedAim.WantsAim(s), "passenger eligible without Mounted flag");
+        s.Flags = StateFlags.Downed;
+        Check(!MountedAim.WantsAim(s), "downed passenger blocked");
+        s.Flags = StateFlags.None; s.Pose = PoseFlags.None;
+        Check(!MountedAim.WantsAim(s), "released or stale aim blocked");
+        var interp = new Interpolator(0, 100);
+        s.Pose = PoseFlags.Aiming;
+        interp.Push(s, 100);
+        Check(MountedAim.WantsAim(interp.Sample(199)), "aim before extrapolation cap");
+        Check(!MountedAim.WantsAim(interp.Sample(200)), "packet loss clears aim at cap");
+        s.RidingWith = 0;
+        Check(!MountedAim.WantsAim(s), "on foot uses separate controller");
+    }
+
     // ---- stance (0.8.0) ----
 
     static void StanceJumps()
@@ -3251,7 +3291,21 @@ static partial class NetTests
         Check(t.Update(PoseFlags.Climbing, true, 8100) == StanceStep.None, "but not past 8 s (a stuck flag can't freeze it)");
         for (long ms = 8200; ms < 9200; ms += 100) step = t.Update(PoseFlags.None, true, ms);
         Check(step == StanceStep.None && t.Update(PoseFlags.None, true, 9200) == StanceStep.CheckLevel, "level check a second after the climb");
-        Check(t.Update(PoseFlags.Climbing, false, 9300) == StanceStep.Hold, "out of reach: no climb, but it still waits");
+        Check(t.Update(PoseFlags.Climbing, false, 9300) == StanceStep.None, "out of reach: no climb and no steering hold");
+        Check(t.Update(PoseFlags.Climbing, true, 9400) == StanceStep.None, "skipped climb does not start late");
+        var emergency = new StanceTracker();
+        emergency.Update(PoseFlags.None, true, 0);
+        Check(emergency.Update(PoseFlags.Climbing, true, 100) == (StanceStep.Climb | StanceStep.Hold), "near climb starts");
+        Check(emergency.Update(PoseFlags.Climbing, true, 700) == StanceStep.Hold, "climb still active");
+        Check(emergency.Update(PoseFlags.Climbing | PoseFlags.Jumping, true, 1400) == StanceStep.Hold, "climb blocks conflicting jump");
+        Check(emergency.Update(PoseFlags.Climbing, false, 1500, emergency: true) == StanceStep.None, "large gap cancels hold");
+        Check(emergency.Update(PoseFlags.Climbing, true, 1600) == StanceStep.None, "cancelled climb does not restart from old flag");
+        var failedClimb = new StanceTracker();
+        failedClimb.Update(PoseFlags.None, true, 0);
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 100, localClimbing: false) == (StanceStep.Climb | StanceStep.Hold), "climb gets startup grace");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 700, localClimbing: false) == StanceStep.Hold, "allow native task startup");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 1300, localClimbing: false) == StanceStep.None, "failed native climb releases hold after grace");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 1400, localClimbing: true) == StanceStep.None, "late animation does not rearm the hold");
 
         var f = new StanceTracker();
         f.Update(PoseFlags.None, true, 0);

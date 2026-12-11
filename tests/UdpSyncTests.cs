@@ -93,6 +93,40 @@ static partial class NetTests
         adaptive.Clear();
         Check(adaptive.EffectiveDelayMs == 35, "reconnect resets adaptive delay");
 
+        var recovery = new Interpolator(50, 100, adaptive: true);
+        var first = At(1, 0); first.Velocity = new Vec3(10, 0, 0); first.Pose = PoseFlags.Aiming;
+        var second = first; second.Seq = 2; second.Position = new Vec3(0.5f, 0, 0);
+        recovery.Push(first, 1000); recovery.Push(second, 1050);
+        var prediction = recovery.Sample(1250);
+        Near(prediction.Position.X, 1.5f, "prediction capped after loss");
+        Check((prediction.Pose & PoseFlags.Aiming) == 0, "expired aim cannot keep an AI task");
+        var resumed = At(3, 0.7f); resumed.Pose = PoseFlags.Aiming;
+        recovery.Push(resumed, 1260);
+        var corrected = recovery.Sample(1260);
+        Near(corrected.Position.X, prediction.Position.X, "small prediction error does not snap on recovery");
+        Check((corrected.Pose & PoseFlags.Aiming) != 0, "fresh aim is restored on receipt");
+        float halfway = recovery.Sample(1350).Position.X;
+        Check(halfway < corrected.Position.X && halfway > 0.7f, "correction decays gradually");
+        var settled = recovery.Sample(1500);
+        Near(settled.Position.X, 0.7f, "reconciliation converges to authoritative position");
+        recovery.Clear();
+        recovery.Push(first, 1000); recovery.Push(second, 1050); recovery.Sample(1250);
+        recovery.Push(At(3, 100), 1260);
+        Check(recovery.Sample(1260).Position.X > 10f, "large correction is not smoothed");
+        recovery.Clear();
+        recovery.Push(first, 1000); recovery.Push(second, 1050); recovery.Sample(1250);
+        var mount = At(3, 10, flags: StateFlags.Mounted);
+        recovery.Push(mount, 1100);
+        var switched = recovery.Sample(1300);
+        Check(switched.Mounted && switched.Position.X == 10, "mount transition bypasses reconciliation");
+
+        var poses = new Interpolator(0);
+        var startPose = At(1, 0);
+        var endPose = At(2, 1); endPose.Pose = PoseFlags.Jumping; endPose.Weapon = 42; endPose.Shots = 1;
+        poses.Push(startPose, 0); poses.Push(endPose, 100);
+        Check(poses.Sample(25).Pose == PoseFlags.None && poses.Sample(25).Shots == 0, "future pose and shot not played early");
+        Check(poses.Sample(75).Pose == PoseFlags.Jumping && poses.Sample(75).Weapon == 42 && poses.Sample(75).Shots == 1, "discrete action fields sampled together");
+
         var asm = new WorldAssembler();
         WorldSnapshot Part(uint seq, byte piece) => new WorldSnapshot { Seq = seq, Part = piece, PartCount = 2 };
         Check(!asm.Add(1, Part(uint.MaxValue, 0), out _) && !asm.Add(1, Part(0, 0), out _), "overlap across world sequence wrap");

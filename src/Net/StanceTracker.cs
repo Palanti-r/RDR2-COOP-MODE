@@ -35,15 +35,20 @@ namespace RDR2Coop.Net
         bool _limp;   // this knock-over or fall has had its ragdoll
 
         // pose: theirs now; near: the stand-in is within reach of where they are (moves play only then).
-        public StanceStep Update(PoseFlags pose, bool near, long now)
+        public StanceStep Update(PoseFlags pose, bool near, long now, bool emergency = false, bool localClimbing = true)
         {
-            if (now - _lastMs > BreakMs)
+            if (emergency || now - _lastMs > BreakMs)
             {
                 _last = pose;
                 _limp = (pose & (PoseFlags.Ragdoll | PoseFlags.Falling)) != 0;
                 _holdUntil = 0;
                 _climbSince = _fallSince = _checkAt = -1;
+                if (emergency) { _lastMs = now; return StanceStep.None; }
             }
+            // The initial native task gets a short startup window. A longer
+            // hold requires an actual local climb, not just a remote flag.
+            if ((pose & PoseFlags.Climbing) == 0 || (_climbSince >= 0 && now >= _holdUntil && !localClimbing))
+                _climbSince = -1;
             var rose = pose & ~_last;
             var fell = _last & ~pose;
             _last = pose;
@@ -51,34 +56,38 @@ namespace RDR2Coop.Net
             var step = StanceStep.None;
 
             // A dive is its own move (the game may call it a jump or a fall as well): dive, not jump, and no limp fall into the water.
-            if ((rose & PoseFlags.Evading) != 0 && near && now >= _holdUntil) { step |= StanceStep.Evade; _holdUntil = now + DiveMs; }
-            else if ((rose & PoseFlags.Diving) != 0 && near && now >= _holdUntil) { step |= StanceStep.Dive; _holdUntil = now + DiveMs; }
+            if ((rose & PoseFlags.Evading) != 0 && near && !Holding(now)) { step |= StanceStep.Evade; _holdUntil = now + DiveMs; }
+            else if ((rose & PoseFlags.Diving) != 0 && near && !Holding(now)) { step |= StanceStep.Dive; _holdUntil = now + DiveMs; }
             if ((pose & (PoseFlags.Diving | PoseFlags.Evading)) != 0) _limp = true;
-            if ((rose & PoseFlags.Jumping) != 0 && near && now >= _holdUntil) { step |= StanceStep.Jump; _holdUntil = now + JumpMs; }
+            if ((rose & PoseFlags.Jumping) != 0 && near && !Holding(now)) { step |= StanceStep.Jump; _holdUntil = now + JumpMs; }
 
-            if ((pose & PoseFlags.Climbing) == 0) _climbSince = -1;
-            else if ((rose & PoseFlags.Climbing) != 0)
+            if ((rose & PoseFlags.Climbing) != 0 && near && !Holding(now))
             {
+                // A remote climb is not a local animation unless we actually
+                // issued the climb task. Do not hold a distant stand-in.
                 _climbSince = now;
-                if (near && now >= _holdUntil) { step |= StanceStep.Climb; _holdUntil = now + ClimbMs; }
+                step |= StanceStep.Climb;
+                _holdUntil = now + ClimbMs;
             }
 
             // Limp once per knock-over or fall; out of reach it skips that one (it would collapse somewhere else).
             if ((pose & PoseFlags.Falling) == 0) _fallSince = -1;
             else if (_fallSince < 0) _fallSince = now;
             if ((pose & (PoseFlags.Ragdoll | PoseFlags.Falling)) == 0) _limp = false;
-            else if (!_limp && now >= _holdUntil && ((pose & PoseFlags.Ragdoll) != 0 || now - _fallSince >= FallMs))
+            else if (!_limp && !Holding(now) && ((pose & PoseFlags.Ragdoll) != 0 || now - _fallSince >= FallMs))
             {
                 _limp = true;
                 if (near) { step |= StanceStep.Ragdoll; _holdUntil = now + RagdollMs; }
             }
 
             if ((fell & Moves) != 0) _checkAt = now + SettleMs;
-            if ((pose & Moves) == 0 && _checkAt >= 0 && now >= _checkAt) { step |= StanceStep.CheckLevel; _checkAt = -1; }
+            if (!Holding(now) && (pose & Moves) == 0 && _checkAt >= 0 && now >= _checkAt) { step |= StanceStep.CheckLevel; _checkAt = -1; }
 
-            if (now < _holdUntil || (_climbSince >= 0 && now - _climbSince < ClimbMaxMs)) step |= StanceStep.Hold;
+            if (Holding(now)) step |= StanceStep.Hold;
             return step;
         }
+
+        bool Holding(long now) => now < _holdUntil || (_climbSince >= 0 && now - _climbSince < ClimbMaxMs);
 
         // Left on another level: more than 1.5 m above or below them while nearly under or over them
         // (further off, the follow code catches it up).

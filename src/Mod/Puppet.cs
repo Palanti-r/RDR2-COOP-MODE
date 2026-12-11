@@ -114,8 +114,21 @@ namespace RDR2Coop.Mod
         readonly Stance _stance = new Stance();   // their crouch, jumps, climbs and falls ([Visuals] Stance)
         readonly Emotes.Act _act = new Emotes.Act();   // the scenario it plays for its player
 
-        // Seated behind a rider (ride double): no orders, only the flash and bang of their shots.
-        public void ShowShots(PlayerState s) { if (Exists) _aim.ShowShots(_ped, s); }
+        bool _wasPassenger, _riderSteering;
+
+        // RideDouble already seats the passenger; only the short aim pose and
+        // shot effects belong here. Never issue movement orders to a passenger.
+        public void FollowPassenger(PlayerState s, long now)
+        {
+            if (!Exists || Cutscenes.Scripted.Contains(_ped)) return;
+            if (!_wasPassenger)
+            {
+                _aim.ResetForTransition(ref _lastTaskMs);
+                _wasPassenger = true;
+            }
+            _aim.ShowShots(_ped, s);
+            _aim.OnHorse(_ped, s, now, passenger: true);
+        }
 
         // Their emote (EmoteMenu.cs; the animation is loaded), as a secondary upper-body task: following, walking and
         // riding carry on under it, so Follow needn't know. Not while it lies down or sits in a vehicle, and never on an
@@ -130,10 +143,17 @@ namespace RDR2Coop.Mod
         public void Follow(PlayerState s, long now, int vehicle)
         {
             if (!Exists || Cutscenes.Scripted.Contains(_ped)) return;   // playing the host in a cutscene here
+            if (_wasPassenger)
+            {
+                _wasPassenger = false;
+                _aim.ResetForTransition(ref _lastTaskMs);
+                _standing = false;
+            }
             if (WaitingHorses.TimeUp(_horse)) DeleteHorse();   // their horse waited ten minutes unridden
             _aim.ShowShots(_ped, s);
             if ((s.Flags & StateFlags.Downed) != 0)
             {
+                _aim.ResetForTransition(ref _lastTaskMs);
                 // Down in their game: lie where they are.
                 if (Position.DistanceTo(CoopScript.ToGame(s.Position)) > 3f)
                     ENTITY.SET_ENTITY_COORDS(_ped, CoopScript.ToGame(s.Position), false, false, false, false);
@@ -147,6 +167,7 @@ namespace RDR2Coop.Mod
             if (vehicle != 0)
             {
                 if (_wasMounted) Dismount();
+                _aim.ResetForTransition(ref _lastTaskMs);
                 Peds.SitIn(_ped, vehicle, s.Seat);
                 return;
             }
@@ -160,7 +181,12 @@ namespace RDR2Coop.Mod
             // One order at a time on foot: their scenario (they stand still by it), else a move that has
             // started, else their aim, else plain following. Skipping stance and aim meanwhile is safe: both reset after a pause.
             if (Visuals.Emotes && Emotes.Play(_ped, s, now, _act)) { _lastTaskMs = 0; return; }   // sitting, leaning...: not steered meanwhile
-            if (_stance.Show(_ped, s, now)) { _lastTaskMs = now; _standing = false; return; }   // let the move finish before steering or teleporting
+            if (_stance.Show(_ped, s, now))
+            {
+                _aim.Suspend(ref _lastTaskMs);
+                _lastTaskMs = 0; _standing = false;
+                return; // resume steering/aiming immediately once the hold ends
+            }
             else if (_aim.OnFoot(_ped, s, now, ref _lastTaskMs)) return;   // aiming: its order walks it (a move that started plays out first)
             _lastTaskMs = Peds.Steer(_ped, s.Position, s.Velocity, s.Heading, false, _lastTaskMs, ref _standing, now);
         }
@@ -186,9 +212,10 @@ namespace RDR2Coop.Mod
                 _lastTaskMs = 0;
             }
 
-            if (!_wasMounted || !PED.IS_PED_ON_MOUNT(_ped))
+            if (!_wasMounted || PED.GET_MOUNT(_ped) != _horse)
             {
-                if (!_wasMounted) _aim.EndForMount(_ped);   // once, as they get on: an aim order given on foot would outlast the mount
+                if (!_wasMounted) _aim.EndForMount(_ped, ref _lastTaskMs);
+                else _aim.ResetForTransition(ref _lastTaskMs);
                 if (WaitingHorses.Take(_horse)) _lastTaskMs = 0;   // back on the horse that waited: steer it afresh
                 PED.SET_PED_ONTO_MOUNT(_ped, _horse, -1, true);
                 _wasMounted = true;
@@ -206,18 +233,34 @@ namespace RDR2Coop.Mod
                 }
                 CoopScript.Log($"ride double: our player {(carrying ? "sits behind" : "left")} a partner's stand-in (steer {CarrySteer}{(CarryGroup ? ", in our group" : "")})");
             }
-            // Their aim pose on the saddle (AimShots.cs): an order for the stand-in, which takes nobody anywhere,
-            // so the pair keeps moving. Not while the stand-in itself steers the horse: that ride order is the
-            // only one it can hold, and our player sits behind it.
-            if (!(carrying && CarrySteer == "rider")) _aim.OnHorse(_ped, s, now);
+            bool riderSteering = carrying && CarrySteer == "rider";
+            if (riderSteering != _riderSteering)
+            {
+                _riderSteering = riderSteering;
+                _aim.StopMounted();
+                _lastTaskMs = 0;
+                _horseStanding = false;
+            }
+            // Rider movement owns the ped when carrying our player in rider mode.
+            // Replacing that order with an aim task would interrupt locomotion.
+            if (riderSteering)
+            {
+                _aim.StopMounted();
+                _lastTaskMs = Peds.SteerRider(_ped, s.MountPosition, s.Velocity, s.MountHeading, _lastTaskMs, ref _horseStanding, now);
+                return;
+            }
+            if (PED.GET_MOUNT(_ped) == _horse) _aim.OnHorse(_ped, s, now, passenger: false);
+            else _aim.StopMounted();
             if (carrying && CarrySteer == "none") return;
-            if (carrying && CarrySteer == "rider") { _lastTaskMs = Peds.SteerRider(_ped, s.MountPosition, s.Velocity, s.MountHeading, _lastTaskMs, ref _horseStanding, now); return; }
             _lastTaskMs = Peds.Steer(_horse, s.MountPosition, s.Velocity, s.MountHeading, true, _lastTaskMs, ref _horseStanding, now);
         }
 
         void Dismount()
         {
             _wasMounted = false;
+            _riderSteering = false;
+            _aim.ResetForTransition(ref _lastTaskMs);
+            _standing = false;
             bool waits = Visuals.Horses && Peds.Exists(_horse);   // their horse stays where they left it
             if (waits) WaitingHorses.Leave(_ped, _horse);
             TASK.CLEAR_PED_TASKS_IMMEDIATELY(_ped, false, true);

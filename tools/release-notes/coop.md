@@ -4,15 +4,12 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
-- A partner who aims on horseback now raises their stand-in's gun: it rode flat before
-  (its gun came up on foot and walking only). The pose is a timed order for the rider
-  alone, so their horse keeps its own orders, the pair turns to the aim as it does in
-  their game, and the gun comes down when they stop aiming or as they get on. Not while
-  our player rides behind a partner's stand-in and steers its horse: that ride order
-  is the only one it can hold. The muzzle flash and the shot already showed from the
-  saddle.
-- Diagnostics: when a partner's aim on a horse isn't shown, `RDR2Coop.log` says why,
-  once per weapon (`no aim shown on a horse for weapon ...`).
+- Partners can show their aim from horseback, including a seated co-op passenger.
+  Short timed rider-only aim tasks renew while aiming and expire within 500 ms
+  of the last order; no broad task clearing just to stop mounted aiming. Foot
+  aim and mounted aim use separate state. Rider-controlled shared-horse movement
+  takes priority. Existing shot effects and the motion-recovery fixes are kept.
+  Native mounted pose and locomotion compatibility still need gameplay testing.
 
 ## 1.0.1 (fork release, 2026-12-09) - protocol 14
 
