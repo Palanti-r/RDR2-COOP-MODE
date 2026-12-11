@@ -40,6 +40,14 @@ namespace RDR2Coop.Net
         public bool IsLoopback => IPAddress.IsLoopback(_server.Address);
         public int LocalPort => ((IPEndPoint)_udp.Client.LocalEndPoint).Port;
 
+        // Friendly fire ([Gameplay] FriendlyFire): whether damage between players crosses the wire.
+        // Each game gates its own sends and its own receipts, so a hit on a partner lands only when
+        // BOTH games have it on: one No turns it off for the pair, no handshake needed. EntityId 0 is
+        // the damage one game measured on the other player's own body (src/Mod/CoopScript.cs logs it as
+        // "a hit by an NPC in their game"); hits on their people, horses and things carry that entity's
+        // id and match either way, so the law's share of them (src/Mod/Law.cs) is untouched.
+        public bool FriendlyFire = true;
+
         public event Action Joined;
         public event Action<string> Disconnected;
         public event Action RosterChanged;
@@ -277,6 +285,7 @@ namespace RDR2Coop.Net
         public void SendHit(byte to, ushort entityId, short damage, int bone, uint weapon = 0)
         {
             if (State != LinkState.Connected || to == 0 || to == MyId) return;
+            if (!FriendlyFire && entityId == 0) return;   // our game stopped reporting hits on the other player
             var data = Protocol.HitPacket(new Hit { Seq = ++_hitSeq, EntityId = entityId, Damage = damage, Bone = bone, Weapon = weapon }, to);
             Send(data);
             Send(data);
@@ -386,7 +395,7 @@ namespace RDR2Coop.Net
             if (State != LinkState.Connected || p.From == 0 || p.From == MyId) return;
             if (p.Type == PacketType.State) StateReceived?.Invoke(p.From, p.State, arrivedMs);
             else if (p.Type == PacketType.World && _assembler.Add(p.From, p.World, out var whole)) WorldReceived?.Invoke(p.From, whole, arrivedMs);
-            else if (p.Type == PacketType.Hit && FirstTime(p.From, p.Hit.Seq)) HitReceived?.Invoke(p.From, p.Hit);
+            else if (p.Type == PacketType.Hit && FirstTime(p.From, p.Hit.Seq) && (FriendlyFire || p.Hit.EntityId != 0)) HitReceived?.Invoke(p.From, p.Hit);
             else if (p.Type == PacketType.Party) PartyReceived?.Invoke(p.From, p.Party);
             else if (p.Type == PacketType.Appearance) AppearanceReceived?.Invoke(p.From, p.Appearance);
             else if (p.Type == PacketType.Objectives) ObjectivesReceived?.Invoke(p.From, p.Objectives);

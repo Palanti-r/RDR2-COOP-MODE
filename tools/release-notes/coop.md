@@ -4,6 +4,13 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- New `[Gameplay] FriendlyFire` switch (default Yes, so nothing changes by itself): the damage one
+  game measures on the other player's own body travels both ways, and each game decides for its own
+  half - so `FriendlyFire=No` in either game means neither player can hurt the other, and it needs
+  Yes in both for a hit to land. Hits on each other's people, horses and things, and the crimes they
+  count for, still match either way. The network tests check all three relays; how the damage feels
+  in game still needs play testing, and with Bubbles on a shot inside the other player's own world
+  can still reach them through their copy.
 - Partners can show their aim from horseback, including a seated co-op passenger.
   Short timed rider-only aim tasks renew while aiming and expire within 500 ms
   of the last order; no broad task clearing just to stop mounted aiming. Foot

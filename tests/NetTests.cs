@@ -258,6 +258,7 @@ static partial class NetTests
                 string s = backend;
                 Run(s + ": join, roster, first in hosts", () => ServerJoin(server.Port));
                 Run(s + ": positions, NPC updates and hits reach the right game", () => ServerRouting(server.Port));
+                Run(s + ": player damage crosses only while both games allow it", () => ServerFriendlyFire(server.Port));
                 Run(s + ": wrong password refused", () => ServerWrongPassword(server.Port));
                 Run(s + ": alone you stay connected (keepalive); a server that forgot you is rejoined cleanly", () => ServerKeepalive(server));
                 Run(s + ": host leaves, a guest becomes host", () => ServerHandover(server.Port));
@@ -2785,6 +2786,9 @@ static partial class NetTests
             Check(ini.Get("Net", "SmoothingMs", 0) == 50, "adaptive smoothing floor default (50 ms)");
             Check(ini.Get("Net", "RetaskMs", 0) == 75, "quality retask default");
             Check(ini.Get("Net", "VehicleMode", "") == "glide", "vehicle glide preserved");
+            // FriendlyFire ships on: a hit on a partner needs it on in BOTH games, so shipping
+            // No here would silently switch off damage players already have.
+            Check(ini.Get("Gameplay", "FriendlyFire", "x") == "Yes", "friendly fire ships on");
             Check(ini.Get("Keys", "Ping", "") == "" && ini.Get("Convenience", "Ping", "") == "", "retired gameplay ping settings absent");
             foreach (var pair in new[] { ("EmoteMenu", "F1"), ("CoopSatchel", "F2"), ("GiveMoney", "F3"), ("NameHighlight", "F4"), ("PartyList", "F5"), ("Revive", "F7"), ("TeleportToPartner", "F9"), ("ShowStatus", "F10"), ("Nemeses", "F11"), ("Scoreboard", "F12") })
                 Check(ini.Get("Keys", pair.Item1, "") == pair.Item2, "default shortcut " + pair.Item1);
@@ -4113,6 +4117,38 @@ static partial class NetTests
         Check(hits.Exists(x => x.Item1 == "c" && x.Item2 == b.MyId && x.Item3.EntityId == 1), "b's hit reached c");
         Check(hits.Exists(x => x.Item1 == "b" && x.Item2 == a.MyId && x.Item3.Damage == 10), "a's hit reached b");
         Bye(a, b, c);
+    }
+
+    // Friendly fire ([Gameplay] FriendlyFire, src/Net/ServerLink.cs): each game gates its own half
+    // of the player-body channel (EntityId 0), so once one game says No nothing crosses either way.
+    static void ServerFriendlyFire(int port)
+    {
+        var a = Link(port, "Host"); var b = Link(port, "Guest");
+        Check(PumpUntil(() => a.Roster.Count == 2 && a.State == LinkState.Connected && b.State == LinkState.Connected, a, b), "both in");
+        var hits = new System.Collections.Generic.List<(string, byte, Hit)>();
+        foreach (var (l, n) in new[] { (a, "a"), (b, "b") }) l.HitReceived += (from, h) => hits.Add((n, from, h));
+        a.SendHit(b.MyId, 0, 10, 0);         // a's game measured damage on b's own body
+        b.SendHit(a.MyId, 0, 20, 0);         // b's game did the same about a
+        b.SendHit(a.MyId, 7, 30, 0);         // b's game measured damage on one of a's NPCs
+        Check(PumpUntil(() => hits.Count == 3, a, b), "both bodies and the NPC hit arrive while both allow it: " + hits.Count);
+        Thread.Sleep(100); foreach (var l in new[] { a, b }) l.Poll(Clock.ElapsedMilliseconds);
+        Check(hits.Count == 3, "each one once although sent twice: " + hits.Count);
+        Check(hits.Exists(x => x.Item1 == "b" && x.Item3.EntityId == 0) && hits.Exists(x => x.Item1 == "a" && x.Item3.Damage == 20), "each game took the other's hit on its own player");
+        a.FriendlyFire = false;   // one game turns it off; the other keeps it on
+        a.SendHit(b.MyId, 0, 40, 0);         // a stops reporting what its world did to b
+        b.SendHit(a.MyId, 0, 50, 0);         // b still reports; a ignores it
+        b.SendHit(a.MyId, 8, 60, 0);         // a NPC hit is not friendly fire
+        Thread.Sleep(400); foreach (var l in new[] { a, b }) l.Poll(Clock.ElapsedMilliseconds);
+        Check(hits.Count == 4, "neither direction crosses once one game says No: " + hits.Count);
+        Check(hits.Exists(x => x.Item1 == "a" && x.Item3.EntityId == 8 && x.Item3.Damage == 60), "the NPC hit still reached a");
+        a.FriendlyFire = true; b.FriendlyFire = false;   // the other side's No: the same thing from the mirror image
+        a.SendHit(b.MyId, 0, 70, 0);         // a reports again; b ignores it
+        a.SendHit(b.MyId, 9, 80, 0);         // an entity of b's world: not friendly fire
+        b.SendHit(a.MyId, 0, 90, 0);         // b no longer reports what its world did to a
+        Thread.Sleep(400); foreach (var l in new[] { a, b }) l.Poll(Clock.ElapsedMilliseconds);
+        Check(hits.Count == 5, "neither direction crosses once the other game says No: " + hits.Count);
+        Check(!hits.Exists(x => x.Item3.Damage == 70 || x.Item3.Damage == 90) && hits.Exists(x => x.Item1 == "b" && x.Item3.EntityId == 9), "b took the entity hit and no hit on it");
+        Bye(a, b);
     }
 
     static void ServerWrongPassword(int port)

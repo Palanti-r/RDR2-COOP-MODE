@@ -324,6 +324,7 @@ namespace RDR2Coop.Mod
             _stateCadence = new SnapshotCadence(sendHz);
             Log($"settings {iniPath} (exists {File.Exists(iniPath)}): name {name}, server {server}:{port}, " +
                 $"prefer host {preferHost}, send {sendHz} Hz, world {worldHz} Hz, smoothing {_smoothingMs} ms, retask {Peds.RetaskEveryMs} ms");
+            if (!Sync.FriendlyFire) Log("friendly fire off: neither game reports nor takes damage on the other player's own body (hits on their people, horses and things still cross)");
             if (password.Length == 0) Log("no Password set in RDR2Coop.ini; the server will refuse us");
             try
             {
@@ -424,7 +425,7 @@ namespace RDR2Coop.Mod
         {
             _networkLog.Write($"component=mod event=join_requested source={source} udp_port={port} password_configured={!string.IsNullOrEmpty(password)}");
             _link = new ServerLink(_name, _preferHost, password, server, port, _networkLog.Write, _networkDebug)
-                { Build = BuildInfo.Version + " " + LoaderBuild };
+                { Build = BuildInfo.Version + " " + LoaderBuild, FriendlyFire = Sync.FriendlyFire };
 
             _link.Joined += () =>
             {
