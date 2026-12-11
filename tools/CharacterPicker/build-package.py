@@ -184,7 +184,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     with tempfile.TemporaryDirectory() as temporary:
         manifest = Path(temporary) / "runtime-files.txt"
         manifest.write_text("\n".join(runtime_files) + "\n", encoding="utf-8")
-        run("dotnet", "build", "tools/CharacterPicker/RDR2CoopCharacterPicker.csproj", "-c", picker_config,
+        run("dotnet", "build", "tools/CharacterPicker/RDR2-COOP.csproj", "-c", picker_config,
             f"-p:CoopRuntimeManifest={manifest}", *picker_args)
     picker = TOOL / "bin" / picker_config / "net48"
     mod = ROOT / "src" / "bin" / "Release"
@@ -202,8 +202,8 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     additions = {
         "server/mock_server.py": ROOT / "server" / "mock_server.py",
         "server/test_mock_server.py": ROOT / "server" / "test_mock_server.py",
-        "RDR2CoopCharacterPicker.exe": picker / "RDR2CoopCharacterPicker.exe",
-        "RDR2CoopCharacterPicker.exe.config": picker / "RDR2CoopCharacterPicker.exe.config",
+        "RDR2-COOP.exe": picker / "RDR2-COOP.exe",
+        "RDR2-COOP.exe.config": picker / "RDR2-COOP.exe.config",
         "README-SETTINGS.txt": TOOL / "INSTALL.txt",
         "LICENSE-FORK.txt": ROOT / "LICENSE",
         "NOTICE-FORK.txt": ROOT / "NOTICE",
@@ -216,7 +216,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         for name, path in local_files.items():
             (replacements if PACKAGE_ROOT + name in upstream_names else additions)[name] = path
     additions.update(setup_files)
-    package_name = "RDR2-Coop-Settings-Local.zip" if scripthook_dir or dinput8 or character_mods_dir else "RDR2-Coop-Settings.zip"
+    package_name = "RDR2-COOP-Local.zip" if scripthook_dir or dinput8 or character_mods_dir else "RDR2-COOP.zip"
     package = ROOT / "dist" / package_name
     package.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=package.parent) as temporary:

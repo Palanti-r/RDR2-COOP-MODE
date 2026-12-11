@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>RDR2CoopCharacterPicker</AssemblyName>
+    <AssemblyName>RDR2-COOP</AssemblyName>
     <ApplicationIcon>Launcher.ico</ApplicationIcon>
     <LangVersion>7.3</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

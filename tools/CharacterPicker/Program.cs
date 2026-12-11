@@ -279,7 +279,7 @@ sealed class CharacterPicker : Form
         {
             string result = await System.Threading.Tasks.Task.Run(() =>
             {
-                if (!CoopInstaller.Same(Path.Combine(source, "RDR2CoopCharacterPicker.exe"), Application.ExecutablePath))
+                if (!CoopInstaller.Same(Path.Combine(source, "RDR2-COOP.exe"), Application.ExecutablePath))
                     throw new IOException("Use the extracted package matching this launcher version.");
                 return CoopInstaller.Install(source, game);
             });

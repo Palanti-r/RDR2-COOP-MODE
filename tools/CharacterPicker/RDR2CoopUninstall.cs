@@ -10,7 +10,8 @@ using System.Text.RegularExpressions;
 // after the UI exits, so the installed executable can be deleted without leaving a helper.
 public static class RDR2CoopUninstall
 {
-    const string Picker = "RDR2CoopCharacterPicker.exe";
+    const string Picker = "RDR2-COOP.exe";
+    const string LegacyPicker = "RDR2CoopCharacterPicker.exe";
     const string Profiles = "lml/RDR2CoopPlayableCharacters";
     static readonly string[] SettingsFolders = { "", "scripts/", "scripts/scripts/", "RDR2Coop/", "RDR2Coop/scripts/" };
     static readonly string[] SettingsFiles =
@@ -115,7 +116,8 @@ public static class RDR2CoopUninstall
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "RDR2Coop.asi", "scripts/RDR2Coop.dll", "scripts/RDR2Coop.dll.new", "RDR2Coop/RDR2Coop.dll.new",
-            "scripts/RDR2Coop.missions.log", "scripts/RDR2Coop.worlddump.bin", Profiles + "/install.xml", Profiles + "/metapeds.ymt"
+            "scripts/RDR2Coop.missions.log", "scripts/RDR2Coop.worlddump.bin", Profiles + "/install.xml", Profiles + "/metapeds.ymt",
+            LegacyPicker, LegacyPicker + ".config"
         };
         AddRuntimeFiles(game, files);
         foreach (string folder in SettingsFolders)

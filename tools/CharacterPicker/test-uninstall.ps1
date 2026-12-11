@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Join-Path ([IO.Path]::GetTempPath()) ("coop-uninstall-" + [Guid]::NewGuid().ToString("N"))
 $game = Join-Path $root "RDR2 & friends' test"
 $outside = Join-Path $root 'outside'
-$picker = 'RDR2CoopCharacterPicker.exe'
+$picker = 'RDR2-COOP.exe'
 
 function Put([string]$path, [string]$value = 'fixture') {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
@@ -26,6 +26,9 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $Package).Path, $root)
     $packageDir = Join-Path $root 'RDR2-Coop'
     [void][IO.Directory]::CreateDirectory($game)
+    Check ([IO.File]::Exists((Join-Path $packageDir "$picker.config"))) 'Renamed launcher config missing.'
+    Check (!(Test-Path -LiteralPath (Join-Path $packageDir 'RDR2CoopCharacterPicker.exe'))) 'Old launcher unexpectedly shipped.'
+    Check (!(Test-Path -LiteralPath (Join-Path $packageDir 'RDR2CoopCharacterPicker.exe.config'))) 'Old launcher config unexpectedly shipped.'
     [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $packageDir $picker)))
     ExpectFailure { [CoopInstaller]::Install($packageDir, $game) } 'RDR2.exe'
     ExpectFailure { [RDR2CoopUninstall]::Remove($game, $true) } 'RDR2.exe'
@@ -57,7 +60,8 @@ try {
 
     $keep = @('RDR2.exe', 'other.asi', 'RDR2Coop/backup/saves-test/SRDR30000', 'RDR2Coop/local.txt',
         'scripts/other.ini', 'lml/OtherMod/install.xml', 'lml/RDR2CoopPlayableCharacters/metapeds.ymt.old.coop-backup')
-    $remove = @('scripts/RDR2Coop.ini', 'scripts/RDR2Coop.character', 'scripts/RDR2Coop.dll',
+    $remove = @('RDR2CoopCharacterPicker.exe', 'RDR2CoopCharacterPicker.exe.config',
+        'scripts/RDR2Coop.ini', 'scripts/RDR2Coop.character', 'scripts/RDR2Coop.dll',
         'scripts/RDR2Coop.Network.log.previous', 'scripts/RDR2Coop.debug-status', 'RDR2Coop.Debug_20250101_000000_123.log',
         'lml/RDR2CoopPlayableCharacters/metapeds.ymt', 'lml/RDR2CoopPlayableCharacters/install.xml')
     foreach ($name in $keep + $remove) { Put (Join-Path $game $name) }
