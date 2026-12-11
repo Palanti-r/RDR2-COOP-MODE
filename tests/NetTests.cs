@@ -3251,7 +3251,21 @@ static partial class NetTests
         Check(t.Update(PoseFlags.Climbing, true, 8100) == StanceStep.None, "but not past 8 s (a stuck flag can't freeze it)");
         for (long ms = 8200; ms < 9200; ms += 100) step = t.Update(PoseFlags.None, true, ms);
         Check(step == StanceStep.None && t.Update(PoseFlags.None, true, 9200) == StanceStep.CheckLevel, "level check a second after the climb");
-        Check(t.Update(PoseFlags.Climbing, false, 9300) == StanceStep.Hold, "out of reach: no climb, but it still waits");
+        Check(t.Update(PoseFlags.Climbing, false, 9300) == StanceStep.None, "out of reach: no climb and no steering hold");
+        Check(t.Update(PoseFlags.Climbing, true, 9400) == StanceStep.None, "skipped climb does not start late");
+        var emergency = new StanceTracker();
+        emergency.Update(PoseFlags.None, true, 0);
+        Check(emergency.Update(PoseFlags.Climbing, true, 100) == (StanceStep.Climb | StanceStep.Hold), "near climb starts");
+        Check(emergency.Update(PoseFlags.Climbing, true, 700) == StanceStep.Hold, "climb still active");
+        Check(emergency.Update(PoseFlags.Climbing | PoseFlags.Jumping, true, 1400) == StanceStep.Hold, "climb blocks conflicting jump");
+        Check(emergency.Update(PoseFlags.Climbing, false, 1500, emergency: true) == StanceStep.None, "large gap cancels hold");
+        Check(emergency.Update(PoseFlags.Climbing, true, 1600) == StanceStep.None, "cancelled climb does not restart from old flag");
+        var failedClimb = new StanceTracker();
+        failedClimb.Update(PoseFlags.None, true, 0);
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 100, localClimbing: false) == (StanceStep.Climb | StanceStep.Hold), "climb gets startup grace");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 700, localClimbing: false) == StanceStep.Hold, "allow native task startup");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 1300, localClimbing: false) == StanceStep.None, "failed native climb releases hold after grace");
+        Check(failedClimb.Update(PoseFlags.Climbing, true, 1400, localClimbing: true) == StanceStep.None, "late animation does not rearm the hold");
 
         var f = new StanceTracker();
         f.Update(PoseFlags.None, true, 0);

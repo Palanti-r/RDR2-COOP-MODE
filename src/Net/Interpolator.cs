@@ -23,6 +23,16 @@ namespace RDR2Coop.Net
         readonly bool _adaptive;
         double _intervalMs, _jitterMs;
         long _playbackMs = long.MinValue;
+        // Correct small prediction errors over a bounded window, without
+        // smoothing across a model/seat/death transition or a large teleport.
+        public const int ReconcileMs = 180;
+        public const float MaxReconcileDistance = 3f;
+        const StateFlags Stationary = StateFlags.Dead | StateFlags.Downed | StateFlags.InCutscene | StateFlags.ScreenFaded;
+        Entry _predictionSource;
+        bool _predicted, _hasOutput;
+        PlayerState _lastOutput;
+        Vec3 _positionCorrection, _mountCorrection;
+        long _correctionAt;
 
         // Configured delay is a floor; adapt to roughly two snapshot intervals plus jitter.
         public int EffectiveDelayMs => !_adaptive || _intervalMs == 0 ? _delayMs :
@@ -43,6 +53,11 @@ namespace RDR2Coop.Net
             _lastSeq = 0;
             _intervalMs = _jitterMs = 0;
             _playbackMs = long.MinValue;
+            _predicted = _hasOutput = false;
+            _predictionSource = default(Entry);
+            _lastOutput = default(PlayerState);
+            _positionCorrection = _mountCorrection = default(Vec3);
+            _correctionAt = 0;
         }
 
         // Returns false for duplicates and stale (out-of-order) snapshots.
@@ -81,6 +96,49 @@ namespace RDR2Coop.Net
             // Increasing the buffer must never rewind a visible character.
             if (_adaptive) { t = Math.Max(t, _playbackMs); _playbackMs = t; }
 
+            var last = At(_count - 1);
+            var raw = SampleAt(t);
+            if (!_adaptive) return raw;
+
+            // When new snapshots replace a prediction already shown on screen,
+            // retain the old predicted trajectory at this playback time and
+            // decay the discrepancy. Normal interpolation is unaffected.
+            if (!_hasOutput || !CanReconcile(_lastOutput, raw))
+                _positionCorrection = _mountCorrection = default(Vec3);
+            else if (_predicted && last.State.Seq != _predictionSource.State.Seq)
+            {
+                var old = Extrapolate(_predictionSource, t);
+                float weight = CorrectionWeight(nowMs);
+                var pos = old.Position + _positionCorrection * weight + raw.Position * -1f;
+                var mount = UsesMount(raw) ? old.MountPosition + _mountCorrection * weight + raw.MountPosition * -1f : default(Vec3);
+                if (CanReconcile(old, raw) && pos.Length <= MaxReconcileDistance && mount.Length <= MaxReconcileDistance)
+                {
+                    _positionCorrection = pos;
+                    _mountCorrection = mount;
+                    _correctionAt = nowMs;
+                }
+                else _positionCorrection = _mountCorrection = default(Vec3);
+            }
+            float remaining = CorrectionWeight(nowMs);
+            raw.Position = raw.Position + _positionCorrection * remaining;
+            if (UsesMount(raw)) raw.MountPosition = raw.MountPosition + _mountCorrection * remaining;
+            _lastOutput = raw;
+            _hasOutput = true;
+            _predicted = t > last.ArrivedMs;
+            _predictionSource = last;
+            return raw;
+        }
+
+        float CorrectionWeight(long now) =>
+            Math.Max(0f, 1f - Math.Max(0L, now - _correctionAt) / (float)ReconcileMs);
+
+        static bool UsesMount(PlayerState s) => s.Mounted || (s.Flags & StateFlags.Driving) != 0;
+
+        static bool CanReconcile(PlayerState a, PlayerState b) =>
+            Continuous(a, b) && ((a.Flags | b.Flags) & Stationary) == 0;
+
+        PlayerState SampleAt(long t)
+        {
             ref var last = ref At(_count - 1);
             if (t == last.ArrivedMs) return last.State;
             if (t <= At(0).ArrivedMs) return At(0).State;
@@ -98,34 +156,40 @@ namespace RDR2Coop.Net
 
             // Newer than anything we have: carry on along the last velocity,
             // but not for long, so a lost connection doesn't send them flying.
+            return Extrapolate(last, t);
+        }
+
+        PlayerState Extrapolate(Entry last, long t)
+        {
             long elapsed = Math.Max(0, t - last.ArrivedMs);
             float ahead = Math.Min(elapsed, _maxExtrapolateMs) / 1000f;
             var s = last.State;
-            const StateFlags stationary = StateFlags.Dead | StateFlags.Downed | StateFlags.InCutscene | StateFlags.ScreenFaded;
-            if ((s.Flags & stationary) != 0) ahead = 0;
+            if ((s.Flags & Stationary) != 0) ahead = 0;
             s.Position = s.Position + s.Velocity * ahead;
             if (s.Mounted || (s.Flags & StateFlags.Driving) != 0) s.MountPosition = s.MountPosition + s.Velocity * ahead;
             // Do not feed stale velocity to the game AI: it adds its own look-ahead.
-            if (elapsed >= _maxExtrapolateMs || (s.Flags & stationary) != 0)
+            if (elapsed >= _maxExtrapolateMs || (s.Flags & Stationary) != 0)
             {
                 s.Velocity = default(Vec3);
-                s.Pose &= ~(PoseFlags.Jumping | PoseFlags.Climbing | PoseFlags.Falling | PoseFlags.Ragdoll | PoseFlags.Diving | PoseFlags.Evading);
+                s.Pose &= ~(PoseFlags.Aiming | PoseFlags.Jumping | PoseFlags.Climbing | PoseFlags.Falling | PoseFlags.Ragdoll | PoseFlags.Diving | PoseFlags.Evading);
             }
             return s;
         }
 
+        static bool Continuous(PlayerState a, PlayerState b)
+        {
+            const StateFlags discontinuous = StateFlags.Mounted | StateFlags.Driving | Stationary;
+            return ((a.Flags ^ b.Flags) & discontinuous) == 0 && a.PedModel == b.PedModel && a.MountModel == b.MountModel
+                && a.VehicleId == b.VehicleId && a.VehicleOwner == b.VehicleOwner && a.Seat == b.Seat && a.RidingWith == b.RidingWith
+                && (a.VehicleId == 0 || a.Following == b.Following);
+        }
+
         static PlayerState Blend(PlayerState a, PlayerState b, float t)
         {
-            // Mounting, dismounting or a model change can't be blended; snap
-            // to whichever side we're closer to.
-            const StateFlags discontinuous = StateFlags.Mounted | StateFlags.Driving | StateFlags.Dead | StateFlags.Downed | StateFlags.InCutscene | StateFlags.ScreenFaded;
-            if (((a.Flags ^ b.Flags) & discontinuous) != 0 || a.PedModel != b.PedModel || a.MountModel != b.MountModel
-                || a.VehicleId != b.VehicleId || a.VehicleOwner != b.VehicleOwner || a.Seat != b.Seat || a.RidingWith != b.RidingWith
-                || (a.VehicleId != 0 && a.Following != b.Following))
-                return t < 0.5f ? a : b;
-
-            var s = b;
-            s.Flags = t < 0.5f ? a.Flags : b.Flags;
+            // Sample discrete fields together; do not start a later pose or
+            // weapon action on the earlier half of an interpolation interval.
+            var s = t < 0.5f ? a : b;
+            if (!Continuous(a, b)) return s;
             s.Position = Vec3.Lerp(a.Position, b.Position, t);
             s.Velocity = Vec3.Lerp(a.Velocity, b.Velocity, t);
             if ((a.Pose & b.Pose & PoseFlags.Aiming) != 0)
