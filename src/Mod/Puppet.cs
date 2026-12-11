@@ -188,6 +188,7 @@ namespace RDR2Coop.Mod
 
             if (!_wasMounted || !PED.IS_PED_ON_MOUNT(_ped))
             {
+                if (!_wasMounted) _aim.EndForMount(_ped);   // once, as they get on: an aim order given on foot would outlast the mount
                 if (WaitingHorses.Take(_horse)) _lastTaskMs = 0;   // back on the horse that waited: steer it afresh
                 PED.SET_PED_ONTO_MOUNT(_ped, _horse, -1, true);
                 _wasMounted = true;
@@ -205,6 +206,10 @@ namespace RDR2Coop.Mod
                 }
                 CoopScript.Log($"ride double: our player {(carrying ? "sits behind" : "left")} a partner's stand-in (steer {CarrySteer}{(CarryGroup ? ", in our group" : "")})");
             }
+            // Their aim pose on the saddle (AimShots.cs): an order for the stand-in, which takes nobody anywhere,
+            // so the pair keeps moving. Not while the stand-in itself steers the horse: that ride order is the
+            // only one it can hold, and our player sits behind it.
+            if (!(carrying && CarrySteer == "rider")) _aim.OnHorse(_ped, s, now);
             if (carrying && CarrySteer == "none") return;
             if (carrying && CarrySteer == "rider") { _lastTaskMs = Peds.SteerRider(_ped, s.MountPosition, s.Velocity, s.MountHeading, _lastTaskMs, ref _horseStanding, now); return; }
             _lastTaskMs = Peds.Steer(_horse, s.MountPosition, s.Velocity, s.MountHeading, true, _lastTaskMs, ref _horseStanding, now);
