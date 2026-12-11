@@ -4,6 +4,12 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Renamed the Windows launcher to `RDR2-COOP.exe` and its matching configuration
+  to `RDR2-COOP.exe.config`. New Windows downloads are `RDR2-COOP.zip` (standard)
+  and `RDR2-COOP-Local.zip` (personal build). Existing runtime paths and game
+  settings stay compatible. After a successful manual upgrade, close and remove
+  the old `RDR2CoopCharacterPicker.exe` and its `.exe.config` if present.
+  The new uninstaller also recognizes the legacy launcher names.
 - New `[Gameplay] FriendlyFire` switch (default Yes, so nothing changes by itself): the damage one
   game measures on the other player's own body travels both ways, and each game decides for its own
   half - so `FriendlyFire=No` in either game means neither player can hurt the other, and it needs

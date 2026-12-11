@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           for dll in ScriptHookRDR2.dll dinput8.dll; do
-            unzip -p dist/RDR2-Coop-Settings.zip "RDR2-Coop/$dll" | cmp "third_party/scripthook/$dll" -
+            unzip -p dist/RDR2-COOP.zip "RDR2-Coop/$dll" | cmp "third_party/scripthook/$dll" -
           done
 
       - name: Run co-op tests
@@ -88,7 +88,7 @@ jobs:
       - name: Upload the Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist/RDR2-Coop-Settings.zip
+          path: dist/RDR2-COOP.zip
           archive: false
           if-no-files-found: error
 
@@ -102,18 +102,18 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: RDR2-Coop-Settings.zip
+          name: RDR2-COOP.zip
           path: dist
           skip-decompress: true
       - name: Verify the launcher icon in the player ZIP
         shell: powershell
-        run: ./tools/CharacterPicker/test-package-icon.ps1 -Package ./dist/RDR2-Coop-Settings.zip
+        run: ./tools/CharacterPicker/test-package-icon.ps1 -Package ./dist/RDR2-COOP.zip
       - name: Test uninstall using the packaged Windows picker
         shell: powershell
-        run: ./tools/CharacterPicker/test-uninstall.ps1 -Package ./dist/RDR2-Coop-Settings.zip
+        run: ./tools/CharacterPicker/test-uninstall.ps1 -Package ./dist/RDR2-COOP.zip
       - name: Test launcher tab help and resize painting
         shell: powershell
-        run: ./tools/CharacterPicker/test-resize-paint.ps1 -Package ./dist/RDR2-Coop-Settings.zip
+        run: ./tools/CharacterPicker/test-resize-paint.ps1 -Package ./dist/RDR2-COOP.zip
 
   publish:
     needs: [build, test-uninstall]
@@ -132,7 +132,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: RDR2-Coop-Settings.zip
+          name: RDR2-COOP.zip
           path: release-assets
           skip-decompress: true
 

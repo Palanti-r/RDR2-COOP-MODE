@@ -10,14 +10,16 @@ No separate setup executable is needed.
    version or a personal ZIP missing a DLL, check the author's downloads at
    https://www.dev-c.com/rdr2/scripthookrdr2/.
 3. Copy RDR2Coop.asi, the complete RDR2Coop folder, and
-   RDR2CoopCharacterPicker.exe plus its .exe.config beside RDR2.exe.
+   RDR2-COOP.exe plus its .exe.config beside RDR2.exe.
    For an update, back up and replace the old RDR2Coop runtime folder cleanly,
    retaining its backup subfolder. Copy scripts/RDR2Coop.ini only if it is
    missing. Keep your existing INI and RDR2Coop.character when updating.
+   After a successful upgrade, close and remove the old
+   RDR2CoopCharacterPicker.exe and RDR2CoopCharacterPicker.exe.config if present.
    Do not copy shdn/scripts into scripts: that is the alternative legacy mod.
    Disable any older co-op DLL in scripts and avoid running two co-op loaders.
    Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
-4. Open RDR2CoopCharacterPicker.exe in the game folder, choose Host or Guest
+4. Open RDR2-COOP.exe in the game folder, choose Host or Guest
    and save. For playable NPC profiles, use Install character mods in the
    picker with LML Beta 11 (separate prerequisite unless embedded in a
    personal build). This is optional and not part of core setup.
@@ -25,7 +27,7 @@ No separate setup executable is needed.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
    forwarding if UPnP is unavailable (default 27460).
 
-To uninstall, close RDR2, open RDR2CoopCharacterPicker.exe, click
+To uninstall, close RDR2, open RDR2-COOP.exe, click
 Uninstall co-op and confirm the game folder. The installed picker removes
 itself and reports the result. Story saves and backups are kept. Select the
 shared-files box only if you also want to remove the matching ScriptHook,

@@ -68,7 +68,7 @@ class WindowsReleaseTests(unittest.TestCase):
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         shutil.copy(TOOLS / "windows_release.py", "tools")
         Path("release-assets").mkdir()
-        package = Path("release-assets/RDR2-Coop-Settings.zip")
+        package = Path("release-assets/RDR2-COOP.zip")
         def make_zip(version):
             with ZipFile(package, "w") as archive:
                 archive.writestr("RDR2-Coop/VERSION.txt", version + "\n")
@@ -86,7 +86,7 @@ case "$1 $2" in
   'release upload')
     if [[ -f interrupt ]]; then rm interrupt; exit 1; fi
     (cd release-assets && sha256sum --check SHA256SUMS.txt)
-    printf '%s\\n' RDR2-Coop-Settings.zip SHA256SUMS.txt > uploaded ;;
+    printf '%s\\n' RDR2-COOP.zip SHA256SUMS.txt > uploaded ;;
   'release edit') echo false > draft ;;
   *) exit 2 ;;
 esac

@@ -1,12 +1,12 @@
 # RDR2 Co-op Settings for Windows
 
-Use `RDR2CoopCharacterPicker.exe` to set up a guest or host connection, and edit co-op settings. Character selection is available only in the game. The app remembers both connection profiles when you switch between them.
+Use `RDR2-COOP.exe` to set up a guest or host connection, and edit co-op settings. Character selection is available only in the game. The app remembers both connection profiles when you switch between them.
 
 ## Download and install
 
-Open the [Build Windows settings app workflow](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml), choose a successful run, and download **RDR2-Coop-Settings.zip** under **Artifacts**. The workflow runs on pushes to `master`. You can also start it with **Run workflow**.
+Open the [Build Windows settings app workflow](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml), choose a successful run, and download **RDR2-COOP.zip** under **Artifacts**. The workflow runs on pushes to `master`. You can also start it with **Run workflow**.
 
-Extract the ZIP, open `RDR2-Coop/`, and copy `dinput8.dll`, `ScriptHookRDR2.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` directory, `RDR2CoopCharacterPicker.exe` and its `.exe.config` beside `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. No separate setup EXE is included. Check that the bundled ScriptHookRDR2 supports your game version. Follow `README-SETTINGS.txt` and `README-WINDOWS.txt` for upgrade, backup and legacy-loader precautions. Open the picker in the game folder; it uses .NET Framework 4.8.
+Extract the ZIP, open `RDR2-Coop/`, and copy `dinput8.dll`, `ScriptHookRDR2.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` directory, `RDR2-COOP.exe` and its `.exe.config` beside `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. No separate setup EXE is included. Check that the bundled ScriptHookRDR2 supports your game version. Follow `README-SETTINGS.txt` and `README-WINDOWS.txt` for upgrade, backup and legacy-loader precautions. Open the picker in the game folder; it uses .NET Framework 4.8.
 
 ## Build the ZIP locally
 
@@ -16,17 +16,17 @@ Install the .NET 9 SDK and Python 3. Run this from the repository root:
 python3 tools/CharacterPicker/build-package.py
 ```
 
-On Windows, use `py` in place of `python3` if needed. The builder verifies the upstream Windows ZIP against its pinned SHA-256 and uses the included ScriptHookRDR2DotNet API to compile the legacy DLL. It rebuilds the two mod DLLs, updates the packaged settings and instructions, adds the settings app, excludes the two setup EXE files, and verifies every retained file in `dist/RDR2-Coop-Settings.zip`. All other unmodified upstream files are preserved byte-for-byte. [Matching upstream release](https://github.com/BigCheeseThe3st/rdr2-coop/releases/tag/v0.9.0-beta.8.7)
+On Windows, use `py` in place of `python3` if needed. The builder verifies the upstream Windows ZIP against its pinned SHA-256 and uses the included ScriptHookRDR2DotNet API to compile the legacy DLL. It rebuilds the two mod DLLs, updates the packaged settings and instructions, adds the settings app, excludes the two setup EXE files, and verifies every retained file in `dist/RDR2-COOP.zip`. All other unmodified upstream files are preserved byte-for-byte. [Matching upstream release](https://github.com/BigCheeseThe3st/rdr2-coop/releases/tag/v0.9.0-beta.8.7)
 
-Place `RDR2CoopCharacterPicker.exe` next to `RDR2.exe` to find the installed INI automatically. If you open the app from another folder, select the game directory under **Diagnostics** or click **Browse** and select the INI inside your game installation.
+Place `RDR2-COOP.exe` next to `RDR2.exe` to find the installed INI automatically. If you open the app from another folder, select the game directory under **Diagnostics** or click **Browse** and select the INI inside your game installation.
 
 ### Personal all-in-one Windows ZIP
 
 To include just your own ASI loader, use `python3 tools/CharacterPicker/build-package.py --dinput8 '/path/to/dinput8.dll'`. The local ZIP includes it as `RDR2-Coop/dinput8.dll`; obtain compatible `ScriptHookRDR2.dll` separately. The standard ZIP includes both repository checksum-pinned DLLs.
 
-Both Windows builds embed the repository's [complete model table](Data/metapeds.ymt) in `RDR2CoopCharacterPicker.exe`. The table contains 23 playable NPC guest profiles, including Sadie Adler. The installer offers 22 NPCs. Reverend Swanson is excluded after a reported gameplay failure, and Micah Bell uses stock NPC settings. In the game's **Character → [character name] → Clothes / cycle outfits** submenu you can preview the outfits each guest model exposes.
+Both Windows builds embed the repository's [complete model table](Data/metapeds.ymt) in `RDR2-COOP.exe`. The table contains 23 playable NPC guest profiles, including Sadie Adler. The installer offers 22 NPCs. Reverend Swanson is excluded after a reported gameplay failure, and Micah Bell uses stock NPC settings. In the game's **Character → [character name] → Clothes / cycle outfits** submenu you can preview the outfits each guest model exposes.
 
-To also embed Lenny's Mod Loader in a personal picker, put the original `lml_rdr_beta_11.zip` in a folder and run `python3 tools/CharacterPicker/build-package.py --character-mods-dir <folder>`. Optionally include `ScriptHookRDR2_1.0.1491.17.zip` for manual extraction of its bin files when compatible with your game. The personal output is `dist/RDR2-Coop-Settings-Local.zip`. On a PC with co-op installed, you can run that package's picker EXE on its own.
+To also embed Lenny's Mod Loader in a personal picker, put the original `lml_rdr_beta_11.zip` in a folder and run `python3 tools/CharacterPicker/build-package.py --character-mods-dir <folder>`. Optionally include `ScriptHookRDR2_1.0.1491.17.zip` for manual extraction of its bin files when compatible with your game. The personal output is `dist/RDR2-COOP-Local.zip`. On a PC with co-op installed, you can run that package's picker EXE on its own.
 
 ## Room registries
 

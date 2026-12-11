@@ -3,7 +3,7 @@ RDR2 Co-op - play Red Dead Redemption 2's story with friends (unofficial mod)
 
 You need:
   - RDR2 (Steam, Rockstar Games Launcher or Epic).
-  - ScriptHookRDR2. Both runtime DLLs are included in RDR2-Coop-Settings.zip.
+  - ScriptHookRDR2. Both runtime DLLs are included in RDR2-COOP.zip.
   - No .NET to install: the mod brings its own.
   - Nothing else: the host's game runs the co-op server (see PLAYING
     TOGETHER below). A separate server is optional.
@@ -24,7 +24,7 @@ INSTALL (Windows and Linux, 5 minutes)
        Launch options:  WINEDLLOVERRIDES="dinput8=n,b" %command%
        Compatibility:   Proton Experimental
   Windows fork package: copy the files as above and place
-  RDR2CoopCharacterPicker.exe and its .exe.config beside RDR2.exe.
+  RDR2-COOP.exe and its .exe.config beside RDR2.exe.
   Open the picker to configure Host or Guest. No setup EXE is included.
   For Linux the original python3 setup.py remains available.
 
@@ -178,7 +178,7 @@ ENRAGE (optional, host only)
   time it starts, then asks you to restart the game.
 
 UNINSTALL
-  Windows: close RDR2, open RDR2CoopCharacterPicker.exe and click
+  Windows: close RDR2, open RDR2-COOP.exe and click
            Uninstall co-op. Keep the shared-files option unchecked if other
            mods use ScriptHook or LML. Story saves and backups are preserved.
            See README-WINDOWS.txt for details.
