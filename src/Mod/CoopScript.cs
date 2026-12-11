@@ -981,9 +981,9 @@ namespace RDR2Coop.Mod
                 if (Visuals.Wear) Wear.Show(kv.Key, r.Puppet.Handle, r.AppliedLook, r.Last, now);   // wet, muddy or bloody clothes
                 Trace($"puppet {kv.Key}: follow");
                 int vehicle = VehicleFor(st, kv.Key, owner, myId);
-                // Sitting behind someone (ride double): seated, not steered; its shots still show.
+                // Sitting behind someone: seat ownership stays with RideDouble; show aim and shots only.
                 if (_ride.Carry(kv.Key, r.Puppet, st, myId, _remotes.TryGetValue(st.RidingWith, out var rider) ? rider.Puppet : null, now))
-                    r.Puppet.ShowShots(st);
+                    r.Puppet.FollowPassenger(st, now);
                 else if (!_tables.Sit(kv.Key, r.Puppet, st, now)) r.Puppet.Follow(st, now, vehicle);   // at a card table: seated there, not steered
                 r.Puppet.Carried.Show(r.Puppet, st, now);   // what they carry (Visuals.Carrying): no order of its own, it rides along whichever of those steered
                 // Their horse's saddle and coat, once their horse is here (same breed only).

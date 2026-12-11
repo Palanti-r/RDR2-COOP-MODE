@@ -1,6 +1,6 @@
 // Partners aim and fire (0.8.0, [Visuals] Aiming). We send whether we aim, where at
 // (what we're locked on to or aiming at, else a point 50 m along the camera) and a
-// count of our shots. Their stand-in raises its gun to that point, walking too, and
+// count of our shots. Their stand-in raises its gun to that point, walking or riding, and
 // shows each shot as a muzzle flash and a gunshot at its gun. It never fires: it has
 // no ammo and only gets aim orders that don't shoot, so no bullet or damage comes from it.
 using RDR2;
@@ -60,6 +60,8 @@ namespace RDR2Coop.Mod
         bool _aiming, _still;   // it has our aim order; the standing one
         Vec3 _aimedAt;
         long _seenMs, _nextMs;
+        readonly MountedAim _mounted = new MountedAim();
+        uint _whyOnHorse;
 
         // On foot: true while it aims (its aim order then also walks it, in place of Steer's).
         public bool OnFoot(int ped, PlayerState s, long now, ref long lastTaskMs)
@@ -119,6 +121,45 @@ namespace RDR2Coop.Mod
         {
             if (_aiming) { _aiming = false; lastTaskMs = 0; _nextMs = 0; }   // Steer then gives its own order at once, ending the aim
             return false;
+        }
+
+        // Foot orders may be indefinite; end them BEFORE seating a new rider.
+        // Never clear tasks just to lower a gun while already mounted.
+        public void EndForMount(int ped, ref long lastTaskMs)
+        {
+            if (_aiming) TASK.CLEAR_PED_TASKS_IMMEDIATELY(ped, false, true);
+            ResetForTransition(ref lastTaskMs);
+        }
+
+        public void ResetForTransition(ref long lastTaskMs)
+        {
+            Suspend(ref lastTaskMs);
+            _mounted.Reset();
+            lastTaskMs = 0;
+        }
+
+        public void StopMounted() => _mounted.Reset();
+
+        public void OnHorse(int ped, PlayerState s, long now, bool passenger)
+        {
+            // The caller has seated the rider or passenger; verify the native
+            // mount actually exists before issuing a task on the ped.
+            if (!Visuals.Aiming || !MountedAim.WantsAim(s) || !PED.IS_PED_ON_MOUNT(ped))
+            { _mounted.Reset(); return; }
+            int mount = PED.GET_MOUNT(ped);
+            if (!Peds.Exists(mount)) { _mounted.Reset(); return; }
+            var from = CoopScript.ToNet(Peds.Position(ped));
+            uint held = Peds.CurrentWeapon(ped);
+            bool gun = held != 0 && (WEAPON.IS_WEAPON_A_GUN(held) || WEAPON.IS_WEAPON_BOW(held));
+            bool allowed = gun && Vec3.Distance(from, s.AimAt) >= 1f;
+            if (!allowed && s.Weapon != _whyOnHorse)
+            {
+                _whyOnHorse = s.Weapon;
+                CoopScript.Log($"no aim shown on a horse for weapon {s.Weapon:X8}: " +
+                    (gun ? "aim point on stand-in" : $"held {held:X8} is not a gun or bow"));
+            }
+            if (_mounted.ShouldIssue(mount, passenger, allowed, held, from, s.AimAt, now))
+                TASK.TASK_AIM_GUN_AT_COORD(ped, s.AimAt.X, s.AimAt.Y, s.AimAt.Z, MountedAim.HoldMs, false, false);
         }
 
         // Each new shot of theirs with a gun: a muzzle flash at the gun in its hand and a gunshot.

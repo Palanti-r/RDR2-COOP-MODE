@@ -4,6 +4,12 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Partners can show their aim from horseback, including a seated co-op passenger.
+  Short timed rider-only aim tasks renew while aiming and expire within 500 ms
+  of the last order; no broad task clearing just to stop mounted aiming. Foot
+  aim and mounted aim use separate state. Rider-controlled shared-horse movement
+  takes priority. Existing shot effects and the motion-recovery fixes are kept.
+  Native mounted pose and locomotion compatibility still need gameplay testing.
 
 ## 1.0.1 (fork release, 2026-12-09) - protocol 14
 
