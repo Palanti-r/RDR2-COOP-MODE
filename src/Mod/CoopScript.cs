@@ -279,7 +279,7 @@ namespace RDR2Coop.Mod
             Contests.Register("duel", () => new Duel(), done => Duels.Setup(done, _link, standIn), (c, now) => Duels.View(c, now, standIn));
             _itemGifts.SetRangeCheck(ItemGiftNear, SatchelSafe);
             _gifts.SetSafetyCheck(SatchelSafe);
-            ServerBrowser.Extras.Add(new MenuExtra(() => _itemGifts.MenuLabel(_link), () => _itemGifts.Open(_link), help: () => "Use an owned consumable or transfer it to a partner within two metres. Shortcut: " + Shortcut(_coopSatchelKey) + "."));
+            ServerBrowser.Extras.Add(new MenuExtra(() => _itemGifts.MenuLabel(_link), () => _itemGifts.Open(_link), help: () => "Use consumables or share items and ammo within two metres. Shortcut: " + Shortcut(_coopSatchelKey) + "."));
             ServerBrowser.Extras.Add(new MenuExtra(() => _itemGifts.ReceiveLabel(_link), () => _itemGifts.OpenReceive(_link), help: () => "Accept or decline a nearby partner's item offer."));
             ServerBrowser.Extras.Add(new MenuExtra(() => _gifts.MenuLabel(_link), () => _gifts.MenuAct(_link, _browser), help: () => "Select a partner, amount and confirm. Up to $10,000 from your cash balance. Shortcut: " + Shortcut(_giveMoneyKey) + "."));
             ServerBrowser.Extras.Add(new MenuExtra(() => _gamePoker.MenuLabel(_link), () => _gamePoker.MenuAct(_link), help: () => "Take a card player's seat at the host's poker table: the game deals you in and you play their chips."));
