@@ -45,7 +45,7 @@ Download `RDR2-COOP.zip` from [Releases](https://github.com/Palanti-r/RDR2-COOP-
 4. Open the installed app, configure Host or Guest and save. Optional playable NPC profiles are under **Install character mods** and need Lenny's Mod Loader (LML) Beta 11. Use the **Character** tab *in the game* to choose a model.
 5. Start RDR2 in Story Mode, load a save and press **F10 twice within three seconds**.
 
-The standard loader uses the bundled .NET 9 runtime. The settings app and alternative legacy ScriptHookRDR2DotNet V2 loader require .NET Framework 4.8. The in-game updater points to upstream releases; keep fork-specific features by setting `[Coop] UpdateCheck=No` and updating the fork manually. The [settings app guide](tools/CharacterPicker/README.md) explains install, repair, uninstall and connection tests.
+The standard loader uses the bundled .NET 9 runtime. The settings app and alternative legacy ScriptHookRDR2DotNet V2 loader require .NET Framework 4.8. The in-game updater points to upstream releases; keep fork-specific features by setting `[Coop] UpdateCheck=No` and using the Windows launcher for updates. The [settings app guide](tools/CharacterPicker/README.md) explains install, repair, uninstall and connection tests.
 
 ### Linux (Steam + Proton)
 
@@ -67,6 +67,15 @@ Original releases and installers are available from the
 [upstream releases](https://github.com/BigCheeseThe3st/rdr2-coop/releases)
 and [upstream Nexus page](https://www.nexusmods.com/reddeadredemption2/mods/11238).
 They are not necessarily equivalent to the fork's current source version.
+
+## Launcher updates
+
+1. Close RDR2 and save pending settings. Open **RDR2-COOP.exe → Check for updates**. If your old launcher lacks the button, [download the latest ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/latest/download/RDR2-COOP.zip), extract it outside the game and use the new launcher.
+2. Confirm the game folder. The launcher checks the latest stable GitHub release. When the version matches, you can still repair missing or changed files. Cancel to skip the download.
+3. The launcher downloads the complete ZIP and checks it against the release's SHA-256 checksum. It closes so the Windows worker can replace the launcher itself. Wait for the result before reopening the game.
+4. Only changed or missing standard co-op files are installed. Previous copies are kept in `RDR2Coop/backup/update-*/previous`. If a write fails, the worker attempts to restore them. If recovery is incomplete, use the backup path in the error message.
+
+Settings, character selection, saves, ScriptHook, dinput8 and unrelated mods are preserved. Use the manual instructions for legacy or personalized builds. **GitHub releases** opens the latest release notes and download links.
 
 ## Start a co-op session
 

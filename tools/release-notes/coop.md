@@ -4,6 +4,12 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+
+## 1.0.2 (fork release, 2026-12-12) - protocol 14
+
+[Download RDR2-COOP.zip](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.2/RDR2-COOP.zip) · [SHA-256 checksum](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.2/SHA256SUMS.txt) · [Update instructions](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.2/GUIDE.md#launcher-updates)
+
+- **Check for updates** downloads and verifies the latest stable release, then replaces only changed or missing standard co-op files. Settings, characters and shared loaders are preserved. Coming from v1.0.1? Extract this ZIP, open the new launcher and select Check for updates.
 - Run a private Mumble server alongside either dedicated relay with `--mumble`. In Connection, follow the game server or select a custom voice address and test login without using the microphone.
 - Guests can raise or lower a bandana from their Character page in free roam. Teammates see it through outfit sync on supported models.
 - Renamed the Windows launcher to `RDR2-COOP.exe` and its matching configuration

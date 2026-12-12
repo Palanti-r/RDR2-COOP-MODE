@@ -46,6 +46,23 @@ try {
     Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Install overwrote settings.'
     Check ([IO.File]::ReadAllText("$game/other.asi") -eq 'unrelated mod') 'Install changed unrelated file.'
     Check (([CoopInstaller]::Install($packageDir, $game)).Contains('Installed 0 files')) 'Retry was not idempotent.'
+    # Exercise the updater against the actual Windows package and embedded runtime.
+    $zip = (Resolve-Path $Package).Path
+    $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+    $version = [IO.File]::ReadAllText("$packageDir/VERSION.txt").Trim()
+    $dll = "$game/RDR2Coop/RDR2Coop.dll"
+    $stamp = [IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi")
+    Put $dll 'old version'
+    [IO.File]::Delete("$game/RDR2Coop/Voice/RDR2CoopVoice.exe")
+    ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, 'bad', $version) } 'checksum'
+    ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, $sha, '0.0.0') } 'version'
+    Check ([IO.File]::ReadAllText($dll) -eq 'old version') 'Failed verification changed files.'
+    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 2 files')) 'Wrong update count.'
+    Check ([IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi") -eq $stamp) 'Rewrote identical files.'
+    Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Update changed settings.'
+    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 0 files')) 'Update was not idempotent.'
+    $backup = Get-ChildItem -LiteralPath "$game/RDR2Coop/backup" -Directory -Filter 'update-*' | Select-Object -First 1
+    Check ([IO.File]::ReadAllText((Join-Path $backup.FullName 'previous/RDR2Coop/RDR2Coop.dll')) -eq 'old version') 'Missing rollback copy.'
     [IO.File]::Delete("$game/scripts/RDR2Coop.ini")
     [IO.Directory]::Delete("$game/scripts")
     Put "$game/RDR2Coop/backup/hostworld-joined.txt"

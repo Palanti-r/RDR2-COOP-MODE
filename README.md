@@ -1,6 +1,6 @@
 # RDR2 CO-OP MODE
 
-![Version](https://img.shields.io/badge/version-1.0.1-8b221e)
+![Version](https://img.shields.io/badge/version-1.0.2-8b221e)
 ![Protocol](https://img.shields.io/badge/protocol-14-493429)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
@@ -12,7 +12,7 @@ An unofficial Red Dead Redemption 2 **Story Mode** co-op mod for a host and up t
 
 1. Download `RDR2-COOP.zip`, close RDR2 and back up your Story Mode saves. Extract the whole ZIP outside the game folder. **Releases** contains published builds (older releases keep the old ZIP name); recent fixes on `master` may only be in a successful workflow's **Artifacts**.
 2. **Fresh install:** open `RDR2-COOP.exe` from the extracted `RDR2-Coop` folder, select **Install co-op…** and choose the folder containing `RDR2.exe`. The app needs .NET Framework 4.8. The standard ZIP includes the ASI loader and ScriptHookRDR2; verify ScriptHook supports your game build.
-3. **Updating:** follow the bundled `README-WINDOWS.txt` for the manual copy. Keep your active INI, character selection, backups and any newer working ScriptHook files. The app installer will not overwrite a different co-op binary. Run only one co-op loader.
+3. **Updating** — Close RDR2 and save launcher settings. Click **Check for updates** in `RDR2-COOP.exe`. To upgrade from v1.0.1, [download v1.0.2](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.2/RDR2-COOP.zip), extract the whole ZIP and run the new launcher once. Select the installed game folder and confirm the update or repair. [Release notes](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/tag/v1.0.2) · [Update guide](GUIDE.md#launcher-updates)
 4. Open the installed settings app. Choose **Connection → Host** or **Guest**, then **Save settings**. Launch Story Mode, load a save and press **F10 twice within three seconds**. Hosts choose **Host here**; guests can find rooms in **Games**. Use compatible protocol 14 builds on every player and relay, ideally the same ZIP on both PCs.
 
 A LAN group can use the built-in relay. For guests outside the LAN, the host or dedicated relay must be reachable over **UDP 27460** by default. A public room listing advertises the endpoint; it does not open the port. [Connection and relay guide](GUIDE.md#dedicated-and-mock-servers)
