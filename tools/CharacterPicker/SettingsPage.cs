@@ -30,6 +30,19 @@ sealed class SettingsPage : FrontierPage
         _grid.AccessibleName = title + " settings";
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Setting", ReadOnly = true, FillWeight = 60, SortMode = DataGridViewColumnSortMode.NotSortable });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Value", FillWeight = 40, SortMode = DataGridViewColumnSortMode.NotSortable });
+        _grid.CellFormatting += (_, args) =>
+        {
+            if (args.ColumnIndex == 1 && args.RowIndex >= 0 && (_grid.Rows[args.RowIndex].Tag as Setting)?.Key == "Password")
+            {
+                args.Value = string.IsNullOrEmpty(args.Value as string) ? "" : "********";
+                args.FormattingApplied = true;
+            }
+        };
+        _grid.EditingControlShowing += (_, args) =>
+        {
+            if (args.Control is TextBox edit)
+                edit.UseSystemPasswordChar = (_grid.CurrentRow?.Tag as Setting)?.Key == "Password";
+        };
         _grid.SelectionChanged += (_, __) =>
         {
             var selected = _grid.CurrentRow?.Tag as Setting;
@@ -46,6 +59,10 @@ sealed class SettingsPage : FrontierPage
         foreach (var setting in _settings)
         {
             string value = ini.Get(setting.Section, setting.Key, setting.Default);
+            if (setting.Section == "Keys" && setting.Key == "Chat" &&
+                value.Equals(ini.Get("Keys", "PushToTalk", "T"), StringComparison.OrdinalIgnoreCase) &&
+                !value.Equals("None", StringComparison.OrdinalIgnoreCase))
+                value = value.Equals("U", StringComparison.OrdinalIgnoreCase) ? "T" : "U";
             var row = _grid.Rows[_grid.Rows.Add(setting.Label, value)];
             row.Tag = setting;
             row.Cells[0].ToolTipText = "[" + setting.Section + "] " + setting.Key;

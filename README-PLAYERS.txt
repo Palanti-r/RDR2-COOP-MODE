@@ -158,7 +158,9 @@ IN GAME
   you win comes from their cash and what you lose goes to it.
   Poker is Texas hold 'em: the stakes are the big blind, and cards show as two
   letters, rank then suit (As = ace of spades, Td = ten of diamonds).
-  T opens the chat: type a message and press Enter, and everyone in the
+  Hold T to speak to everyone in the room. Release it to mute.
+  F10 twice > Session > Voice chat joins or leaves voice.
+  U opens the chat: type a message and press Enter, and everyone in the
   session sees it for 10 seconds (partners need 0.8.0 too; [Keys] Chat= in
   RDR2Coop.ini changes the key).
   Next to a partner on their horse, F (the mount button) sits you behind them;

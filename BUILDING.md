@@ -42,6 +42,12 @@ Close the game and back up the installed DLL. Copy `src/bin/Release/net48/RDR2Co
 
 If restore reports `NU1301` or `NU1900`, check that your build computer can reach `https://api.nuget.org/v3/index.json` and retry. If the compiler cannot find `ScriptHookRDRNetAPI`, check the filename and location under `lib/`.
 
+### Voice in the Windows ZIP
+
+The package builder uses `cabextract` and `msitools` on Linux to extract the checksum-pinned Mumble 1.5.939 server and licenses. Install both tools before running `python3 tools/CharacterPicker/build-package.py`. The build restores the locked voice dependencies and puts the helper and server under `RDR2Coop/Voice` in the install and uninstall manifest.
+
+Run `dotnet run --project voice-tests -c Release -f net9.0 -- /path/to/mumble-server` with Mumble 1.5 to check two-way audio on loopback. Windows CI uses the packaged server and the net48 client.
+
 ### Personal-use Windows ZIP with ScriptHookRDR2
 
 To bundle only your own copy of the pinned ASI loader, run:

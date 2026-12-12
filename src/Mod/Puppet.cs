@@ -33,7 +33,7 @@ namespace RDR2Coop.Mod
         public static bool CarryGroup;
         bool _carrying;
         bool _wasMounted;
-        bool _catchHits;
+        bool _catchNpcHits, _catchPlayerHits;
         readonly PuppetAim _aim = new PuppetAim();   // their aim and shots (AimShots.cs)
         public readonly Carrying Carried = new Carrying();   // what they carry (Carrying.cs)
 
@@ -96,13 +96,18 @@ namespace RDR2Coop.Mod
         }
         int _equipMisses;
 
-        // On while our game runs the area this player is in: our NPCs' hits on
-        // the puppet are caught and sent to them. Off: invincible stand-in.
-        public void SetCatchHits(bool on)
+        public void SetCatchHits(bool npcHits, bool playerHits)
         {
-            if (on == _catchHits || !Exists) return;
-            _catchHits = on;
-            if (on) Peds.ArmTrap(_ped);
+            if ((_catchNpcHits == npcHits && _catchPlayerHits == playerHits) || !Exists) return;
+            if (_catchPlayerHits != playerHits) PED.SET_PED_CAN_BE_TARGETTED(_ped, playerHits);
+            _catchNpcHits = npcHits;
+            _catchPlayerHits = playerHits;
+            if (npcHits || playerHits)
+            {
+                ENTITY.CLEAR_ENTITY_LAST_DAMAGE_ENTITY(_ped);
+                Peds.ArmTrap(_ped);
+                ENTITY.SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(_ped, playerHits, MISC.GET_HASH_KEY("PLAYER"));
+            }
             else
             {
                 ENTITY.SET_ENTITY_INVINCIBLE(_ped, true);
@@ -191,12 +196,13 @@ namespace RDR2Coop.Mod
             _lastTaskMs = Peds.Steer(_ped, s.Position, s.Velocity, s.Heading, false, _lastTaskMs, ref _standing, now);
         }
 
-        // Damage our NPCs did to the puppet since the last call (our own shots
-        // don't count), for that player to take.
-        public int TakeHits(int myPed, out int bone, ICollection<int> ignoreAlso = null)
+        public int TakeHits(int myPed, out int bone, out bool byLocal, ICollection<int> ignoreAlso)
         {
             bone = 0;
-            return _catchHits && Exists ? Peds.TakeTrapped(_ped, 0, myPed, out bone, ignoreAlso) : 0;
+            byLocal = false;
+            if ((!_catchNpcHits && !_catchPlayerHits) || !Exists) return 0;
+            int damage = Peds.TakeTrapped(_ped, myPed, out bone, out byLocal, ignoreAlso);
+            return (byLocal ? _catchPlayerHits : _catchNpcHits) ? damage : 0;
         }
 
         void FollowMounted(PlayerState s, long now)

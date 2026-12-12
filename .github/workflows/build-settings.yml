@@ -8,7 +8,10 @@ on:
     paths:
       - 'tools/CharacterPicker/**'
       - 'src/Net/**'
-      - 'src/Mod/CoopScript.cs'
+      - 'src/Mod/**'
+      - 'voice/**'
+      - 'voice-tests/**'
+      - 'RDR2Coop.ini'
       - '.github/workflows/build-settings.yml'
       - '.github/workflows/prepare-release.yml'
       - 'tools/release-notes/**'
@@ -72,6 +75,9 @@ jobs:
       - name: Test Windows packaging options
         run: python3 tools/CharacterPicker/test_build_package.py
 
+      - name: Install Windows archive readers
+        run: sudo apt-get update && sudo apt-get install -y cabextract msitools
+
       - name: Build and verify the full Windows package
         run: python3 tools/CharacterPicker/build-package.py
 
@@ -105,6 +111,12 @@ jobs:
           name: RDR2-Coop-Settings.zip
           path: dist
           skip-decompress: true
+      - name: Test two voice clients against the bundled Mumble server
+        shell: pwsh
+        run: |
+          Expand-Archive dist/RDR2-Coop-Settings.zip -DestinationPath "$env:RUNNER_TEMP/voice-package"
+          dotnet run --project voice-tests -c Release -f net48 -- "$env:RUNNER_TEMP/voice-package/RDR2-Coop/RDR2Coop/Voice/mumble-server.exe"
+
       - name: Verify the launcher icon in the player ZIP
         shell: powershell
         run: ./tools/CharacterPicker/test-package-icon.ps1 -Package ./dist/RDR2-Coop-Settings.zip

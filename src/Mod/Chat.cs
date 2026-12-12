@@ -1,5 +1,4 @@
-// In-game text chat (0.8.0, [Convenience] Chat): the chat key ([Keys] Chat=, T: nothing in story mode
-// uses it, it is Red Dead Online's chat key) opens the game's keyboard, and what you type goes to
+// The text chat key opens the game's keyboard, and what you type goes to
 // everyone in the session. The last few messages show for 10 s with the sender's name, in a panel
 // on the left. The text rules (cleaning, wrapping, the flood cap) are in src/Net/Chat.cs.
 using System.Collections.Generic;
@@ -21,7 +20,7 @@ namespace RDR2Coop.Mod
         public const float Top = 390f, TypingTop = 60f;
         const int KeyboardDefault = 0;   // KTEXTTYPE_DEFAULT
 
-        public Keys Key = Keys.T;
+        public Keys Key = Keys.U;
         readonly ChatLog _log = new ChatLog();
         static bool _typing;
         bool _shown;
@@ -66,7 +65,7 @@ namespace RDR2Coop.Mod
             if (!_typing && lines.Count == 0) return;
             var panel = new List<(string, Color)>
             {
-                (_typing ? "Chat to everyone: type, then Enter (Esc cancels)" : $"Chat   ({Key} to talk)", Color.FromArgb(255, 200, 40, 40))
+                (_typing ? "Chat to everyone: type, then Enter (Esc cancels)" : $"Chat   ({Key} to type)", Color.FromArgb(255, 200, 40, 40))
             };
             panel.AddRange(lines.Select(l => (l, Color.White)));
             Ui.Panel(panel, 640f, y: _typing ? TypingTop : Top);

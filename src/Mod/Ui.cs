@@ -164,13 +164,13 @@ namespace RDR2Coop.Mod
         // A panel of lines, laid out on a 1280x720 screen like the old ScaledDraw; x: where its text starts (the
         // box begins 12 px left of it), y: its first line. The top left (40, 60) unless given: the co-op menu and
         // enRage's lists; the party list sits top right, chat lower on the left (Chat.Top).
-        public static void Panel(IList<(string text, Color color)> lines, float width = 640f, float x = 40f, float y = 60f)
+        public static void Panel(IList<(string text, Color color)> lines, float width = 640f, float x = 40f, float y = 60f, float bodyInset = 0f)
         {
             const float line = 22f;
             float h = line * lines.Count + 20f;
             GRAPHICS.DRAW_RECT((x - 12f + width / 2f) / 1280f, (y - 10f + h / 2f) / 720f, width / 1280f, h / 720f, 0, 0, 0, 190, true, false);
             for (int i = 0; i < lines.Count; i++)
-                Text(lines[i].text, x / 1280f, (y + i * line) / 720f, i == 0 ? 0.40f : 0.36f, lines[i].color, i == 0 ? TitleFont : BodyFont);
+                Text(lines[i].text, (x + (i == 0 ? 0f : bodyInset)) / 1280f, (y + i * line) / 720f, i == 0 ? 0.40f : 0.36f, lines[i].color, i == 0 ? TitleFont : BodyFont);
         }
     }
 }

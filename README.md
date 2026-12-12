@@ -47,7 +47,8 @@ No separate co-op setup executable is required. All players and any dedicated re
 | F10 | Connection status; press twice for menu |
 | F11 | Nemeses (when supported) |
 | F12 | Scoreboard |
-| T | Chat |
+| Hold T | Speak to everyone in voice chat |
+| U | Text chat |
 
 Change shortcuts in the settings EXE. F6 is unassigned; gameplay location pings
 have been removed. F8 is reserved for the legacy console.

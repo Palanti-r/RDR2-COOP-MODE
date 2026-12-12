@@ -2789,6 +2789,8 @@ static partial class NetTests
             // FriendlyFire ships on: a hit on a partner needs it on in BOTH games, so shipping
             // No here would silently switch off damage players already have.
             Check(ini.Get("Gameplay", "FriendlyFire", "x") == "Yes", "friendly fire ships on");
+            Check(ini.Get("Keys", "PushToTalk", "") == "T" && ini.Get("Keys", "Chat", "") == "U", "voice and chat use separate keys");
+            Check(ini.Get("Voice", "Port", 0) == 64738 && ini.Get("Voice", "ServerMode", "") == "Local", "voice follows the local host on its own port");
             Check(ini.Get("Keys", "Ping", "") == "" && ini.Get("Convenience", "Ping", "") == "", "retired gameplay ping settings absent");
             foreach (var pair in new[] { ("EmoteMenu", "F1"), ("CoopSatchel", "F2"), ("GiveMoney", "F3"), ("NameHighlight", "F4"), ("PartyList", "F5"), ("Revive", "F7"), ("TeleportToPartner", "F9"), ("ShowStatus", "F10"), ("Nemeses", "F11"), ("Scoreboard", "F12") })
                 Check(ini.Get("Keys", pair.Item1, "") == pair.Item2, "default shortcut " + pair.Item1);
@@ -4148,6 +4150,24 @@ static partial class NetTests
         Thread.Sleep(400); foreach (var l in new[] { a, b }) l.Poll(Clock.ElapsedMilliseconds);
         Check(hits.Count == 5, "neither direction crosses once the other game says No: " + hits.Count);
         Check(!hits.Exists(x => x.Item3.Damage == 70 || x.Item3.Damage == 90) && hits.Exists(x => x.Item1 == "b" && x.Item3.EntityId == 9), "b took the entity hit and no hit on it");
+        b.FriendlyFire = true;
+        var guest = At(1, 5);
+        var here = At(1, 0).Position;
+        Check(!Hit.CanExchange(guest, here, 0), "older or disabled partner stays protected");
+        guest.Pose |= PoseFlags.FriendlyFire;
+        PlayerState observed = default;
+        a.StateReceived += (from, state, time) => observed = state;
+        b.SendState(guest);
+        Check(PumpUntil(() => Hit.CanExchange(observed, here, 0), a, b), "guest advertises friendly fire live");
+        Check(!Hit.CanExchange(observed, here, 3000), "stale state cannot authorize damage");
+        Check(!Hit.CanExchange(observed, At(1, 500).Position, 0), "distant partner cannot exchange damage");
+        observed.Flags |= StateFlags.Downed;
+        Check(!Hit.CanExchange(observed, here, 0), "downed partner stays protected");
+        b.SendHit(a.MyId, 0, 15, 0, Hit.PlayerSource);
+        a.SendHit(b.MyId, 0, 25, 0, Hit.PlayerSource);
+        Check(PumpUntil(() => hits.Count == 7, a, b), "both directions resume without reconnecting");
+        Check(hits[5].Item3.DirectPlayerHit && hits[6].Item3.DirectPlayerHit && !hits[0].Item3.DirectPlayerHit,
+              "direct hits retain their source separately from world hits");
         Bye(a, b);
     }
 

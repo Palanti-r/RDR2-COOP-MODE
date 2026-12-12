@@ -41,12 +41,46 @@ def download(url, path, expected):
     except HTTPError as exc:
         raise SystemExit(
             f"Upstream archive unavailable (HTTP {exc.code}): {url}\n"
-            f"Restore a checksum-matching copy at build/{BASE_NAME}, or review "
+            f"Restore a checksum-matching copy at build/{path.name}, or review "
             "and pin a compatible published upstream release."
         ) from exc
     except (URLError, TimeoutError) as exc:
         raise SystemExit(f"Could not download {url}: {exc}") from exc
     verify_sha256(path, expected)
+
+
+def voice_files():
+    version = "1.5.939"
+    installer = ROOT / "build" / f"mumble_server-{version}.x64.exe"
+    checksum = "6a028fbf36bb35713c38864c5dfcf1e76a4eb81bd49b02746deab3dad66719bf"
+    if not installer.exists():
+        url = f"https://github.com/mumble-voip/mumble/releases/download/v{version}/{installer.name}"
+        with tempfile.TemporaryDirectory(dir=installer.parent) as temp:
+            pending = Path(temp) / installer.name
+            download(url, pending, checksum)
+            pending.replace(installer)
+    verify_sha256(installer, checksum)
+    server = ROOT / "build" / "voice-server"
+    if server.exists():
+        shutil.rmtree(server)
+    server.mkdir()
+    run("cabextract", "-q", "-F", "a0", "-d", server, installer)
+    run("msiextract", "-C", server, server / "a0")
+    bundle = server / "ProgramFiles64Folder/Mumble/server"
+    project = ROOT / "voice"
+    run("dotnet", "restore", project, "--locked-mode")
+    output = server / "helper"
+    run("dotnet", "build", project, "--no-restore", "-c", "Release", "-f", "net48", "-o", output)
+    prefix = "RDR2Coop/Voice/"
+    files = {prefix + "mumble-server.exe": bundle / "mumble-server.exe",
+             prefix + "THIRD-PARTY.txt": project / "THIRD-PARTY.txt",
+             prefix + "RDR2CoopVoice.exe": output / "RDR2CoopVoice.exe",
+             prefix + "RDR2CoopVoice.exe.config": output / "RDR2CoopVoice.exe.config"}
+    for library in output.glob("*.dll"):
+        files[prefix + library.name] = library
+    for license_file in (bundle / "licenses").iterdir():
+        files[prefix + "licenses/" + license_file.name] = license_file
+    return files
 
 
 def prepare_base():
@@ -171,6 +205,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
                    local_scripthook_files(scripthook_dir or ROOT / "third_party" / "scripthook"))
     base = prepare_base()
     prepare_legacy_reference(base)
+    voice = voice_files()
     for target in ("net9.0", "net48"):
         run("dotnet", "build", "src/RDR2Coop.csproj", "-c", "Release", f"-p:TargetFrameworks={target}")
     # Embed the exact private runtime paths from the verified base. The uninstaller
@@ -179,6 +214,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     with ZipFile(base) as upstream:
         runtime_files = sorted(entry.filename[len(PACKAGE_ROOT):] for entry in upstream.infolist()
                                if entry.filename.startswith(prefix) and not entry.is_dir())
+    runtime_files.extend(sorted(voice))
     if "RDR2Coop/RDR2Coop.dll" not in runtime_files:
         raise SystemExit("The upstream package has no co-op runtime.")
     with tempfile.TemporaryDirectory() as temporary:
@@ -215,6 +251,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
             upstream_names = set(upstream.namelist())
         for name, path in local_files.items():
             (replacements if PACKAGE_ROOT + name in upstream_names else additions)[name] = path
+    additions.update(voice)
     additions.update(setup_files)
     package_name = "RDR2-Coop-Settings-Local.zip" if scripthook_dir or dinput8 or character_mods_dir else "RDR2-Coop-Settings.zip"
     package = ROOT / "dist" / package_name

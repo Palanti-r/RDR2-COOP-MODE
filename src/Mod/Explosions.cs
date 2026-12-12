@@ -126,14 +126,8 @@ namespace RDR2Coop.Mod
             if (horse != null) Shield(horse.Handle, at, until);
             if (real)
             {
-                uint players = MISC.GET_HASH_KEY("PLAYER");
                 foreach (var p in puppets.Values.Where(x => x.Exists))
-                {
-                    // The fire it leaves outlasts the shield: stand-ins take nothing from the PLAYER group (players
-                    // and stand-ins), so only our NPCs' hits reach their players.
-                    ENTITY.SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(p.Handle, false, players);
                     Shield(p.Handle, at, until);
-                }
                 if (MissionProbe.StoryMission) ShieldAllies(at, me.Handle, thrower.Handle, until);
                 // No damage of its own: their copies of our people took the blast in their game, and those hits
                 // land here (as with owners on 0.7.x). Twice would kill the wounded; CoopScript.OnHit skips the burns.

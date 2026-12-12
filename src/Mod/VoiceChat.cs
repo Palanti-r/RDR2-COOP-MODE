@@ -1,0 +1,245 @@
+using System;
+using System.Diagnostics;
+using System.Collections.Concurrent;
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using RDR2.Native;
+using RDR2Coop.Net;
+
+namespace RDR2Coop.Mod
+{
+    sealed class VoiceProcess : IDisposable
+    {
+        volatile bool stopping;
+        volatile int lastHeld;
+        volatile bool held;
+        volatile string state = "starting";
+        public string State => state;
+        readonly ConcurrentDictionary<byte, int?> players = new ConcurrentDictionary<byte, int?>();
+
+        public bool? Speaking(byte id)
+        {
+            if (!players.TryGetValue(id, out int? last)) return null;
+            return last.HasValue && unchecked(Environment.TickCount - last.Value) < 280;
+        }
+
+        void ReadStatus(string line)
+        {
+            if (line == null) return;
+            if (line == "offline") players.Clear();
+            if (line == "serving" || line == "talking" || line == "muted" || line == "offline")
+            {
+                state = line;
+                return;
+            }
+            int space = line.IndexOf(' ');
+            if (space < 0 || !byte.TryParse(line.Substring(space + 1), out byte id)) return;
+            switch (line.Substring(0, space))
+            {
+                case "joined": players[id] = null; break;
+                case "speaking": players[id] = Environment.TickCount; break;
+                case "left": players.TryRemove(id, out _); break;
+            }
+        }
+
+        public VoiceProcess(string mode, string address, int port, string name, string secret)
+        {
+            string path = Path.Combine(ScriptMemory.GameDir(), "RDR2Coop", "Voice", "RDR2CoopVoice.exe");
+            var worker = new Thread(() =>
+            {
+                try
+                {
+                    if (port < 1 || port > 65535 || string.IsNullOrWhiteSpace(address)) return;
+                    if (mode != "remote" && string.IsNullOrEmpty(secret)) return;
+                    using (var process = new Process())
+                    {
+                        process.StartInfo = new ProcessStartInfo(path, mode)
+                        {
+                            UseShellExecute = false, CreateNoWindow = true,
+                            WorkingDirectory = Path.GetDirectoryName(path),
+                            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+                        };
+                        process.OutputDataReceived += (_, line) => ReadStatus(line.Data);
+                        process.ErrorDataReceived += (_, line) => { };
+                        if (stopping || !process.Start()) return;
+                        process.BeginOutputReadLine();
+                        process.BeginErrorReadLine();
+                        using (var input = process.StandardInput)
+                        {
+                            input.WriteLine(address);
+                            input.WriteLine(port);
+                            input.WriteLine(name);
+                            input.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(secret)));
+                            bool previous = false;
+                            while (!stopping && !process.HasExited)
+                            {
+                                bool talk = held && unchecked(Environment.TickCount - lastHeld) < 200;
+                                if (talk || previous) input.WriteLine(talk ? "talk" : "mute");
+                                previous = talk;
+                                Thread.Sleep(35);
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex) { CoopScript.Log("voice " + mode + ": " + ex.GetType().Name); }
+                finally { state = "offline"; }
+            }) { IsBackground = true, Name = "RDR2Coop.Voice" };
+            worker.Start();
+        }
+
+        public void Hold(bool down)
+        {
+            if (down) lastHeld = Environment.TickCount;
+            held = down;
+        }
+
+        public void Dispose() { stopping = true; }
+    }
+
+    sealed class VoiceChat
+    {
+        readonly string iniPath, remoteAddress, remotePassword;
+        readonly bool remote, hostVoice;
+        readonly int port;
+        readonly uint gameId;
+        VoiceProcess client;
+        bool enabled, waitForRelease = true;
+        byte myId;
+        string address, secret, name;
+        public readonly Keys Key;
+        public string Label
+        {
+            get
+            {
+                if (!enabled) return "Voice chat: OFF";
+                if (client?.State == "starting") return "Voice chat: Connecting";
+                if (client?.State == "offline") return "Voice chat: Offline";
+                return "Voice chat: ON";
+            }
+        }
+        public string Help => "Enter to join or leave voice. Hold " + Key + " to speak to everyone in the room. Text chat stays separate.";
+
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint id);
+
+        public VoiceChat(Ini ini, string path, Keys key)
+        {
+            iniPath = path;
+            Key = key;
+            using (var process = Process.GetCurrentProcess()) gameId = (uint)process.Id;
+            enabled = ini.Get("Voice", "Enabled", "Yes").Equals("Yes", StringComparison.OrdinalIgnoreCase);
+            hostVoice = ini.Get("Voice", "HostVoice", "Yes").Equals("Yes", StringComparison.OrdinalIgnoreCase);
+            remote = ini.Get("Voice", "ServerMode", "Local").Equals("Remote", StringComparison.OrdinalIgnoreCase);
+            remoteAddress = ini.Get("Voice", "ServerAddress", "").Trim();
+            remotePassword = ini.Get("Voice", "Password", "");
+            port = ini.Get("Voice", "Port", 64738);
+        }
+
+        static string RoomSecret(string password, int gamePort)
+        {
+            if (string.IsNullOrEmpty(password)) return "";
+            using (var mac = new HMACSHA256(Encoding.UTF8.GetBytes(password)))
+                return Convert.ToBase64String(mac.ComputeHash(Encoding.ASCII.GetBytes("RDR2Coop Voice " + gamePort)));
+        }
+
+        public int HostPort => !remote && hostVoice && port > 0 && port <= 65535 ? port : 0;
+
+        public VoiceProcess Host(string password, int gamePort) =>
+            HostPort == 0 ? null : new VoiceProcess("host", "0.0.0.0", port, "Host", RoomSecret(password, gamePort));
+
+        public void Join(string server, int gamePort, string password, byte id)
+        {
+            Leave();
+            address = remote ? remoteAddress : server;
+            secret = remote ? remotePassword : RoomSecret(password, gamePort);
+            myId = id;
+            name = "Player-" + id;
+            if (enabled) Start();
+        }
+
+        void Start()
+        {
+            if (address != null) client = new VoiceProcess(remote ? "remote" : "local", address, port, name, secret);
+        }
+
+        public void Leave()
+        {
+            client?.Dispose();
+            client = null;
+            waitForRelease = true;
+            secret = address = null;
+        }
+
+        public void Toggle()
+        {
+            enabled = !enabled;
+            if (enabled) Start();
+            else { client?.Dispose(); client = null; }
+            try
+            {
+                Ini.Set(iniPath, "Voice", new System.Collections.Generic.Dictionary<string, string> {
+                    { "Enabled", enabled ? "Yes" : "No" }
+                });
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                CoopScript.Log("voice setting save failed: " + ex.Message);
+            }
+        }
+
+        public void Tick(bool menu)
+        {
+            string state = client?.State;
+            bool connected = state == "muted" || state == "talking";
+            bool down = Key != Keys.None && GetAsyncKeyState((int)Key) < 0;
+            if (!down) waitForRelease = false;
+            if (!connected || menu || Chat.Typing || HUD.IS_PAUSE_MENU_ACTIVE()) waitForRelease = true;
+            if (down && !waitForRelease)
+            {
+                GetWindowThreadProcessId(GetForegroundWindow(), out uint foreground);
+                if (foreground != gameId || MISC.UPDATE_ONSCREEN_KEYBOARD() == 0) waitForRelease = true;
+            }
+            bool held = down && !waitForRelease;
+            client?.Hold(held);
+            DrawMic(232, 654, 30, held && state == "talking", connected);
+        }
+
+        public void DrawPlayer(byte id, float x, float y, float size)
+        {
+            string state = client?.State;
+            if (state != "muted" && state != "talking") return;
+            bool? live = id == myId ? state == "talking" : client.Speaking(id);
+            if (live.HasValue) DrawMic(x, y, size, live.Value, true);
+        }
+
+        static void DrawMic(float x, float y, float size, bool live, bool connected)
+        {
+            float scale = size / 30f;
+            void Box(float left, float top, float width, float height, Color color) =>
+                Ui.Box(x + left * scale, y + top * scale, width * scale, height * scale, color);
+            var ink = Color.FromArgb(215, 22, 18, 14);
+            var ivory = Color.FromArgb(255, 247, 232, 199);
+            var red = Color.FromArgb(255, 193, 42, 32);
+            var pen = live ? ivory : Color.FromArgb(255, 188, 177, 154);
+            var paper = live ? red : ink;
+            if (!Ui.Sprite("pausemenu_textures", "menu_ink_large1", x - 7 * scale, y - 6 * scale, 44 * scale, 42 * scale, paper))
+                Box(0, 0, 30, 30, paper);
+            Box(12, 5, 6, 12, pen);
+            Box(11, 7, 8, 8, pen);
+            Box(8, 12, 2, 6, pen);
+            Box(20, 12, 2, 6, pen);
+            Box(10, 18, 10, 2, pen);
+            Box(14, 20, 2, 4, pen);
+            Box(11, 24, 8, 2, pen);
+            if (!live)
+                for (int step = 0; step < 10; step++) Box(4 + 2 * step, 22 - 2 * step, 4, 3, red);
+            if (!connected) Box(5, 30, 20, 2, red);
+        }
+    }
+}
