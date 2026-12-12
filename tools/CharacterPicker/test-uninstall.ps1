@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Join-Path ([IO.Path]::GetTempPath()) ("coop-uninstall-" + [Guid]::NewGuid().ToString("N"))
 $game = Join-Path $root "RDR2 & friends' test"
 $outside = Join-Path $root 'outside'
-$picker = 'RDR2CoopCharacterPicker.exe'
+$picker = 'RDR2-COOP.exe'
 
 function Put([string]$path, [string]$value = 'fixture') {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
@@ -38,6 +38,9 @@ try {
     [IO.File]::Delete("$game/RDR2Coop.asi")
     [void][CoopInstaller]::Install($packageDir, $game)
     Check ([IO.File]::Exists("$game/RDR2Coop/RDR2Coop.dll")) 'Runtime not installed.'
+    Check ([IO.File]::Exists((Join-Path $packageDir "$picker.config"))) 'Renamed launcher config missing.'
+    Check (!(Test-Path -LiteralPath (Join-Path $packageDir 'RDR2CoopCharacterPicker.exe'))) 'Old launcher unexpectedly shipped.'
+    Check (!(Test-Path -LiteralPath (Join-Path $packageDir 'RDR2CoopCharacterPicker.exe.config'))) 'Old launcher config unexpectedly shipped.'
     Check ([IO.File]::Exists("$game/RDR2Coop/Voice/RDR2CoopVoice.exe")) 'Voice helper not installed.'
     Check ([IO.File]::Exists("$game/RDR2Coop/Voice/mumble-server.exe")) 'Voice server not installed.'
     Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Install overwrote settings.'
@@ -59,7 +62,8 @@ try {
 
     $keep = @('RDR2.exe', 'other.asi', 'RDR2Coop/backup/saves-test/SRDR30000', 'RDR2Coop/local.txt',
         'scripts/other.ini', 'lml/OtherMod/install.xml', 'lml/RDR2CoopPlayableCharacters/metapeds.ymt.old.coop-backup')
-    $remove = @('scripts/RDR2Coop.ini', 'scripts/RDR2Coop.character', 'scripts/RDR2Coop.dll',
+    $remove = @('RDR2CoopCharacterPicker.exe', 'RDR2CoopCharacterPicker.exe.config',
+        'scripts/RDR2Coop.ini', 'scripts/RDR2Coop.character', 'scripts/RDR2Coop.dll',
         'scripts/RDR2Coop.Network.log.previous', 'scripts/RDR2Coop.debug-status', 'RDR2Coop.Debug_20250101_000000_123.log',
         'lml/RDR2CoopPlayableCharacters/metapeds.ymt', 'lml/RDR2CoopPlayableCharacters/install.xml')
     foreach ($name in $keep + $remove) { Put (Join-Path $game $name) }

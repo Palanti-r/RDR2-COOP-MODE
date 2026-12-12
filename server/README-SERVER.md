@@ -1,77 +1,77 @@
-# Running your own RDR2 co-op server
+# Choose and run a dedicated relay
 
-Most groups don't need this: the host's game can run the server itself
-(`RunServer=Yes` in RDR2Coop.ini, see README-PLAYERS.txt). This separate server
-is for an always-on room on a Pi, VPS or spare PC, which keeps running when the
-host's game closes.
+The host's game can run the built-in relay for most groups. A dedicated relay
+keeps one room (up to four players) reachable while the story host's game is
+closed. It forwards UDP traffic; it does not run RDR2, simulate the story or
+save progress.
 
-The server is a small relay: every player's game connects to it, and it passes
-messages between them. It never runs the game itself, needs almost nothing
-(about 20 MB of memory, under 1% of a Raspberry Pi's CPU, ~50 KB/s each way per
-player), and holds no game data. One server = one room of up to 4 players with
-one password.
+| Option | Use it for |
+| --- | --- |
+| Built-in relay | Host directly from the game; see the [player guide](../GUIDE.md#start-a-co-op-session). |
+| Python relay | Run on a spare computer or a VPS, including the existing Linux systemd setup. |
+| [Standalone C# relay](../server-csharp/README.md) | Run the same relay logic as the C# game build in a .NET 9 process or container. |
+| [Go room registry](../room-registry/README.md) | Optional HTTP(S) room discovery. It does not forward game traffic. |
 
-## Quick start (any computer with Python 3.6+)
+Use protocol 14 clients and relays. Keep all clients on the same mod build
+for gameplay testing.
 
+## Python relay
+
+From the repository root, create a private `password.txt` containing a
+strong room password, then start the relay with Python 3:
+
+```sh
+python3 server/relay.py --name "My Co-op Room" --port 27460 --password-file password.txt
 ```
-python3 relay.py --password pick-a-long-password      (Windows: py relay.py ...)
+
+Use `py` on Windows if needed. The default bind is `0.0.0.0` and the default
+port is UDP 27460. Use `--bind 127.0.0.1` for same-machine testing. Run
+`python3 server/relay.py --help` for the options supported by your installed
+copy; older copies may lack newer flags.
+
+To advertise online, add `--public --list-server https://rooms.example.com`
+using a registry guests browse. This publishes the endpoint but does not open
+a firewall or check whether game traffic reaches it. The Python relay can
+also take `--public-ip YOUR_PUBLIC_IPV4` with `--public` for compatible
+registries when its announcement travels over IPv6; the independent Go
+registry intentionally ignores address overrides. The C# CLI does not
+accept `--public-ip`.
+
+## Connect clients
+
+Everyone, including the story host, connects to the dedicated relay:
+
+```ini
+[Coop]
+RunServer=No
+Server=relay.example.com
+Port=27460
+Password=your-room-password
 ```
 
-Or keep the password in a file: `python3 relay.py --password-file password.txt`.
-Players on the same network find it in the in-game server browser (F10 twice).
-`--name "Room name"` names it there; `--public --list-server URL` also lists it
-in the browser's online list (anyone can see it and its address; they still
-need the password).
+Use the relay's LAN address for LAN play, or `127.0.0.1` when it runs on the
+game PC. Give the intended story host `PreferHost=Yes`; joining them first
+avoids ambiguity. In the Windows launcher, **Connection → Test connection**
+checks the UDP response and protocol, not the password. Test from the guest
+network to verify reachability. Allow the UDP port in the relay's OS and VPS
+firewalls; for a home relay, forward it on your router where applicable.
 
-For a dual-stack VPS whose registry HTTPS requests travel over IPv6, add
-`--public-ip YOUR_PUBLIC_IPV4` alongside `--public`. This supplies the public
-IPv4 in registration, refresh and removal requests. Use only your own publicly
-routable address; the relay still requires working inbound UDP connectivity.
+## Run the Python relay as a systemd service
 
-It listens on UDP port 27460 (`--port` to change it). Leave the window open
-while you play. Works on Linux, Windows and macOS.
+From `server/` on the intended Linux host:
 
-**Windows:** install Python 3 from python.org (tick "Add python.exe to PATH"),
-open a Command Prompt in the server folder (type `cmd` in Explorer's address
-bar) and run `py relay.py --password pick-a-long-password`. The first time,
-Windows Firewall asks about Python: click Allow (tick Public too if friends
-join over the internet). Stop it with Ctrl+C or by closing the window.
-
-## As a background service (Linux with systemd)
-
-```
+```sh
 sudo ./setup-server.sh
+sudo systemctl status rdr2coop-relay
+sudo journalctl -u rdr2coop-relay
 ```
 
-It asks for the port and a password (or makes a strong one up), then:
-- runs the relay as its own user `rdr2coop` with no login and no access to your
-  files, restarting it after crashes and reboots;
-- keeps the password in `/etc/rdr2coop/password` (readable only by root and the relay);
-- opens the port in ufw or firewalld if you use one (it asks first);
-- prints what to tell your players.
+The installer manages a dedicated service user and an
+`/etc/rdr2coop/password` file. Review its port, firewall and password prompts.
+Use `--update` to replace the installed relay code and `--uninstall` only
+when removing the service and its installed configuration. The existing
+service and room agent launch the Python backend, not C#.
 
-`sudo ./setup-server.sh --update` installs a newer `relay.py`;
-`sudo ./setup-server.sh --uninstall` removes everything it added.
-
-## Letting friends in over the internet
-
-- **Home connection:** in your router, forward **UDP** port 27460 (or yours) to
-  the machine running the relay. Give your friends your public IP address, or
-  better a free dynamic DNS name (duckdns.org, noip.com) that follows your IP.
-- **VPS / cloud machine:** no forwarding; just allow UDP 27460 in its firewall.
-- **Only on your home network:** nothing to forward; players use the server's
-  local IP.
-
-Players put the address, port and password into the Linux installer
-(`setup.py`) or `scripts/RDR2Coop.ini` (`Server=`, `Port=`, `Password=`).
-
-## Security
-
-- Use a long password (12+ random characters). Logins are rate-limited, but a
-  short password can still be guessed, and anyone who gets in can affect the
-  players' games (damage NPCs, move party members in missions).
-- Only share the address and password with people you play with.
-- The relay only routes packets: it doesn't read or store anything, and logs
-  only joins, leaves and wrong passwords (`journalctl -u rdr2coop-relay`).
-- Server and players must run the same co-op version (the server says
-  "version mismatch" otherwise): update `relay.py` when you update the mod.
+Passwords are used for room authentication; game UDP is not encrypted. Use a
+private room and a long shared password, keep the credential file private,
+and do not share raw configuration or logs that expose private information.

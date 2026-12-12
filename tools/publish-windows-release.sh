@@ -4,7 +4,7 @@ set -euo pipefail
 
 version="$(cat VERSION)"
 tag="v$version"
-package=RDR2-Coop-Settings.zip
+package=RDR2-COOP.zip
 notes="$RUNNER_TEMP/windows-release-notes.md"
 python3 tools/windows_release.py notes > "$notes"
 actual="$(unzip -p "release-assets/$package" RDR2-Coop/VERSION.txt | tr -d '\r')"

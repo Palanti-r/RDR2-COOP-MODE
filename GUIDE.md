@@ -1,23 +1,15 @@
 # RDR2 Co-op — Story Mode (Palanti-r fork)
 
-![Version](https://img.shields.io/badge/version-1.0.0-8b221e)
 ![Protocol](https://img.shields.io/badge/protocol-14-493429)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-An unofficial Red Dead Redemption 2 Story Mode co-op mod for a host and up to
-three friends. Ride, fight, explore, join mission parties, revive teammates and
-play games together. The host leads the shared story; players load their own
-saves. This is not a Red Dead Online mod.
+An unofficial Story Mode co-op mod for a host and up to three friends, based on [BigCheeseThe3st/rdr2-coop](https://github.com/BigCheeseThe3st/rdr2-coop). Each player loads their own save. The host leads the story. Use separate backup saves and do not load this mod in Red Dead Online.
 
-This repository is a fork of [BigCheeseThe3st/rdr2-coop](https://github.com/BigCheeseThe3st/rdr2-coop),
-with additional gameplay features, developer tools and a redesigned Windows settings
-application. **Version: 1.0.0 (protocol 14).**
-The first major fork release is built and tested by GitHub Actions.
-Use matching fork builds on all players and a compatible relay. Protocol 14 deliberately rejects protocol 13 clients and relays; update all peers and dedicated/mock servers together. The packet layout is unchanged.
+This guide describes the fork's current development branch. [Releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) contains published versions; recent merged fixes may only be in an Actions artifact. Use the same build on all players when testing and a protocol 14 relay. Protocol 13 clients and relays are incompatible.
 
 [Windows builds](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) ·
 [Fork releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) ·
-[Issues](https://github.com/Palanti-r/rdr2-coop/issues)
+[Issues](https://github.com/Palanti-r/RDR2-COOP-MODE/issues)
 
 ## Features
 
@@ -28,7 +20,9 @@ Use matching fork builds on all players and a compatible relay. Protocol 14 deli
 | Emote wheel | Eight native gestures, dark separated radial textures, original game icons and red selection; keyboard, mouse and controller input. |
 | Item sharing | Co-op satchel with native Use item requests and transfers of supported consumables and ammo within 2 m, quantity selection and recipient confirmation. |
 | Friend nicknames | Nickname-only highlights through obstacles, adjustable range and a live F4 toggle. |
-| Host mission HUD | Guests receive the host's current mission and cached objective text when available. |
+| Host mission HUD | Guests see the host's cached objective text when available, even outside the mission party. |
+| Map and radar | Distant teammate and other shared co-op markers can be visible on the radar edge. |
+| Remote movement | The development build smooths irregular packet arrivals and improves climb and mounted aim playback. |
 | Diagnostics | In-game Debug Logging with relay ping, recent network events and local export; Windows essential installation checks and local network logs; no automatic diagnostic uploads. |
 | Games and communication | Chat, money gifts, poker, other table games and contests. |
 | Local test tools | Python mock relay with a stationary synthetic player and mock-host mode; restricted local God Mode / Debug controls, including **F10 > Session > Native Trainer / God Mode** (no dedicated hotkey). |
@@ -41,36 +35,17 @@ listed with each pull request.
 
 ## Download and install
 
-### Windows — fork settings package
+### Windows fork package
 
-1. Download **RDR2-Coop-Settings.zip** under **Artifacts** on a successful
-   [Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml).
-   If a package is unavailable, use the local build instructions below.
-2. Close the game, extract the archive and open its `RDR2-Coop/` directory.
-   Copy `RDR2Coop.asi`, the complete `RDR2Coop/` runtime folder,
-   `RDR2CoopCharacterPicker.exe` and its `.exe.config` beside `RDR2.exe`.
-   Copy `scripts/RDR2Coop.ini` only if missing; back up existing settings and
-   runtime (including its save backups) before updating. See the included
-   `README-WINDOWS.txt` for legacy-loader precautions.
-3. For a fresh install, copy the included `dinput8.dll` and `ScriptHookRDR2.dll`
-   from the same directory beside `RDR2.exe`. Keep a newer working ScriptHook installation when updating.
-4. Open `RDR2CoopCharacterPicker.exe` in the game folder (requires .NET Framework 4.8).
-   For playable NPCs, choose **Install character mods** to install the built-in guest profiles. If prompted for Lenny’s Mod Loader, select its Beta 11 ZIP or unpacked folder.
-   Configure Host or Guest, save settings and restart the game.
-5. Start RDR2 in Story Mode and load a save. Press **F10 twice within three
-   seconds** to open the co-op menu.
+Download `RDR2-COOP.zip` from [Releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) or the **Artifacts** section of a successful [Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml). Use the same artifact on both PCs when testing a new fix.
 
-The package builder uses a checksum-pinned upstream Windows package and
-rebuilds the fork's two mod DLLs and settings EXE. The standard loader uses
-the bundled .NET 9 runtime; the legacy ScriptHookRDR2DotNet V2 loader requires
-.NET Framework 4.8. Keep only one co-op loader active. ScriptHookRDR2 is required.
+1. Close RDR2, back up your saves and existing settings, and extract the complete ZIP outside the game.
+2. **Fresh install:** start `RDR2-COOP.exe` inside the extracted `RDR2-Coop` folder, click **Install co-op…** and choose the folder containing `RDR2.exe`. The app copies missing files and refuses to replace different co-op files. Check that the included ScriptHookRDR2 supports your game version.
+3. **Update or manual install:** use the bundled `README-WINDOWS.txt`. Preserve the active INI, `RDR2Coop.character`, the runtime's `backup/` subfolder and any newer working ScriptHook files. Do not install the legacy and standard co-op loaders together.
+4. Open the installed app, configure Host or Guest and save. Optional playable NPC profiles are under **Install character mods** and need Lenny's Mod Loader (LML) Beta 11. Use the **Character** tab *in the game* to choose a model.
+5. Start RDR2 in Story Mode, load a save and press **F10 twice within three seconds**.
 
-See the [Windows settings guide](tools/CharacterPicker/README.md) and
-[manual installation/build instructions](BUILDING.md). Back up your game saves,
-INI and installed DLLs before upgrading. The in-game updater still targets the
-original upstream releases: set `UpdateCheck=No` under `[Coop]` if you want to
-stay on this fork and update manually. Do not select upstream version switches
-if you intend to keep the fork's features.
+The standard loader uses the bundled .NET 9 runtime. The settings app and alternative legacy ScriptHookRDR2DotNet V2 loader require .NET Framework 4.8. The in-game updater points to upstream releases; keep fork-specific features by setting `[Coop] UpdateCheck=No` and updating the fork manually. The [settings app guide](tools/CharacterPicker/README.md) explains install, repair, uninstall and connection tests.
 
 ### Linux (Steam + Proton)
 
@@ -145,8 +120,8 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 
 | Tab | Available actions |
 | --- | --- |
-| Session | Join/host rooms, mission party, emote wheel, satchel, money gifts and other session actions. |
-| Games | Table games and contests. |
+| Session | Host or manage the current session, mission party, emote wheel, satchel, money gifts and other session actions. |
+| Games | Find or refresh LAN and online rooms. |
 | More | Debug Logging, version/update options and existing diagnostic settings when available. |
 | Visuals | Friend nicknames, through-walls visibility, highlight range, native RDR2 fonts and host mission HUD. |
 | Character | Select a supported guest character or restore the original story character. |
@@ -174,36 +149,33 @@ updated host announcement. No passwords or password hashes are advertised.
 | F4 | Toggle friend nicknames. |
 | F5 | Toggle party list. |
 | F6 | Unassigned. |
-| F7 | Look for the red badge with an ivory cross. Stand within 2.5 m of the downed partner and press once to help them up. |
+| F7 | Revive a nearby downed partner. |
 | F8 | Reserved for legacy ScriptHook console. |
 | F9 | Spectate a partner while down or dead (when enabled). |
 | F10 | Show co-op status; press twice to open the menu. |
 | F11 | Guest enRage nemeses (when supported). |
 | F12 | Toggle session scoreboard. |
-| Hold T | Speak to everyone in the room. Release to mute. |
 | U | Open text chat. |
+| Hold T | Speak to everyone in the voice room; release to mute. |
 
 Change keys in the Windows app or the INI. Set a shortcut to `None` to disable it; blank newly defaulted shortcuts use the default. Existing nonempty custom bindings are preserved. F12 may take a Steam screenshot; rebind it if necessary. Gameplay location pings have been removed; relay latency remains visible.
 
 ### Network synchronization defaults
 
-The maximum-quality profile is the default for new installations and missing
-network settings:
+For a fresh install or missing keys on the development build:
 
 ```ini
 [Net]
-SendHz=120
-WorldHz=40
-SmoothingMs=35
+SendHz=60
+WorldHz=20
+SmoothingMs=50
 RetaskMs=75
 VehicleMode=glide
 ```
 
-These are the highest supported player and world rate settings, not guaranteed
-measured update rates: sending is driven by the game tick, with fractional pacing and no catch-up bursts. At 60 FPS player snapshots cannot exceed 60 Hz. For lower CPU load
-or unstable connections, try 40/20 Hz, 70 ms smoothing and 150 ms retask.
-Existing explicit INI values are respected; update them in the Windows settings
-app or active INI and restart the mod. This profile needs in-game validation.
+Rates are targets, limited by the actual game tick. Smoothing is a floor: remote player playback can buffer more when packet timing is uneven, normally up to 200 ms unless you explicitly set a higher floor. The mod predicts player movement for at most 100 ms, clears stale transient poses and eases small prediction errors when packets return. Large jumps and model, seat or vehicle changes can still snap. RDR2's native movement and animation are approximate on the remote stand-in.
+
+An upgrade keeps explicit INI values. Set the keys above on both machines if you want to test the new defaults. In a separate comparison, keep the same INI, route and connection on both builds to isolate the movement changes. If CPU/network load is high or the connection is unstable, try `SendHz=40` or increase smoothing (for example to 70 ms).
 
 ### Room registries
 
@@ -214,6 +186,24 @@ Use **Make primary** to change it. Delete all URLs for LAN-only discovery.
 Save settings and restart the game. Only add registry services you trust.
 
 ## Gameplay guide
+
+### Voice, revive and relayed player damage
+
+Hold **T** to speak to the voice room and release to mute. Use **U** for text
+chat. **Session → Voice chat** joins or leaves voice; the bundled Windows
+guide covers optional Mumble setup. Voice uses a separate TCP port (64738 by
+default), not the game’s UDP port. The F5 party list, Session roster and
+overhead names show voice status.
+
+A help badge marks downed teammates. Press **F7** nearby to revive; the game
+can show a revive gesture but falls back to reviving immediately if the
+animation is unavailable.
+
+**Session → Friendly fire** toggles `[Gameplay] FriendlyFire` (default
+`Yes`). With the updated mod, `No` on either side blocks relayed hits
+to the pair's player bodies. This also blocks NPC or animal damage reported
+through that channel. It does not disable all local damage or PvP, or change
+hit forwarding to shared NPCs, horses and other entities.
 
 ### Character selection
 
@@ -234,7 +224,7 @@ Baths, haircuts and missions pause outfit changes. Some NPC models have limited
 support for protagonist clothing and story animations.
 
 The Character tab and individual character pages offer 22 profiled NPC guests and epilogue John.
-The picker checks whether the running game has each model. Micah Bell has stock
+The in-game selector checks whether the running game has each model. Micah Bell has stock
 NPC settings. Reverend Swanson is excluded after a reported gameplay failure.
 Older selections of either character fall back to Charles Smith.
 
@@ -325,11 +315,27 @@ outlines. The default range is 150 m, with 50/100/150/200/300 m presets in the
 menu. The guest mission HUD shows the host's cached objective when the game
 exposes it; some missions do not populate the cache. Stale or completed
 mission snapshots are hidden/cleared. The guest display does not control
-the host's mission scripts.
+the host's mission scripts. The host sends objective snapshots to all connected
+guests, including late joiners and guests outside the party. The HUD says
+**HOST OBJECTIVE**, not an internal ID like `SALOON1`. No objective appears
+when the game provides no text. This does not mirror the full mission UI,
+journal, every interaction prompt or every native map blip.
+
+**Radar:** teammate, shared waypoint and supported race, encounter and mission
+markers can appear at the radar edge when distant. The teammate marker follows
+the last reported position until an entity marker can attach. If troubleshooting,
+check a teammate on either side of the roughly 400 m streaming boundary and
+confirm that one marker remains visible and clears on disconnect.
+
+**Mounted aim:** with `[Visuals] Aiming=Yes`, a supported gun aim pose can show
+on a remote rider or seated passenger and stop when aim is released or goes
+stale. The mod uses native animation tasks; aim, climbing and shared-horse
+movement still need a two-player check. Test a low fence, then aim/release
+while moving on horseback as rider and passenger.
 
 ## Windows settings app
 
-The launcher retains Connection, Visuals, God Mode / Debug, Diagnostics, Network and additional configuration pages. Character selection is handled in-game; clothing is left to the original game. Keep the EXE and its .config file together.
+The launcher shows a short help line above each tab. Use **Connection → Test connection** to probe UDP discovery and protocol compatibility without joining or verifying the password. Use **Diagnostics** for local installation checks and logs, **Room registries** for discovery URLs, and **Network** for pacing and smoothing. The launcher can install or repair missing files from an extracted package and uninstall recognized co-op files with confirmation. Character and outfit selection are in-game, not Windows settings. Keep the EXE and its .config file together.
 
 See the [settings app guide](tools/CharacterPicker/README.md) for connection profiles and diagnostics.
 
@@ -339,19 +345,15 @@ For an independent online room list for this fork, see the [Go room registry](ro
 
 ### Dedicated relay
 
-The built-in game relay uses UDP 27460 by default. For an always-on server,
-run the dependency-free Python 3 relay on Windows, macOS or Linux:
-
-```sh
-cd server
-python3 relay.py --password YOUR-PASSWORD
-```
-
-Use `py` instead of `python3` on Windows if needed. Set `RunServer=No` and
-the relay address/port in each client's INI. Forward UDP 27460 if outside
-your LAN; use a strong private room password. See the
-[server guide](server/README-SERVER.md) for further options and service setup.
-Room discovery uses local broadcasts and the configured online list service.
+Most groups can use the built-in UDP relay. An always-on process on a VPS
+or spare PC can keep the room reachable without running the game.
+Choose the [Python relay and systemd service](server/README-SERVER.md) or the
+[standalone .NET 9 relay](server-csharp/README.md). Every client, including
+the story host, connects to the dedicated address with `RunServer=No`.
+Use a long shared password and allow the configured UDP port (27460 by
+default). A room registry is HTTP(S) discovery, not a relay or a port test.
+If hosting at home without working inbound IPv4/forwarding, use a reachable
+relay or an agreed private network.
 
 ### Local solo testing
 
@@ -389,6 +391,10 @@ test sessions and safe game states, not ordinary multiplayer rooms. Use
 `python3 mock_server.py --help` for model/distance/rate options.
 
 ## Troubleshooting
+
+### A room won't join
+
+If the password is rejected, reopen **F10 twice → Games**, press **R** to refresh and reselect the room before re-entering the password. If the room is missing, verify that both sides use the same registry or LAN and compatible builds. Try its direct address and UDP port in **Connection**. A failed discovery probe points to a different problem than a rejected password; include the local network log if reporting either one.
 
 ### Character invisibility, bathing and haircuts
 
@@ -430,19 +436,19 @@ For more connection detail, set `[Testing] NetworkDebug=Yes` and restart.
 If the menu does not open, enable `DebugMode=Yes` under `[Testing]` to record
 menu input. Inspect logs before sharing and never include passwords or private
 connection settings. Report fork-specific issues at
-[GitHub Issues](https://github.com/Palanti-r/rdr2-coop/issues).
+[GitHub Issues](https://github.com/Palanti-r/RDR2-COOP-MODE/issues).
 
 ## Build from source
 
 Requirements for the Windows package: Git, Python 3 and the .NET 9 SDK.
 
 ```sh
-git clone https://github.com/Palanti-r/rdr2-coop.git
-cd rdr2-coop
+git clone https://github.com/Palanti-r/RDR2-COOP-MODE.git
+cd RDR2-COOP-MODE
 python3 tools/CharacterPicker/build-package.py
 ```
 
-The output is `dist/RDR2-Coop-Settings.zip`. For individual DLLs, the full
+The output is `dist/RDR2-COOP.zip`. For individual DLLs, the full
 Linux build, loader prerequisites and installation paths, see
 [BUILDING.md](BUILDING.md). The legacy build uses the ScriptHookRDR2DotNet V2
 2.2.0 API; the standard loader uses the port under `api/`.

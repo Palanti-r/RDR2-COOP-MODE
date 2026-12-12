@@ -108,7 +108,7 @@ static class InstallationDiagnostics
 
         if (loader == InstallationLoader.None)
             findings.Add(new InstallationFinding(InstallationSeverity.Error, StandardLoader,
-                "No installed co-op loader found. Run RDR2CoopSetup.exe from the full Windows download."));
+                "No installed co-op loader found. Run RDR2-COOP.exe from the extracted full Windows download and select Install co-op."));
 
         if (standard && legacyMod && legacyHook)
             findings.Add(new InstallationFinding(InstallationSeverity.Warning, LegacyDll,

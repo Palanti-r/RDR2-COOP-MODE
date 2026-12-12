@@ -2,6 +2,21 @@
 
 If you already have RDR2 Co-op installed and want to try guest character selection, build just the mod DLL. If you need the Windows loader and bundled runtime too, use the [full Linux build](#build-the-full-game-files-on-linux).
 
+## Code and runtime at a glance
+
+The game-native layer in `src/Mod/` reads the host's RDR2 state, renders
+remote stand-ins and calls native tasks. `src/Net/` contains shared protocol,
+room discovery and playback policies. Game clients connect over UDP to the
+built-in, Python or standalone C# relay. The HTTP registry only advertises
+endpoints for discovery; it is not on the UDP data path. The Windows settings
+app edits the local INI and manages game-folder files; it is not required for
+the game to run after installation.
+
+When updating motion or aim, keep visual snapshots and native task ownership
+separate. Unit tests can cover late snapshots, pose expiry and playback
+transitions; only a host/guest game test can confirm that native animations
+look right.
+
 ## Get the source
 
 Install Git and the [.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) on your build computer. The SDK includes the compiler. You can build the mod DLL on Windows, macOS, or Linux and copy it to the computer where you play.
@@ -9,8 +24,8 @@ Install Git and the [.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dot
 Clone this repository with a GitHub account that has access, or open a terminal in your existing clone. Run the build commands from the repository root, where `RDR2Coop.ini` and `build.sh` are located.
 
 ```sh
-git clone https://github.com/Palanti-r/rdr2-coop.git
-cd rdr2-coop
+git clone https://github.com/Palanti-r/RDR2-COOP-MODE.git
+cd RDR2-COOP-MODE
 dotnet --list-sdks
 ```
 
@@ -42,12 +57,6 @@ Close the game and back up the installed DLL. Copy `src/bin/Release/net48/RDR2Co
 
 If restore reports `NU1301` or `NU1900`, check that your build computer can reach `https://api.nuget.org/v3/index.json` and retry. If the compiler cannot find `ScriptHookRDRNetAPI`, check the filename and location under `lib/`.
 
-### Voice in the Windows ZIP
-
-The package builder uses `cabextract` and `msitools` on Linux to extract the checksum-pinned Mumble 1.5.939 server and licenses. Install both tools before running `python3 tools/CharacterPicker/build-package.py`. The build restores the locked voice dependencies and puts the helper and server under `RDR2Coop/Voice` in the install and uninstall manifest.
-
-Run `dotnet run --project voice-tests -c Release -f net9.0 -- /path/to/mumble-server` with Mumble 1.5 to check two-way audio on loopback. Windows CI uses the packaged server and the net48 client.
-
 ### Personal-use Windows ZIP with ScriptHookRDR2
 
 To bundle only your own copy of the pinned ASI loader, run:
@@ -56,7 +65,7 @@ To bundle only your own copy of the pinned ASI loader, run:
 python3 tools/CharacterPicker/build-package.py --dinput8 '/path/to/dinput8(2).dll'
 ```
 
-This produces `dist/RDR2-Coop-Settings-Local.zip` containing `RDR2-Coop/dinput8.dll` regardless of the input filename. A compatible `ScriptHookRDR2.dll` is still required separately. The standard build instead uses both checksum-pinned DLLs from `third_party/scripthook/`.
+This produces `dist/RDR2-COOP-Local.zip` containing `RDR2-Coop/dinput8.dll` regardless of the input filename. A compatible `ScriptHookRDR2.dll` is still required separately. The standard build instead uses both checksum-pinned DLLs from `third_party/scripthook/`.
 
 The standard Windows copy-to-game package includes both `dinput8.dll` and `ScriptHookRDR2.dll`. Check compatibility with the installed game version. It no longer includes the Windows setup EXE.
 For a local personal-use ZIP, place your separately obtained `dinput8.dll`
@@ -66,12 +75,28 @@ and `ScriptHookRDR2.dll` together in a directory outside the repository:
 python3 tools/CharacterPicker/build-package.py --scripthook-dir /path/to/scripthook
 ```
 
-This produces `dist/RDR2-Coop-Settings-Local.zip` with both DLLs at the top
+This produces `dist/RDR2-COOP-Local.zip` with both DLLs at the top
 of the `RDR2-Coop/` folder. The builder checks their SHA-256 against the
 reviewed input pair and verifies their bytes inside the ZIP. A different
 ScriptHook version requires reviewing and updating the pinned hashes.
 The normal CI build is unchanged and does not upload this local ZIP.
 Do not redistribute the third-party DLLs without the copyright holder's permission.
+
+## Build the standard Windows ZIP
+
+From the repository root with Python 3 and the .NET 9 SDK:
+
+```sh
+python3 tools/CharacterPicker/build-package.py
+```
+
+The builder uses a checksum-pinned upstream Windows package as its loader/runtime base, rebuilds both fork mod DLLs and the launcher, and adds the packaged player/install documentation. The standard output is `dist/RDR2-COOP.zip`; CI publishes it under **Artifacts** before any release publishing step. Both old standalone setup executables are excluded. The extracted launcher installs missing files; use a manual update when binaries differ. For an optional personal package and external prerequisites, see the [settings app guide](tools/CharacterPicker/README.md#build-the-zip-locally).
+
+### Voice in the Windows ZIP
+
+The package builder uses `cabextract` and `msitools` on Linux to extract the checksum-pinned Mumble 1.5.939 server and licenses. Install both tools before running `python3 tools/CharacterPicker/build-package.py`. The build restores the locked voice dependencies and puts the helper and server under `RDR2Coop/Voice` in the install and uninstall manifest.
+
+Run `dotnet run --project voice-tests -c Release -f net9.0 -- /path/to/mumble-server` with Mumble 1.5 to check two-way audio on loopback. Windows CI uses the packaged server and the net48 client.
 
 ## Configure the mod
 
@@ -82,10 +107,10 @@ The [Windows settings app guide](tools/CharacterPicker/README.md) covers setup, 
 Install the updated mod DLL for your loader using the instructions above. Then build the settings app with the .NET SDK:
 
 ```sh
-dotnet build tools/CharacterPicker/RDR2CoopCharacterPicker.csproj -c Release
+dotnet build tools/CharacterPicker/RDR2-COOP.csproj -c Release
 ```
 
-Open `tools/CharacterPicker/bin/Release/net48/RDR2CoopCharacterPicker.exe` on Windows. It uses .NET Framework 4.8. To have it find your settings automatically, place the EXE in the folder containing `RDR2.exe`. You can also start it from another folder and browse to the game's `scripts/RDR2Coop.ini`.
+Open `tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe` on Windows. It uses .NET Framework 4.8. To have it find your settings automatically, place the EXE in the folder containing `RDR2.exe`. You can also start it from another folder and browse to the game's `scripts/RDR2Coop.ini`.
 
 In **Connection**, choose **Guest** to join a room or **Host** to start your own. Enter the guest room address, port, and password, or the host room name, port, and password. Host settings also include online listing and UPnP. You can leave the guest address blank and join from the in-game menu.
 
@@ -156,7 +181,7 @@ The script recreates `dist/` and runs the automated tests. For a fresh standard-
 | `RDR2Coop/RDR2Coop.dll` (the mod, .NET 9) | `src/Net`, `src/Mod` | `src/RDR2Coop.csproj` (target `net9.0`) |
 | `RDR2Coop/runtime/` (the .NET 9 runtime, laid out as a dotnet install) | Microsoft's runtime pack (MIT; its licence files are in there) | `host/make-runtime.sh` |
 | `shdn/scripts/RDR2Coop.dll` (the mod for ScriptHookRDR2DotNet, .NET Framework 4.8; enRage hosts) | `src/Net`, `src/Mod` | `build.sh` (mono csc) / `src/RDR2Coop.csproj` (target `net48`) |
-| `RDR2CoopCharacterPicker.exe` (Windows settings and safe uninstall) | `tools/CharacterPicker` | `tools/CharacterPicker/RDR2CoopCharacterPicker.csproj` |
+| `RDR2-COOP.exe` (Windows settings, fresh install/repair and uninstall) | `tools/CharacterPicker` | `tools/CharacterPicker/RDR2-COOP.csproj` |
 | `setup.py`, `server/relay.py`, `server/setup-server.sh` (installer and server downloads) | as is (Python / shell, not compiled) | - |
 
 `api/` is a port of ScriptHookRDR2DotNet V2 by crosire and Halen84. Its zlib licence and attribution are in `api/LICENSE` and `api/NOTICE` and ship as `RDR2Coop/NOTICE.txt`. Both game installations require ScriptHookRDR2. [ScriptHookRDR2 by Alexander Blade](https://www.dev-c.com/rdr2/scripthookrdr2/)
@@ -164,10 +189,10 @@ The script recreates `dist/` and runs the automated tests. For a fresh standard-
 ## Publish a Windows release
 
 1. Open **Actions → Prepare Windows release → Run workflow** and select `master`. Enter a new version such as `1.0.1` or `1.0.2`, plus an optional note for players.
-2. Open the link in the run summary, click **Create pull request**, review the changelog and merge the release PR into `master` under the usual branch rules. The branch updates `VERSION`, the README badge and the [release notes](tools/release-notes/coop.md). The picker, both mod builds and the Windows package read the same version.
-3. After the merged commit passes the Windows build and uninstall tests, download `RDR2-Coop-Settings.zip` and `SHA256SUMS.txt` from **Releases → v1.0.1** (or your chosen version). To check a download locally, place both files in the same folder and run `sha256sum -c SHA256SUMS.txt`.
+2. Open the link in the run summary, click **Create pull request**, review the release notes and merge the release PR into `master` under the usual branch rules. The branch updates `VERSION`, the README badge and the [release notes](tools/release-notes/coop.md). The picker, both mod builds and the Windows package read the same version.
+3. After the merged commit passes the Windows build and uninstall tests, download `RDR2-COOP.zip` and `SHA256SUMS.txt` from **Releases → the version you prepared** (older releases retain their original ZIP name). To check a download locally, place both files in the same folder and run `sha256sum -c SHA256SUMS.txt`.
 
-If publication is interrupted, use **Re-run failed jobs** on the **Build Windows settings app** run for the release commit. It resumes the draft for that tag. Published assets are preserved. Maintainers can also push a `vX.Y.Z` tag matching the checked-in `VERSION` and changelog to use the same build and publish checks.
+If publication is interrupted, use **Re-run failed jobs** on the **Build Windows settings app** run for the release commit. It resumes the draft for that tag. Published assets are preserved. Maintainers can also push a `vX.Y.Z` tag matching the checked-in `VERSION` and release notes to use the same build and publish checks.
 
 [Prepare Windows release](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/prepare-release.yml) · [GitHub Releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases)
 
@@ -184,7 +209,7 @@ must not change, every older install updates from it), `RDR2Coop.net9.dll` +
 with the zips: players' mods find the newest version through
 `releases/latest/download/latest.txt`. The one-press update replaces only the mod
 DLL; a release that changes the loader, Core, Api or the runtime says "download the
-zip / run the installer again" in its CHANGELOG line. Keep a backup of the key:
+zip / run the installer again" in its release notes. Keep a backup of the key:
 without it no release can be signed, and players would have to update by hand to a
 mod built with a new key.
 
@@ -199,6 +224,18 @@ dotnet run --project tests/NetTests.csproj -c Release
 dotnet run --project api/CoreTests/CoreTests.csproj -c Release
 (cd server && python3 -m unittest test_relay)
 (cd server/rooms && python3 -m unittest test_rooms_agent)
+dotnet run --project server-csharp-tests/RDR2Coop.Server.Tests.csproj -c Release
+(cd room-registry && go test -race ./...)
 ```
 
 The full build runs the network tests under Mono and .NET 9, plus the script host and relay tests. Use the in-game steps above to verify the character swap itself.
+
+
+The C# relay workflow also runs the network suite with the standalone binary
+via `RDR2COOP_CSHARP_RELAY`; see [its test commands](server-csharp/README.md#tests).
+Windows packaging, launcher resizing/help, and uninstall are checked in
+[Windows CI](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml).
+For a gameplay review, record the commit and active INI, use one host and one
+guest, and check mission objective changes/late join, a teammate moving out of
+radar range and back, a low fence climb, mounted aim/release and a disconnect.
+Passing CI does not validate game-native behavior.
