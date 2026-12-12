@@ -116,6 +116,15 @@ namespace RDR2Coop.Mod
         }
 
         long _lastRagdollMs;
+        long _helpUntil;
+
+        public int HelpUp(ReviveAnimation animation, int partner, long now)
+        {
+            if (now < _helpUntil) return 0;
+            int duration = animation.Play(_ped, partner);
+            _helpUntil = now + duration;
+            return duration;
+        }
         readonly Stance _stance = new Stance();   // their crouch, jumps, climbs and falls ([Visuals] Stance)
         readonly Emotes.Act _act = new Emotes.Act();   // the scenario it plays for its player
 
@@ -148,6 +157,9 @@ namespace RDR2Coop.Mod
         public void Follow(PlayerState s, long now, int vehicle)
         {
             if (!Exists || Cutscenes.Scripted.Contains(_ped)) return;   // playing the host in a cutscene here
+            if (now < _helpUntil && vehicle == 0 && !s.Mounted && (s.Flags & (StateFlags.Downed | StateFlags.Dead)) == 0)
+                return;
+            _helpUntil = 0;
             if (_wasPassenger)
             {
                 _wasPassenger = false;

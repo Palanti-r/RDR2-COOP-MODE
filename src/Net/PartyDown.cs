@@ -7,6 +7,11 @@ namespace RDR2Coop.Net
 {
     public static class PartyDown
     {
+        public static int ReviveDuration(float seconds) =>
+            seconds > 0 && !float.IsInfinity(seconds) ? (int)(System.Math.Min(seconds, 2.5f) * 1000) : 0;
+
+        public static int GetUpDelay(int durationMs) => System.Math.Min(850, durationMs / 2);
+
         /// <summary>Whether every other player is down (true for each who is); false with nobody else in the session.</summary>
         public static bool AllDown(IEnumerable<bool> othersDown)
         {

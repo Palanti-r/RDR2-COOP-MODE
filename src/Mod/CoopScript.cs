@@ -149,7 +149,8 @@ namespace RDR2Coop.Mod
         uint _mountSig;
         Vector3 _travelTo;
         string _travelName = "";
-        long _lastRevivePrompt;
+        readonly ReviveAnimation _reviveAnimation = new ReviveAnimation();
+        long _lastRevivePrompt, _helpUntil;
         bool _enrageNoticeShown;
         long _lastLookCheck;
         readonly LookSender _lookSender = new LookSender();
@@ -252,7 +253,7 @@ namespace RDR2Coop.Mod
                                          () => _updater?.MenuLabel, () => _updater?.Begin(), _networkLog.Write,
                                          () => _link?.PingMs ?? -1,
                                          () => _link != null && _link.State == LinkState.Connected ? _link.Roster : null,
-                                         () => _link?.HostId ?? 0, () => _link?.MyId ?? 0, _voice);
+                                         () => _link?.HostId ?? 0, () => _link?.MyId ?? 0, _voice, NeedsHelp);
             AddCharacterPresets();
             if (_debugMode)
                 DebugLog($"Status key: {_statusKey}. Menu shortcut: {(_browserKey == Keys.None ? _statusKey + " twice within 3 seconds" : _browserKey.ToString())}.");
@@ -435,6 +436,7 @@ namespace RDR2Coop.Mod
 
             _link.Joined += () =>
             {
+                _reviveAnimation.Prepare();
                 _voice.Join(_link.ServerAddress, port, password, _link.MyId);
                 Say($"Co-op: joined {server} as player {_link.MyId}");
                 Log($"joined {server}:{port} as player {_link.MyId}, host {_link.HostId}");
@@ -510,8 +512,24 @@ namespace RDR2Coop.Mod
                 if (m.Kind == PartyKind.AtObjective) { if (!Activities.Busy) _assist.OnAtObjective(from, _link, _clock.ElapsedMilliseconds); return; }   // no moves mid-activity
                 if (m.Kind == PartyKind.Revive)
                 {
-                    if (m.Members != null && m.Members.Contains(_link.MyId) && _down.IsDown)
-                        _down.GetUp(null, $"{_link.NameOf(from)} revived you");
+                    if (m.Members == null || m.Members.Count != 1) return;
+                    byte target = m.Members[0];
+                    long now = _clock.ElapsedMilliseconds;
+                    int partner;
+                    if (target == _link.MyId)
+                    {
+                        if (!_down.IsDown) return;
+                        partner = Game.Player.Character.Handle;
+                    }
+                    else
+                    {
+                        if (!_remotes.TryGetValue(target, out var fallen) || !fallen.HasLast
+                            || (fallen.Last.Flags & StateFlags.Downed) == 0 || fallen.Puppet == null) return;
+                        partner = fallen.Puppet.Handle;
+                    }
+                    int duration = _remotes.TryGetValue(from, out var helper) && helper.Puppet != null
+                        ? helper.Puppet.HelpUp(_reviveAnimation, partner, now) : 0;
+                    if (target == _link.MyId) _down.Revive($"{_link.NameOf(from)} revived you", duration, now);
                     return;
                 }
                 _party.OnMessage(from, m, _link);
@@ -526,6 +544,8 @@ namespace RDR2Coop.Mod
         void ClearSession()
         {
             _voice?.Leave();
+            _reviveAnimation.Clear();
+            _helpUntil = 0;
             _cutscenes.Reset("session cleared");
             _guestDefaultOutfit.Clear();
             _guestOutfitSelection.Clear();
@@ -1084,7 +1104,7 @@ namespace RDR2Coop.Mod
             _enrage.Tick(_link, _down.IsDown, now);
             if (bubble) { if (_linked.Contains(_link.HostId) && !TableGames.Busy) _enrage.DrawNames(_link.HostId, BubbleMirror(_link.HostId).HandleOf); }
             else if (owner != myId && !TableGames.Busy) _enrage.DrawNames(owner, _mirror.HandleOf);
-            if (Visuals.Names && !TableGames.Busy && !Cutscenes.Playing) NameTags.Draw(
+            if (!TableGames.Busy && !Cutscenes.Playing) NameTags.Draw(
                 _link.Roster.Where(p => p.Id != _link.MyId).Select(p => p.Id), puppets,
                 id => _remotes.TryGetValue(id, out var tag) && tag.HasLast && NameTag.Fresh(now - tag.HeardMs, tag.Last.Flags)
                     ? (PlayerState?)tag.Last : null, _link.NameOf, _link.HostId, me.Position, _voice);   // off the card game's view and cutscenes
@@ -1106,7 +1126,7 @@ namespace RDR2Coop.Mod
                        : owner != myId ? _mirror.CombatNear(me.Position, 150f) : _owned.CombatNear(me.Position, 60f, now);
             if (!TableGames.Busy) _down.Tick(owner != myId, ownerPos, fight, ownerHidden, _link.NameOf(owner), partnerIds.Count, allOthersDown, now);
             _spectate.Tick(_down.IsDown || me.IsDead, _link, id => _remotes.TryGetValue(id, out var sr) && sr.Puppet != null && sr.Puppet.Exists ? sr.Puppet.Handle : 0, now);
-            var downed = DownedNear(me.Position);
+            byte downed = _down.IsDown || me.IsDead || now < _helpUntil ? (byte)0 : DownedNear(me.Position);
             if (downed != 0 && now - _lastRevivePrompt > 2000)
             {
                 _lastRevivePrompt = now;
@@ -1114,7 +1134,7 @@ namespace RDR2Coop.Mod
             }
             Trace("tick: party list");
             if (!_browser.IsOpen) _partyList.Tick(_link, id =>   // hidden while the co-op menu is open: it sat over the menu's corner
-                 _remotes.TryGetValue(id, out var pl) && pl.HasLast ? pl.Last : (PlayerState?)null, me, _down.IsDown, now, _voice);
+                 _remotes.TryGetValue(id, out var pl) && pl.HasLast ? pl.Last : (PlayerState?)null, me, _down.IsDown, now, _voice, NeedsHelp);
             Kills.Tick(_link, bubble || owner == myId, me.Handle, puppets, now);
             _scoreboard.Tick(_link, now, _contests.Showing);   // the contest panel has the slot while it shows
             _contests.Tick(_link, myPos, now);
@@ -1145,6 +1165,14 @@ namespace RDR2Coop.Mod
             if (!names.SequenceEqual(_sharedNames)) { _sharedNames = names; AppDomain.CurrentDomain.SetData("rdr2coop.puppetNames", names); }
             if (!p2.SequenceEqual(_sharedPuppets)) { _sharedPuppets = p2; AppDomain.CurrentDomain.SetData("rdr2coop.puppets", p2); }
             if (!c.SequenceEqual(_sharedCopies)) { _sharedCopies = c; AppDomain.CurrentDomain.SetData("rdr2coop.copies", c); }
+        }
+
+        bool NeedsHelp(byte id)
+        {
+            if (id == _link.MyId) return _down.IsDown;
+            return _remotes.TryGetValue(id, out var partner) && partner.HasLast
+                && NameTag.Fresh(_clock.ElapsedMilliseconds - partner.HeardMs, partner.Last.Flags)
+                && NameTag.NeedsHelp(partner.Last.Flags);
         }
 
         // A player who is down within reach of us, or 0.
@@ -1462,9 +1490,15 @@ namespace RDR2Coop.Mod
             if (e.KeyCode == _nemesisKey && _enrage.RequestList(_link)) { Say($"Co-op: asking {_link.NameOf(_link.HostId)}'s enRage about your nemeses"); return; }
             if (e.KeyCode == _reviveKey)
             {
-                byte target = DownedNear(Game.Player.Character.Position);
+                long now = _clock.ElapsedMilliseconds;
+                var helper = Game.Player.Character;
+                if (now < _helpUntil || _down.IsDown || helper == null || !helper.Exists() || helper.IsDead
+                    || !_heldFeatureKeys.Add(e.KeyCode)) return;
+                byte target = DownedNear(helper.Position);
                 if (target == 0) { Say("Co-op: nobody down within reach"); return; }
                 _link.SendParty(new PartyMsg { Kind = PartyKind.Revive, Members = new List<byte> { target } });
+                int duration = Activities.Busy ? 0 : _reviveAnimation.Play(helper.Handle, _remotes[target].Puppet.Handle);
+                _helpUntil = now + Math.Max(1000, duration);
                 Say($"Co-op: you revived {_link.NameOf(target)}");
                 Stats.Add("revives");
                 return;
@@ -1545,6 +1579,7 @@ namespace RDR2Coop.Mod
         void OnAborted(object sender, EventArgs e)
         {
             _voice?.Leave();
+            _reviveAnimation.Clear();
             _cutscenes.Reset("mod unloaded");
             CancelGuestModelTransition("mod_unloaded");
             ReleaseGuestModelLease("mod_unloaded");

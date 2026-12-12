@@ -47,10 +47,23 @@ namespace RDR2Coop.Mod
             Stats.Add("downs");
         }
 
+        long helpAt;
+        string helpReason;
+
+        public void Revive(string reason, int durationMs, long now)
+        {
+            if (!IsDown || helpReason != null) return;
+            int delay = PartyDown.GetUpDelay(durationMs);
+            if (delay == 0) { GetUp(null, reason); return; }
+            helpReason = reason;
+            helpAt = now + delay;
+        }
+
         public void GetUp(Vector3? at, string why)
         {
             if (!IsDown) return;
             IsDown = false;
+            helpReason = null;
             _downSince = -1;
             var me = Me;
             if (at.HasValue)
@@ -77,6 +90,7 @@ namespace RDR2Coop.Mod
 
             if (me.IsDead)
             {
+                helpReason = null;
                 if (_deadSince < 0) _deadSince = now;
                 if (canRevive && !_gaveUp && now - _deadSince < BringBackForMs) { BringBack(me, now); return; }
                 if (canRevive && !_gaveUp) { _gaveUp = true; Guard(false); CoopScript.Log("down: couldn't bring us back from the game's death in 5 s: its respawn goes ahead"); }
@@ -88,6 +102,11 @@ namespace RDR2Coop.Mod
             if (now < _clearScreenUntil) ClearDeathScreen();
             if (_letGo && !IsDown) _letGo = false;   // up again: the hold back (the next death waits for a revive again)
 
+            if (helpReason != null)
+            {
+                if (now >= helpAt) GetUp(null, helpReason);
+                return;
+            }
             if (!IsDown)
             {
                 if (partners > 0 && Health <= MaxHealth * DownAt) GoDown("low health");

@@ -174,7 +174,7 @@ updated host announcement. No passwords or password hashes are advertised.
 | F4 | Toggle friend nicknames. |
 | F5 | Toggle party list. |
 | F6 | Unassigned. |
-| F7 | Revive a nearby downed partner. |
+| F7 | Look for the red badge with an ivory cross. Stand within 2.5 m of the downed partner and press once to help them up. |
 | F8 | Reserved for legacy ScriptHook console. |
 | F9 | Spectate a partner while down or dead (when enabled). |
 | F10 | Show co-op status; press twice to open the menu. |
