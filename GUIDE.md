@@ -230,6 +230,11 @@ playing as the same selected NPC, Enter wears the displayed outfit, returns
 to the character page, and co-op shares the appearance with your partners.
 Other characters' clothes are preview-only until you are playing as them.
 Epilogue John can be previewed here and wears clothes through his story wardrobe.
+On your current guest's page, choose **Raise bandana** to cover your face or
+**Lower bandana** to wear it around your neck. Stand on foot in free roam.
+This cosmetic change can replace neckwear. Allow a few seconds for teammates
+to see it. Changing outfits can replace the bandana. Arthur uses the story controls.
+
 Baths, haircuts and missions pause outfit changes. Some NPC models have limited
 support for protagonist clothing and story animations.
 

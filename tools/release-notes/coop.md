@@ -4,6 +4,7 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Guests can raise or lower a bandana from their Character page in free roam. Teammates see it through outfit sync on supported models.
 - Share ammo from the F2 satchel. Stand within 2 metres, choose Ammo, select a type and offer 1–5 rounds or arrows. Your partner can accept or decline in Session. Both players need this update.
 - A red help badge marks downed teammates overhead, in the F5 party list and in the Session roster. The overhead badge stays visible when nicknames are off.
 - Press F7 beside a downed teammate to turn toward them and help them up. Nearby players see the revive gesture too. If the clip is unavailable, the revive takes effect immediately.

@@ -1758,12 +1758,37 @@ namespace RDR2Coop.Mod
             var rows = new List<(string label, Action act)>
             {
                 ("Select " + name, () => SelectGuestCharacter(name, modelName)),
-                ("Clothes / cycle outfits", () => OpenWardrobe(name, modelName, model))
+                ("Clothes / cycle outfits", () => OpenWardrobe(name, modelName, model)),
+                ("Raise bandana", () => WearBandana(modelName, model, true)),
+                ("Lower bandana", () => WearBandana(modelName, model, false))
             };
             string hint = CharacterPolicy.NeedsDefaultOutfit(modelName)
                 ? "Preview this character's outfits. Wear only while playing as this character."
                 : "Preview John's outfits here; change his clothes in the native story wardrobe.";
             PickList.Open("Character / " + name, rows, _browser.ReturnToList, hint);
+        }
+
+        void WearBandana(string modelName, uint model, bool raised)
+        {
+            var player = Game.Player.Character;
+            long now = _clock.ElapsedMilliseconds;
+            if (!string.Equals(modelName, _guestCharacter, StringComparison.OrdinalIgnoreCase)
+                || _guestModelTransition.Active || _guestDefaultOutfit.PendingFor(model)
+                || now < _outfitPublishAfter || !CanSwapGuestCharacter(player)
+                || ENTITY.GET_ENTITY_MODEL(player.Handle) != model || !PED.IS_PED_READY_TO_RENDER(player.Handle))
+            {
+                Say("Play as this guest on foot in free roam and wait for the outfit to load.");
+                return;
+            }
+            if (!Bandana.TryWear(player.Handle, raised))
+            {
+                Say("Bandana unavailable for this character.");
+                return;
+            }
+            // Let the new drawable stream before sharing the normal appearance snapshot.
+            _outfitPublishAfter = now + 2000;
+            _lastLookCheck = long.MinValue / 2;
+            _lookSender.Resend();
         }
 
         void OpenWardrobe(string name, string modelName, uint model)
