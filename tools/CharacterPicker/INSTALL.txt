@@ -11,9 +11,11 @@ Install with the settings app
 Extract the full Windows ZIP outside the game. Run RDR2-COOP.exe
 from the extracted RDR2-Coop folder, choose Install co-op, select the folder
 containing RDR2.exe, and confirm. Close the game and back up saves beforehand.
-The installer copies the modern loader, runtime, launcher, settings and missing
-shared loaders. It never overwrites existing files; for updates with different
-co-op binaries, follow the manual update steps below.
+The installer copies the modern loader, runtime, launcher and missing shared
+loaders. If no active INI exists, it writes scripts/RDR2Coop.ini from the
+launcher's embedded defaults. You can edit that file through Save settings.
+The packaged loose INI is for manual installs. Existing settings are kept;
+for different co-op binaries, use the update or manual copy instructions.
 
 Copy into the game folder (manual installation)
 -----------------------------------------

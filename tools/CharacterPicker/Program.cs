@@ -88,10 +88,8 @@ sealed partial class CharacterPicker : Form
         grid.Controls.Add(actions, 1, 4);
         Controls.Add(grid);
 
-        string template;
-        using (var reader = new StreamReader(typeof(CharacterPicker).Assembly.GetManifestResourceStream("CoopSettings.ini")))
-            template = reader.ReadToEnd();
-        var supported = Setting.FromTemplate(template).Concat(Setting.Additional()).Where(s => s.Section != "Voice");
+        var supported = Setting.FromTemplate(DefaultSettings.ReadTemplate())
+            .Concat(Setting.Additional()).Where(s => s.Section != "Voice");
         _settings = supported.GroupBy(setting => setting.Section).Select(group =>
             new SettingsPage(TabTitle(group.Key), group)).ToArray();
 

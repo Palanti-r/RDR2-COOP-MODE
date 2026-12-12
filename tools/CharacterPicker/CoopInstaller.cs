@@ -42,20 +42,31 @@ public static class CoopInstaller
             throw new IOException("An older or pending co-op loader is present. Back it up and follow the manual update instructions.");
 
         var keepExisting = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "dinput8.dll", "ScriptHookRDR2.dll", "scripts/RDR2Coop.ini" };
+            { "dinput8.dll", "ScriptHookRDR2.dll", DefaultSettings.RelativePath };
+        // Any supported modern INI takes precedence over creating a new one.
+        bool seedSettings = !DefaultSettings.StandardPaths.Any(relative => File.Exists(Safe(game, relative)));
+        if (seedSettings)
+        {
+            using (var defaults = DefaultSettings.Open())
+            {
+                if (defaults.Length == 0) throw new IOException("The embedded RDR2Coop.ini is empty.");
+            }
+        }
         var runtime = RDR2CoopUninstall.RuntimeFiles().ToArray();
         if (!runtime.Contains("RDR2Coop/RDR2Coop.dll", StringComparer.OrdinalIgnoreCase))
             throw new InvalidDataException("The package runtime manifest is incomplete.");
-        var files = new[] { "dinput8.dll", "ScriptHookRDR2.dll", "scripts/RDR2Coop.ini",
-            "RDR2-COOP.exe", "RDR2-COOP.exe.config" }
-            .Concat(runtime).Concat(new[] { "RDR2Coop.asi" }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var files = new[] { "dinput8.dll", "ScriptHookRDR2.dll", "RDR2-COOP.exe", "RDR2-COOP.exe.config" }
+            .Concat(runtime)
+            .Concat(seedSettings ? new[] { DefaultSettings.RelativePath } : Array.Empty<string>())
+            .Concat(new[] { "RDR2Coop.asi" }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         // Preflight before writing. Existing settings and shared loaders are preserved.
         var planned = new List<string>();
         foreach (string relative in files)
         {
-            string from = Safe(source, relative), to = Safe(game, relative);
-            if (!File.Exists(from)) throw new IOException("Package file missing: " + relative);
+            bool embedded = relative == DefaultSettings.RelativePath;
+            string from = embedded ? null : Safe(source, relative), to = Safe(game, relative);
+            if (!embedded && !File.Exists(from)) throw new IOException("Package file missing: " + relative);
             if (Directory.Exists(to)) throw new IOException("Expected a file at " + to);
             for (var dir = new DirectoryInfo(Path.GetDirectoryName(to)); dir != null && !string.Equals(dir.FullName.TrimEnd(Path.DirectorySeparatorChar), game.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase); dir = dir.Parent)
                 if (File.Exists(dir.FullName)) throw new IOException("Expected a directory at " + dir.FullName);
@@ -70,7 +81,9 @@ public static class CoopInstaller
             {
                 string to = Safe(game, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
-                using (var input = File.OpenRead(Safe(source, relative)))
+                using (var input = relative == DefaultSettings.RelativePath
+                    ? DefaultSettings.Open()
+                    : File.OpenRead(Safe(source, relative)))
                 using (var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     created.Add(relative);

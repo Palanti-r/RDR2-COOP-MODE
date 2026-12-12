@@ -10,7 +10,7 @@ Extract the ZIP, open `RDR2-Coop/`, and copy `dinput8.dll`, `ScriptHookRDR2.dll`
 
 ### Install, update and remove
 
-- **Fresh install or repair:** close the game and run the picker from the extracted `RDR2-Coop/` folder. Choose **Install co-op…** and select the game folder. It copies missing files and refuses to overwrite different co-op binaries.
+- **Fresh install or repair:** close the game and run the picker from the extracted `RDR2-Coop/` folder. Choose **Install co-op…** and select the game folder. It copies missing files and refuses to overwrite different co-op binaries. A fresh install or repair with no active INI creates `scripts/RDR2Coop.ini` from the default embedded in the EXE. The game reads the editable on-disk file, and the launcher preserves any existing active INI.
 - **Update:** use the manual copy above and follow the bundled `README-WINDOWS.txt`. Preserve your INI, character selection, backups and any newer working ScriptHook files. Use only one co-op loader.
 - **Uninstall:** with the game closed, choose **Uninstall co-op…** and confirm the target folder. Keep the shared-files box unchecked if other mods use ScriptHook, the ASI loader or LML. Backups and story saves remain; save any INI or logs you want to keep first.
 
