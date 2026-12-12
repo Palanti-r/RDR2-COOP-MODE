@@ -236,6 +236,14 @@ protagonist. The original cast remains the fallback if the clone is unavailable.
 Not every scene exposes a usable role, and model-specific animations, facial
 performance and native wardrobe compatibility need in-game testing.
 
+### Bandanas
+
+On foot in safe free roam, guests can open **F10 twice → Character → their
+current character** and choose **Raise bandana** or **Lower bandana**.
+Supported models share the change through outfit sync. It can replace
+neckwear, and switching outfits can replace the bandana. Arthur uses the
+story controls.
+
 ### Emotes
 
 Hold **F1** or open **F10 → Session → Emote wheel**. Choose Wave, Tip your hat, Point, Come

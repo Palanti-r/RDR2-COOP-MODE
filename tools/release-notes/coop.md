@@ -4,6 +4,7 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Guests can raise or lower a bandana from their Character page in free roam. Teammates see it through outfit sync on supported models.
 - Renamed the Windows launcher to `RDR2-COOP.exe` and its matching configuration
   to `RDR2-COOP.exe.config`. New Windows downloads are `RDR2-COOP.zip` (standard)
   and `RDR2-COOP-Local.zip` (personal build). Existing runtime paths and game
