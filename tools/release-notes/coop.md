@@ -5,6 +5,8 @@ the server's relay.py together with the mod.
 
 ## Unreleased
 
+- Sadie keeps on-foot reload recovery after installing playable profiles, including with older settings. Mounted reloads remain native.
+
 ## 1.0.2 (fork release, 2026-12-12) - protocol 14
 
 [Download RDR2-COOP.zip](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.2/RDR2-COOP.zip) · [SHA-256 checksum](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.2/SHA256SUMS.txt) · [Update instructions](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.2/GUIDE.md#launcher-updates)
