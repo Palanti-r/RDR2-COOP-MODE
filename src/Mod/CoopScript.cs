@@ -202,7 +202,7 @@ namespace RDR2Coop.Mod
             bool preferHost = ini.Get("Coop", "PreferHost", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);
             _guestCharacterFromIni = ini.Get("Coop", "GuestCharacter", "").Trim();
             _guestReloadEnabled = ini.Get("Coop", "GuestReloadFix", "Yes").Equals("Yes", StringComparison.OrdinalIgnoreCase);
-            _guestNativeReloadModels = CharacterPolicy.ParseNativeReloadModels(ini.Get("Coop", "GuestNativeReloadModels", ""));
+            _guestNativeReloadModels = CharacterPolicy.ReadNativeOnlyReloadModels(ini);
             _listServers = RoomRegistrySettings.Read(ini.Get("Coop", "ListServer", ""), out string listNote);
             if (listNote != null) Log(listNote);
             _public = ini.Get("Coop", "Public", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);

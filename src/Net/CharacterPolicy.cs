@@ -56,20 +56,28 @@ namespace RDR2Coop.Net
             return false;
         }
 
+        public static HashSet<string> ReadNativeOnlyReloadModels(Ini ini) =>
+            // Older launcher versions populated GuestNativeReloadModels automatically.
+            // Only the new, explicit opt-out may disable the guarded refill.
+            ParseNativeReloadModels(ini.Get("Coop", "GuestNativeOnlyReloadModels", ""));
+
+        public static bool NeedsGuestReloadRecovery(string model) =>
+            NeedsDefaultOutfit(model) && !string.Equals(model, "CS_JOHNMARSTON", StringComparison.OrdinalIgnoreCase);
+
         public static HashSet<string> ParseNativeReloadModels(string models)
         {
             var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string value in (models ?? "").Split(','))
             {
                 string model = value.Trim();
-                if (NeedsDefaultOutfit(model)) result.Add(model);
+                if (NeedsGuestReloadRecovery(model)) result.Add(model);
             }
             return result;
         }
 
         public static GuestReloadMode ReloadMode(bool enabled, string guestModel, ISet<string> nativeModels)
         {
-            if (!enabled || !NeedsDefaultOutfit(guestModel)) return GuestReloadMode.Off;
+            if (!enabled || !NeedsGuestReloadRecovery(guestModel)) return GuestReloadMode.Off;
             return nativeModels.Contains(guestModel) ? GuestReloadMode.NativeTask : GuestReloadMode.NativeTaskAndRefill;
         }
 

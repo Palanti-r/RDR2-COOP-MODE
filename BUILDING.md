@@ -127,11 +127,13 @@ After 2 seconds with the same gun and ammo count, co-op requests the game's
 reload task once if the character isn't already reloading. Repeated taps
 share the pending request. If the clip still stalls, the existing instant
 refill can run after 4 seconds, provided the guest has enough ammo for a full
-clip. Models listed in `GuestNativeReloadModels` use only the native reload
-task. A partial reserve also uses only the native task.
+clip. A partial reserve uses only the native retry. Older launchers automatically
+populated `GuestNativeReloadModels`; those entries no longer disable recovery.
+Use `GuestNativeOnlyReloadModels` to explicitly allow only the native retry for
+selected guest model IDs.
 
 A round entering the clip, a weapon or ammo change, shooting or leaving safe
-free roam cancels the pending attempt. Arthur, epilogue John, dual-wield and
+free roam cancels the pending attempt. Arthur, both John presets, dual-wield and
 mounted reloads use the game's own controls. Look for `guest_reload_skip`,
 `guest_reload_request`, `guest_reload_retry` or `guest_reload_recovery` in
 `RDR2Coop.log` when testing; a skip line names the gate that dropped your

@@ -30,6 +30,16 @@ namespace RDR2Coop.Mod
             if (_failed) { Reset(); NoteSkip(now, "disabled_this_session", false); return; }
             bool pressed = PAD.IS_CONTROL_JUST_PRESSED(0, Reload);
             if (blocked != null) { Reset(); NoteSkip(now, blocked, pressed); return; }
+            // Some NPC profiles suppress the mapped reload control. Read it only
+            // after the on-foot/free-roam checks and never consume chat input.
+            if (Chat.Typing)
+            { Reset(); NoteSkip(now, "text_input", pressed); return; }
+            if (!pressed && PAD.IS_DISABLED_CONTROL_JUST_PRESSED(0, Reload))
+            {
+                if (MISC.UPDATE_ONSCREEN_KEYBOARD() == 0)
+                { Reset(); NoteSkip(now, "text_input", true); return; }
+                pressed = true;
+            }
             if (!pressed && !_request.Active) return;
             try
             {

@@ -5,6 +5,10 @@ the server's relay.py together with the mod.
 
 ## Unreleased
 
+- Fresh Windows installs and repairs seed a missing game INI from the launcher's embedded defaults. Existing settings are preserved.
+- Supported NPC guests keep on-foot reload recovery after installing playable profiles. Older auto-filled lists do not disable the fallback. Arthur, both John presets and mounted reloads are unchanged.
+- The local voice indicator is now an upper-right ink-and-brass badge with clear status labels. Teammate indicators are unchanged.
+
 ## 1.0.2 (fork release, 2026-12-12) - protocol 14
 
 [Download RDR2-COOP.zip](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.2/RDR2-COOP.zip) · [SHA-256 checksum](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.2/SHA256SUMS.txt) · [Update instructions](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.2/GUIDE.md#launcher-updates)
