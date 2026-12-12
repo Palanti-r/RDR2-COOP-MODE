@@ -25,6 +25,26 @@ No separate setup executable is needed.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
    forwarding if UPnP is unavailable (default 27460).
 
+Voice chat
+Hold T to speak and release to mute. U opens text chat. Existing Chat=T
+bindings move to U at runtime. Both keys are configurable in Key bindings.
+The microphone stays visible. Red background means transmitting, a slash
+means muted and a red underline means disconnected. Open Session > Voice
+chat to leave or rejoin. All players in the voice room hear each other.
+Microphones beside names in the Session roster, F5 party list and overhead
+nicknames light up red when audio arrives. A crossed mic means the player
+is in voice and quiet. Players outside voice have no microphone icon.
+
+Local mode starts Mumble with the built-in host. Allow mumble-server.exe
+through the firewall and forward TCP 64738 when automatic mapping fails.
+Keep the Voice port different from the game port. HostVoice=No disables
+hosting voice. The Windows helper uses .NET Framework 4.8 and the server
+requires the Microsoft Visual C++ x64 runtime. Both are common on game PCs.
+
+For a separate Mumble 1.5 server, select Remote on each PC and set its
+DNS name, port and voice password. Use a trusted TLS certificate and a
+separate server per room. Remote clients join the default channel.
+
 To uninstall, close RDR2, open RDR2CoopCharacterPicker.exe, click
 Uninstall co-op and confirm the game folder. The installed picker removes
 itself and reports the result. Story saves and backups are kept. Select the

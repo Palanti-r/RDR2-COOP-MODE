@@ -25,7 +25,15 @@ namespace RDR2Coop.Mod
         public readonly Action Act;
         public readonly string Section;   // the tab it's listed under
         public readonly Func<string> Help;  // what it does, for the menu's details panel (null: the label says it)
-        public MenuExtra(Func<string> label, Action act, string section = PlayTogether, Func<string> help = null) { Label = label; Act = act; Section = section; Help = help; }
+        public readonly bool Live;
+        public MenuExtra(Func<string> label, Action act, string section = PlayTogether, Func<string> help = null, bool live = false)
+        {
+            Label = label;
+            Act = act;
+            Section = section;
+            Help = help;
+            Live = live || section == Visuals;
+        }
     }
 
     sealed class ServerBrowser
@@ -53,6 +61,7 @@ namespace RDR2Coop.Mod
         readonly Func<int> _relayPingMs;
         readonly Func<List<RosterEntry>> _sessionRoster;
         readonly Func<byte> _hostId, _myId;
+        readonly VoiceChat _voice;
         Mode _mode;
         MoneyTransferMenu _moneyMenu;
         bool _moneyReturnToBrowser;
@@ -124,7 +133,7 @@ namespace RDR2Coop.Mod
         public ServerBrowser(string[] listServers, Func<Room, bool> isOwn, Func<bool> canHost, Func<string> hostPassword,
                              Func<string> partyLabel, Action toggleParty, Keys closeKey, Func<string> updateLabel, Action update,
                              Action<string> networkLog, Func<int> relayPingMs,
-                             Func<List<RosterEntry>> sessionRoster, Func<byte> hostId, Func<byte> myId)
+                             Func<List<RosterEntry>> sessionRoster, Func<byte> hostId, Func<byte> myId, VoiceChat voice)
         {
             _partyLabel = partyLabel;
             _updateLabel = updateLabel;
@@ -136,6 +145,7 @@ namespace RDR2Coop.Mod
             _sessionRoster = sessionRoster;
             _hostId = hostId;
             _myId = myId;
+            _voice = voice;
             _listServers = listServers ?? Array.Empty<string>();
             _isOwn = isOwn;
             _canHost = canHost;
@@ -248,8 +258,7 @@ namespace RDR2Coop.Mod
                     {
                         if (room.Extra >= Extras.Count) return true;
                         var extra = Extras[room.Extra];
-                        // Visual settings are live: keep the current tab and selection open.
-                        if (extra.Section != MenuExtra.Visuals) Close();
+                        if (!extra.Live) Close();
                         extra.Act();
                         return true;
                     }
@@ -538,8 +547,9 @@ namespace RDR2Coop.Mod
                 var rgb = PlayerIdentity.ColorOf(player.Id);
                 var colour = Color.FromArgb(255, rgb.r, rgb.g, rgb.b);
                 Ui.Box(x, row + 5f, 4f, 15f, colour);
-                Ui.TextAt(PlayerIdentity.Label(player.Name, player.Id == host, player.Id == me, 28),
-                    x + 12f, row, 0.30f, colour, Ui.BodyFont);
+                _voice.DrawPlayer(player.Id, x + 9f, row + 3f, 18f);
+                Ui.TextAt(PlayerIdentity.Label(player.Name, player.Id == host, player.Id == me, 26),
+                    x + 32f, row, 0.30f, colour, Ui.BodyFont);
                 row += 23f;
             }
         }
@@ -579,7 +589,7 @@ namespace RDR2Coop.Mod
             if (r.Extra >= 0 && r.Extra < Extras.Count)
             {
                 var extra = Extras[r.Extra];
-                if (extra.Section == MenuExtra.Visuals || extra.Section == MenuExtra.Character)
+                if (extra.Live || extra.Section == MenuExtra.Character)
                 {
                     try { return extra.Label() ?? r.Name; }
                     catch (Exception e) { CoopScript.Log("menu row label: " + e.Message); }

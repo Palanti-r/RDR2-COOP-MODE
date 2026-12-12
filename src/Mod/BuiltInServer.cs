@@ -16,6 +16,8 @@ namespace RDR2Coop.Mod
         const int RenewMs = 30 * 60 * 1000, AnnounceMs = 60 * 1000;
 
         readonly RelayHost _host;
+        readonly VoiceProcess _voiceServer;
+        readonly int _voicePort;
         readonly int _port;
         readonly string _roomName, _listServer;   // _listServer null: not listed online
         readonly Action<string> _networkLog;   // the sink is also used by the relay and background worker
@@ -27,9 +29,11 @@ namespace RDR2Coop.Mod
         public string ListedAs { get; private set; }   // our address in the online list, once listed
         public int Port => _port;
 
-        BuiltInServer(RelayHost host, int port, bool upnp, string roomName, string listServer, Action<string> networkLog)
+        BuiltInServer(RelayHost host, int port, bool upnp, string roomName, string listServer, Action<string> networkLog, VoiceChat voice, string password)
         {
             _host = host;
+            _voicePort = voice?.HostPort ?? 0;
+            if (_voicePort != port) _voiceServer = voice?.Host(password, port);
             _port = port;
             _roomName = roomName;
             _listServer = listServer;
@@ -41,7 +45,7 @@ namespace RDR2Coop.Mod
 
         // null (and a note saying why) when it can't run.
         public static BuiltInServer Start(int port, string password, bool upnp, string roomName, string listServer, out string why,
-            Action<string> networkLog = null)
+            Action<string> networkLog = null, VoiceChat voice = null)
         {
             why = null;
             Action<string> trace = networkLog == null ? null : new Action<string>(line =>
@@ -60,7 +64,7 @@ namespace RDR2Coop.Mod
             {
                 var host = new RelayHost(port, password, l => CoopScript.Log("server: " + l), roomName, trace);
                 trace?.Invoke($"component=host event=bind_success port={host.Port}");
-                return new BuiltInServer(host, port, upnp, roomName, listServer, trace);
+                return new BuiltInServer(host, port, upnp, roomName, listServer, trace, voice, password);
             }
             catch (SocketException e)
             {
@@ -87,7 +91,12 @@ namespace RDR2Coop.Mod
         {
             try
             {
-                if (upnp) OpenPort();
+                if (upnp)
+                {
+                    OpenPort();
+                    if (_voiceServer != null && _upnp != null)
+                        new Thread(MapVoicePort) { IsBackground = true, Name = "RDR2Coop.VoiceNet" }.Start();
+                }
                 long nextRenew = Environment.TickCount + RenewMs;
                 string lastError = "";
                 bool? announced = null;
@@ -118,6 +127,28 @@ namespace RDR2Coop.Mod
             {
                 CoopScript.Log("server network: " + e.Message);
                 _networkLog?.Invoke("component=host event=worker_failed " + NetworkLog.ErrorFields(e));
+            }
+        }
+
+        void MapVoicePort()
+        {
+            bool mapped = false;
+            try
+            {
+                while (_voiceServer.State == "starting")
+                    if (_stop.WaitOne(200)) return;
+                while (_voiceServer.State == "serving" && !_stop.WaitOne(0))
+                {
+                    if (_upnp.Open(_voicePort, tcp: true) == null) mapped = true;
+                    else Note($"Co-op: forward TCP {_voicePort} for voice chat.");
+                    for (int elapsed = 0; elapsed < RenewMs && _voiceServer.State == "serving"; elapsed += 1000)
+                        if (_stop.WaitOne(1000)) return;
+                }
+            }
+            catch (Exception ex) { CoopScript.Log("voice mapping: " + ex.Message); }
+            finally
+            {
+                if (mapped) try { _upnp.Close(_voicePort, tcp: true); } catch (Exception) { }
             }
         }
 
@@ -169,6 +200,7 @@ namespace RDR2Coop.Mod
         public void Dispose()
         {
             _stop.Set();
+            _voiceServer?.Dispose();
             _host.Dispose();
             _networkLog?.Invoke("component=host event=listener_stopped");
             try { _upnp?.Close(_port); } catch (Exception) { }

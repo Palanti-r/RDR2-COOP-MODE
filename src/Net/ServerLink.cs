@@ -37,6 +37,7 @@ namespace RDR2Coop.Net
         public byte HostId { get; private set; }
         public bool IAmHost => MyId != 0 && MyId == HostId;
         public List<RosterEntry> Roster { get; private set; } = new List<RosterEntry>();
+        public string ServerAddress => _server.Address.ToString();
         public bool IsLoopback => IPAddress.IsLoopback(_server.Address);
         public int LocalPort => ((IPEndPoint)_udp.Client.LocalEndPoint).Port;
 

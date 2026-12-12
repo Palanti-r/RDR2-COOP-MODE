@@ -94,6 +94,7 @@ sealed class Setting
     {
         if (Default == "Yes" || Default == "No") return new[] { "Yes", "No" };
         if (Default == "True" || Default == "False") return new[] { "True", "False" };
+        if (Section == "Voice" && Key == "ServerMode") return new[] { "Local", "Remote" };
         if (Key == "VehicleMode") return new[] { "glide", "drive" };
         if (Key == "RideDoubleSteer") return new[] { "rider", "horse", "none" };
         return Array.Empty<string>();

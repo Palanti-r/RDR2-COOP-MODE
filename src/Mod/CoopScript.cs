@@ -129,6 +129,7 @@ namespace RDR2Coop.Mod
         readonly MissionBlock _missionBlock = new MissionBlock();
         readonly MissionAssist _assist = new MissionAssist();
         readonly Chat _chat = new Chat();
+        VoiceChat _voice;
         readonly EnrageLink _enrage = new EnrageLink();   // run from the tick: waiting inside a key handler isn't safe
         readonly EnvSync _env = new EnvSync();
         readonly PartyList _partyList = new PartyList();
@@ -189,6 +190,7 @@ namespace RDR2Coop.Mod
             if (!File.Exists(iniPath)) Log("settings file not found next to the game or in scripts\\; using defaults");
             var ini = Ini.Load(iniPath);
             _iniPath = iniPath;
+            _voice = new VoiceChat(ini, iniPath, ParseKey(ini.Get("Keys", "PushToTalk", "T"), Keys.T));
             _debugMode = ini.Get("Testing", "DebugMode", "No").Equals("Yes", StringComparison.OrdinalIgnoreCase);
             _networkDebug = ini.Get("Testing", "NetworkDebug", "No").Equals("Yes", StringComparison.OrdinalIgnoreCase);
             DebugLog("Debug mode enabled. Settings file: " + iniPath);
@@ -233,7 +235,8 @@ namespace RDR2Coop.Mod
             if (!int.TryParse(ini.Get("Testing", "ClockHour", "13"), out _clockHour) || _clockHour < 0 || _clockHour > 23) _clockHour = 13;
             _partyKey = ParseKey(ini.Get("Keys", "MissionParty", ""), Keys.None);   // F8 is ScriptHookRDR2DotNet's console: the co-op menu has it
             _reviveKey = ParseKey(ini.Get("Keys", "Revive", "F7"), Keys.F7);
-            _chat.Key = ParseKey(ini.Get("Keys", "Chat", "T"), Keys.T);   // T: free in story mode (Red Dead Online's chat key)
+            _chat.Key = ParseKey(ini.Get("Keys", "Chat", "U"), Keys.U);
+            if (_chat.Key != Keys.None && _chat.Key == _voice.Key) _chat.Key = _voice.Key == Keys.U ? Keys.T : Keys.U;
             _ride.Key = ParseKey(ini.Get("Keys", "RideDouble", ""), Keys.None);   // the game's mount key by their horse does it too
             _travelKey = ParseKey(ini.Get("Keys", "TravelTo", ""), Keys.None);
             _nemesisKey = ParseKey(ini.Get("Keys", "Nemeses", "F11"), Keys.F11);
@@ -249,10 +252,13 @@ namespace RDR2Coop.Mod
                                          () => _updater?.MenuLabel, () => _updater?.Begin(), _networkLog.Write,
                                          () => _link?.PingMs ?? -1,
                                          () => _link != null && _link.State == LinkState.Connected ? _link.Roster : null,
-                                         () => _link?.HostId ?? 0, () => _link?.MyId ?? 0);
+                                         () => _link?.HostId ?? 0, () => _link?.MyId ?? 0, _voice);
             AddCharacterPresets();
             if (_debugMode)
                 DebugLog($"Status key: {_statusKey}. Menu shortcut: {(_browserKey == Keys.None ? _statusKey + " twice within 3 seconds" : _browserKey.ToString())}.");
+            ServerBrowser.Extras.Add(new MenuExtra(() => _voice.Label, _voice.Toggle, help: () => _voice.Help, live: true));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Friendly fire: " + (Sync.FriendlyFire ? "ON" : "OFF"),
+                ToggleFriendlyFire, help: () => "Enter to switch. You and a partner can hurt each other when both have this on.", live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Native Trainer / God Mode",
                 OpenNativeTrainer, MenuExtra.PlayTogether,
                 () => "Local test tools: toggle native invincibility, heal your player or disable debug actions. No direct hotkey. Requires a safe external loopback test room."));
@@ -429,6 +435,7 @@ namespace RDR2Coop.Mod
 
             _link.Joined += () =>
             {
+                _voice.Join(_link.ServerAddress, port, password, _link.MyId);
                 Say($"Co-op: joined {server} as player {_link.MyId}");
                 Log($"joined {server}:{port} as player {_link.MyId}, host {_link.HostId}");
             };
@@ -518,6 +525,7 @@ namespace RDR2Coop.Mod
         // Everything that belonged to the session we were in.
         void ClearSession()
         {
+            _voice?.Leave();
             _cutscenes.Reset("session cleared");
             _guestDefaultOutfit.Clear();
             _guestOutfitSelection.Clear();
@@ -562,7 +570,7 @@ namespace RDR2Coop.Mod
         BuiltInServer StartOwnServer(string password)
         {
             var b = BuiltInServer.Start(_hostPort, password, _upnpOn, _roomName, _public ? _listServers.FirstOrDefault() : null,
-                                        out string why, _networkLog.Write);
+                                        out string why, _networkLog.Write, _voice);
             if (why != null) { Log(why); Say(why); }
             return b;
         }
@@ -693,7 +701,11 @@ namespace RDR2Coop.Mod
                 // positions meanwhile, so give them a fresh 20 s before they count as away, and
                 // models asked for just before it their 15 s again.
                 Log($"tick gap {gap} ms (pause menu, alt-tab or loading)");
-                foreach (var r in _remotes.Values) r.HeardMs = now;
+                foreach (var r in _remotes.Values)
+                {
+                    r.HeardMs = now;
+                    r.Last.Pose &= ~PoseFlags.FriendlyFire;
+                }
                 _mirror.AfterGap();
                 foreach (var bm in _bubbleMirrors.Values) bm.AfterGap();
             }
@@ -727,6 +739,7 @@ namespace RDR2Coop.Mod
                 if (room != null) SwitchTo(room, pw);
             }
             _chat.Tick(_link, now);
+            _voice.Tick(_browser.IsOpen || PickList.IsOpen);
             PokerWatch.Tick(now);
             _cutsceneTest.Tick(now);
             _softsave.Tick(now);
@@ -844,6 +857,7 @@ namespace RDR2Coop.Mod
             }
 
             AimSender.CountShots(me.Handle);
+            bool allowPlayerHits = AllowPlayerHits && !me.IsDead;
             if (_stateCadence.Due(now))
             {
                 Trace("tick: capture");
@@ -882,6 +896,7 @@ namespace RDR2Coop.Mod
                     }
                 }
                 Activities.Outgoing(ref s);
+                if (allowPlayerHits) s.Pose |= PoseFlags.FriendlyFire;
                 _link.SendState(s);
             }
 
@@ -1013,7 +1028,9 @@ namespace RDR2Coop.Mod
                         VEHICLE.IS_DRAFT_VEHICLE(vehicle), r.Puppet.Handle, ref r.LastDriveMs, now);
                 }
                 Trace($"puppet {kv.Key}: catch hits");
-                r.Puppet.SetCatchHits(bubble ? _linked.Contains(kv.Key) : owner == myId && r.Last.Following == myId);
+                bool npcHits = bubble ? _linked.Contains(kv.Key) : owner == myId && r.Last.Following == myId;
+                bool playerHits = allowPlayerHits && Hit.CanExchange(r.Last, myPos, now - r.HeardMs);
+                r.Puppet.SetCatchHits(npcHits, playerHits);
                 puppets[kv.Key] = r.Puppet;
             }
             // The browser has the keys. In a mini-game or activity (a card table, fishing, the bath...) no ride starts
@@ -1041,18 +1058,18 @@ namespace RDR2Coop.Mod
                 _owned.Tick(_link, followers, puppets.Values, positions, now);
                 _law.OwnerTick(_link, followers, now);
                 _doors.Tick(_link, owner, positions, now);
-                Trace("tick: take hits");
-                foreach (var kv in followers)
-                {
-                    int damage = kv.Value.TakeHits(me.Handle, out int bone);
-                    if (damage > 0) _link.SendHit(kv.Key, 0, (short)Math.Min(damage, short.MaxValue), bone);
-                }
             }
             else
             {
                 Trace("tick: mirror");
                 _mirror.Tick(_link, owner, puppets, now);
                 _doors.Tick(_link, owner, null, now);
+            }
+            Trace("tick: take hits");
+            foreach (var kv in puppets)
+            {
+                int damage = kv.Value.TakeHits(me.Handle, out int bone, out bool byLocal, bubble ? OwnedWorld.Skip : null);
+                if (damage > 0) _link.SendHit(kv.Key, 0, (short)Math.Min(damage, Hit.MaxDamage), bone, byLocal ? Hit.PlayerSource : 0);
             }
             Trace("tick: explosions");
             _explosions.Tick(_link, me, owner, puppets, id => _remotes.TryGetValue(id, out var x) && x.HasLast ? x.Last : (PlayerState?)null, now);
@@ -1070,7 +1087,7 @@ namespace RDR2Coop.Mod
             if (Visuals.Names && !TableGames.Busy && !Cutscenes.Playing) NameTags.Draw(
                 _link.Roster.Where(p => p.Id != _link.MyId).Select(p => p.Id), puppets,
                 id => _remotes.TryGetValue(id, out var tag) && tag.HasLast && NameTag.Fresh(now - tag.HeardMs, tag.Last.Flags)
-                    ? (PlayerState?)tag.Last : null, _link.NameOf, _link.HostId, me.Position);   // off the card game's view and cutscenes
+                    ? (PlayerState?)tag.Last : null, _link.NameOf, _link.HostId, me.Position, _voice);   // off the card game's view and cutscenes
             Trace("tick: waypoints");
             _waypoints.Tick(_link, now);
             Trace("tick: mission assist");
@@ -1097,7 +1114,7 @@ namespace RDR2Coop.Mod
             }
             Trace("tick: party list");
             if (!_browser.IsOpen) _partyList.Tick(_link, id =>   // hidden while the co-op menu is open: it sat over the menu's corner
-                 _remotes.TryGetValue(id, out var pl) && pl.HasLast ? pl.Last : (PlayerState?)null, me, _down.IsDown, now);
+                 _remotes.TryGetValue(id, out var pl) && pl.HasLast ? pl.Last : (PlayerState?)null, me, _down.IsDown, now, _voice);
             Kills.Tick(_link, bubble || owner == myId, me.Handle, puppets, now);
             _scoreboard.Tick(_link, now, _contests.Showing);   // the contest panel has the slot while it shows
             _contests.Tick(_link, myPos, now);
@@ -1179,11 +1196,6 @@ namespace RDR2Coop.Mod
             OwnedWorld.Skip.UnionWith(_doubles.Hidden);   // our people hidden as doubles: never sent either
             Trace("tick: owned (bubbles)");
             _owned.Tick(_link, linkedPuppets, puppets.Values, positions, now);
-            foreach (var kv in linkedPuppets)
-            {
-                int damage = kv.Value.TakeHits(me.Handle, out int bone, OwnedWorld.Skip);   // our NPCs hurting their stand-in: theirs to feel (copies' hits are their own games')
-                if (damage > 0) _link.SendHit(kv.Key, 0, (short)Math.Min(damage, short.MaxValue), bone);
-            }
             if (lead == myId) { _law.OwnerTick(_link, linkedPuppets, now); _doors.Tick(_link, lead, positions, now); }
             else _doors.Tick(_link, lead, null, now);
             Trace("tick: mirrors (bubbles)");
@@ -1288,6 +1300,9 @@ namespace RDR2Coop.Mod
                 && remote.Puppet.Position.DistanceTo(me.Position) <= ItemGift.TransferRange;
         }
 
+        bool AllowPlayerHits => Sync.FriendlyFire && !_down.IsDown && !_contests.Dueling && !Activities.Busy
+            && !MissionProbe.InMissionScene && CAM.IS_SCREEN_FADED_IN();
+
         void OnHit(byte from, Hit hit)
         {
             if (!Hit.Sane(hit.Damage)) return;
@@ -1306,12 +1321,21 @@ namespace RDR2Coop.Mod
                 }
                 return;
             }
-            // Only the game that runs our area has NPCs that can reach us.
             if (_liveDebug.Active && DebugRoomAllowed()) return;
-            if ((_bubbleMode ? !_linked.Contains(from) : from != _owner) || _down.IsDown || TableGames.Busy) return;   // the card games make us invincible at the table too
+            if (_down.IsDown || TableGames.Busy) return;
             var me = Game.Player.Character;
             if (me == null || !me.Exists() || me.IsDead) return;
-            if (_down.WouldFinish(hit.Damage)) { _down.GoDown($"hit by an NPC in {_link.NameOf(from)}'s game"); return; }
+            if (hit.DirectPlayerHit)
+            {
+                if (!AllowPlayerHits || hit.Damage > Hit.MaxDamage || !_remotes.TryGetValue(from, out var partner)
+                    || !partner.HasLast || !Hit.CanExchange(partner.Last, ToNet(me.Position), nowMs - partner.HeardMs)) return;
+            }
+            else if (_bubbleMode ? !_linked.Contains(from) : from != _owner) return;
+            if (_down.WouldFinish(hit.Damage))
+            {
+                _down.GoDown(hit.DirectPlayerHit ? $"hit by {_link.NameOf(from)}" : $"hit by an NPC in {_link.NameOf(from)}'s game");
+                return;
+            }
             PED.APPLY_DAMAGE_TO_PED(me.Handle, hit.Damage, 0, hit.Bone, 0);
         }
 
@@ -1520,6 +1544,7 @@ namespace RDR2Coop.Mod
 
         void OnAborted(object sender, EventArgs e)
         {
+            _voice?.Leave();
             _cutscenes.Reset("mod unloaded");
             CancelGuestModelTransition("mod_unloaded");
             ReleaseGuestModelLease("mod_unloaded");
@@ -1595,6 +1620,21 @@ namespace RDR2Coop.Mod
 
         internal static Vec3 ToNet(Vector3 v) => new Vec3(v.X, v.Y, v.Z);
         internal static Vector3 ToGame(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        void ToggleFriendlyFire()
+        {
+            Sync.FriendlyFire = !Sync.FriendlyFire;
+            if (_link != null) _link.FriendlyFire = Sync.FriendlyFire;
+            try
+            {
+                Ini.Set(_iniPath, "Gameplay", new Dictionary<string, string> { { "FriendlyFire", Sync.FriendlyFire ? "Yes" : "No" } });
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Log("friendly fire save failed: " + ex.Message);
+                Say("Co-op: friendly fire changed for now, but could not save settings.");
+            }
+        }
 
         void ToggleNameHighlight()
         {

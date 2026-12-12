@@ -50,6 +50,7 @@ namespace RDR2Coop.Mod
 
         static IEnumerable<Kind> Open => Kinds.Where(k => On(k.Name));
         bool Live => _run != null && !_run.Ended;
+        public bool Dueling => Live && _kind?.Name == "duel";
         public bool Showing => _run != null;   // the panel has the top-right slot (countdown, standings or results)
 
         bool _menuLive;   // the menu row said "Call off"/"Quit" when the menu opened

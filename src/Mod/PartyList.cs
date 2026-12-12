@@ -31,6 +31,7 @@ namespace RDR2Coop.Mod
         HashSet<byte> _down = new HashSet<byte>();
         List<(string text, Color color)> _lines = new List<(string, Color)>();
         float _width;
+        readonly List<byte> _playerIds = new List<byte>();
 
         // For a few seconds: the status key, someone joining or leaving.
         public void Show(long now) => _until = now + ShowMs;
@@ -57,13 +58,16 @@ namespace RDR2Coop.Mod
 
         // Every tick while connected: the lines are made every 250 ms (also to notice
         // someone going down while it's hidden), drawn every frame while it shows.
-        public void Tick(ServerLink link, Func<byte, PlayerState?> stateOf, Ped me, bool meDown, long now)
+        public void Tick(ServerLink link, Func<byte, PlayerState?> stateOf, Ped me, bool meDown, long now, VoiceChat voice)
         {
             if (!Extras.PartyList) return;
             if (now - _refreshedMs >= RefreshMs) { _refreshedMs = now; Refresh(link, stateOf, me, meDown, now); }
             if (!_on && now >= _until) return;
             if (MissionProbe.InMissionScene || HUD.IS_PAUSE_MENU_ACTIVE() || CAM.IS_SCREEN_FADED_OUT() || CAM.IS_SCREEN_FADING_OUT()) return;
-            Ui.Panel(_lines, _width, 1264f - _width);
+            float left = 1264f - _width;
+            Ui.Panel(_lines, _width, left, bodyInset: 23f);
+            for (int row = 0; row < _playerIds.Count; row++)
+                voice.DrawPlayer(_playerIds[row], left, 85f + row * 22f, 18f);
         }
 
         void Refresh(ServerLink link, Func<byte, PlayerState?> stateOf, Ped me, bool meDown, long now)
@@ -73,8 +77,10 @@ namespace RDR2Coop.Mod
                                          Flags = me.IsDead ? StateFlags.Dead : meDown ? StateFlags.Downed : StateFlags.None };
             var lines = new List<(string text, Color color)> { ("Co-op party", Title) };
             var down = new HashSet<byte>();
+            _playerIds.Clear();
             foreach (var e in link.Roster.OrderBy(e => e.Id != link.MyId))   // us first
             {
+                _playerIds.Add(e.Id);
                 bool you = e.Id == link.MyId;
                 var s = you ? mine : stateOf(e.Id);
                 var flags = s?.Flags ?? StateFlags.None;
@@ -87,7 +93,7 @@ namespace RDR2Coop.Mod
             _down = down;
             _lines = lines;
             // About 9 px a character at the panel's text size, plus room: the box grows with the longest line.
-            _width = Math.Min(560f, 32f + 10f * lines.Max(l => l.text.Length));
+            _width = Math.Min(583f, 55f + 10f * lines.Max(l => l.text.Length));
         }
     }
 }

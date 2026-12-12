@@ -180,7 +180,8 @@ updated host announcement. No passwords or password hashes are advertised.
 | F10 | Show co-op status; press twice to open the menu. |
 | F11 | Guest enRage nemeses (when supported). |
 | F12 | Toggle session scoreboard. |
-| T | Open co-op chat. |
+| Hold T | Speak to everyone in the room. Release to mute. |
+| U | Open text chat. |
 
 Change keys in the Windows app or the INI. Set a shortcut to `None` to disable it; blank newly defaulted shortcuts use the default. Existing nonempty custom bindings are preserved. F12 may take a Steam screenshot; rebind it if necessary. Gameplay location pings have been removed; relay latency remains visible.
 

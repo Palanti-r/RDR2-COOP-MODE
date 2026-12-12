@@ -176,8 +176,8 @@ namespace RDR2Coop.Mod
                     kv.Value.KnockoutLogged = true;   // diagnostics: knockouts aren't relayed (yet)
                     CoopScript.Log($"copy {kv.Key} ({kv.Value.Model:X8}) knocked out in our game; the owner's NPC isn't told about knockouts");
                 }
-                int damage = Peds.TakeTrapped(kv.Value.Ped, me, 0, out int bone);
-                if (damage > 0)
+                int damage = Peds.TakeTrapped(kv.Value.Ped, me, out int bone, out bool byLocal);
+                if (byLocal && damage > 0)
                 {
                     link.SendHit(owner, kv.Key, (short)Math.Min(damage, Hit.MaxDamage), bone, Peds.CurrentWeapon(me));   // more is dropped as a bad packet
                     if (now - _hitLogMs > 1000) { _hitLogMs = now; CoopScript.Log($"hit sent to {owner}'s game: copy {kv.Key}, damage {damage}"); }

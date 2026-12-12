@@ -152,6 +152,7 @@ sealed class CharacterPicker : Form
             case "Network": return "Tune send and world update rates, smoothing and vehicle following. Lower the rates if CPU or network load is high.";
             case "General": return "Check for updates and configure reload recovery for guest characters.";
             case "Gameplay": return "Share the world with your partners: mission markers and steps, cutscenes, host story, world physics, explosions and mini-games.";
+            case "Voice": return "Use Local to follow the game host or Remote for your own Mumble room. Hold T to speak to everyone.";
             case "Convenience": return "In-game conveniences: chat, waypoints, the party list, riding double, money gifts, scoreboard, spectate and the emote menu.";
             case "Key bindings": return "Assign keyboard shortcuts to co-op actions. Use None to disable a shortcut.";
             case "Advanced": return "Testing and developer options: logging, recordings, travel and other experimental shortcuts.";

@@ -47,10 +47,10 @@ namespace RDR2Coop.Net
         }
 
         // Maps UDP port -> this PC. Returns null when done, else the router's error.
-        public string Open(int port)
+        public string Open(int port, bool tcp = false)
         {
-            string err = Call("AddPortMapping", Args(port, LeaseS));
-            if (err != null && err.Contains("725")) err = Call("AddPortMapping", Args(port, 0));   // OnlyPermanentLeasesSupported
+            string err = Call("AddPortMapping", Args(port, LeaseS, tcp));
+            if (err != null && err.Contains("725")) err = Call("AddPortMapping", Args(port, 0, tcp));   // OnlyPermanentLeasesSupported
             if (err == null)
             {
                 var ip = Call("GetExternalIPAddress", "", out string reply);
@@ -59,11 +59,11 @@ namespace RDR2Coop.Net
             return err;
         }
 
-        public void Close(int port) =>
-            Call("DeletePortMapping", $"<NewRemoteHost></NewRemoteHost><NewExternalPort>{port}</NewExternalPort><NewProtocol>UDP</NewProtocol>", out _, 1500);
+        public void Close(int port, bool tcp = false) =>
+            Call("DeletePortMapping", $"<NewRemoteHost></NewRemoteHost><NewExternalPort>{port}</NewExternalPort><NewProtocol>{(tcp ? "TCP" : "UDP")}</NewProtocol>", out _, 1500);
 
-        string Args(int port, int lease) =>
-            $"<NewRemoteHost></NewRemoteHost><NewExternalPort>{port}</NewExternalPort><NewProtocol>UDP</NewProtocol>" +
+        string Args(int port, int lease, bool tcp) =>
+            $"<NewRemoteHost></NewRemoteHost><NewExternalPort>{port}</NewExternalPort><NewProtocol>{(tcp ? "TCP" : "UDP")}</NewProtocol>" +
             $"<NewInternalPort>{port}</NewInternalPort><NewInternalClient>{LocalIp}</NewInternalClient><NewEnabled>1</NewEnabled>" +
             $"<NewPortMappingDescription>{Description}</NewPortMappingDescription><NewLeaseDuration>{lease}</NewLeaseDuration>";
 

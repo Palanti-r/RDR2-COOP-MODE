@@ -377,6 +377,16 @@ namespace RDR2Coop.Net
         public int Bone;
         public uint Weapon;         // what the shooter had in hand (0 = unknown), for enRage's grudges
 
+        public const uint PlayerSource = uint.MaxValue; // EntityId 0 only, where NPC reports use 0
+        public bool DirectPlayerHit => EntityId == 0 && Weapon == PlayerSource;
+
+        public static bool CanExchange(PlayerState partner, Vec3 here, long ageMs)
+        {
+            const StateFlags blocked = StateFlags.Dead | StateFlags.Downed | StateFlags.InCutscene | StateFlags.ScreenFaded;
+            return (partner.Pose & PoseFlags.FriendlyFire) != 0 && (partner.Flags & blocked) == 0
+                && ageMs <= 2000 && Vec3.Distance(here, partner.Position) <= Authority.LeaveRadius;
+        }
+
         public const int HeadBone = 21030;   // SKEL_Head
         public const short Kill = short.MaxValue;   // we killed our copy outright (fists, a finishing move): the owner's NPC dies too
         public const int MaxDamage = 1000;          // no gun does more

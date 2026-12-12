@@ -38,6 +38,8 @@ try {
     [IO.File]::Delete("$game/RDR2Coop.asi")
     [void][CoopInstaller]::Install($packageDir, $game)
     Check ([IO.File]::Exists("$game/RDR2Coop/RDR2Coop.dll")) 'Runtime not installed.'
+    Check ([IO.File]::Exists("$game/RDR2Coop/Voice/RDR2CoopVoice.exe")) 'Voice helper not installed.'
+    Check ([IO.File]::Exists("$game/RDR2Coop/Voice/mumble-server.exe")) 'Voice server not installed.'
     Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Install overwrote settings.'
     Check ([IO.File]::ReadAllText("$game/other.asi") -eq 'unrelated mod') 'Install changed unrelated file.'
     Check (([CoopInstaller]::Install($packageDir, $game)).Contains('Installed 0 files')) 'Retry was not idempotent.'
