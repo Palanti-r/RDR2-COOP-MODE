@@ -26,7 +26,7 @@ Use matching fork builds on all players and a compatible relay. Protocol 14 deli
 | Story co-op | Up to four players, host mission parties, shared nearby world activity, riding, combat and revives. |
 | Guest characters | Choose story character presets in the in-game Character tab; safe runtime guest model switching. |
 | Emote wheel | Eight native gestures, dark separated radial textures, original game icons and red selection; keyboard, mouse and controller input. |
-| Item sharing | Co-op satchel with native Use item requests and transfers of supported consumables within 2 m, quantity selection and recipient confirmation. |
+| Item sharing | Co-op satchel with native Use item requests and transfers of supported consumables and ammo within 2 m, quantity selection and recipient confirmation. |
 | Friend nicknames | Nickname-only highlights through obstacles, adjustable range and a live F4 toggle. |
 | Host mission HUD | Guests receive the host's current mission and cached objective text when available. |
 | Diagnostics | In-game Debug Logging with relay ping, recent network events and local export; Windows essential installation checks and local network logs; no automatic diagnostic uploads. |
@@ -262,13 +262,18 @@ shortcut selects an emote on release. Emotes are synchronized with partners.
 
 Open **F10 → Session → Satchel** in safe free roam on foot. The new co-op
 overlay uses RDR2's native inventory item textures, a five-column grid,
-quantity badges, All / Provisions / Tonics categories and item details.
+quantity badges, All / Provisions / Tonics / Ammo categories and item details.
 The category strip sits at the top right, matching the Session menu, with
 Q/E key caps and a red underline on the active category. Use Q/E to change
 category, arrows to select, Enter to confirm and Esc to go back. Controller navigation uses LB/RB, D-pad, A and B. An optional direct
 shortcut is F2 by default (`[Keys] CoopSatchel=F2`).
 
-Select an owned, supported consumable and choose **Use item (1)** or
+For ammo, both players need the updated mod. Open **F2 → Ammo**, select an
+owned type and choose **Transfer to partner**. Each unit is one round or
+arrow. The game tracks each variant separately. If your partner can only
+take part of the offer, the receipt returns the balance to you.
+
+For a consumable, choose **Use item (1)** or
 **Transfer to partner**. Transfer is available when a teammate is within
 **2 metres**. Choose the recipient, quantity (1–5) and review the offer before
 sending it. The recipient reviews and accepts or declines it under
@@ -278,8 +283,8 @@ acceptance. This is a separate native-styled co-op overlay, not an injection
 into the original Rockstar satchel.
 
 Both clients recheck proximity before inventory mutation. Native consumption
-and actual inventory changes are experimental. Weapons, ammunition and quest
-items are not supported. If the connection drops after debit, check both
+and actual inventory changes are experimental. The transfer list excludes weapons and quest
+items. If the connection drops after debit, check both
 inventories and logs before retrying; an uncertain transfer is not
 automatically refunded. Use disposable saves for testing. This is the co-op
 satchel menu, not a modification of Rockstar's original inventory UI.

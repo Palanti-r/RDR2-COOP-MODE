@@ -23,7 +23,7 @@ namespace RDR2Coop.Mod
 
         const float X = 110f, Y = 56f, W = 1060f, H = 608f;
         const string Icons = "inventory_items";
-        static readonly string[] Categories = { "All", "Provisions", "Tonics" };
+        static readonly string[] Categories = { "All", "Provisions", "Tonics", "Ammo" };
         static readonly Color Ink = Color.FromArgb(248, 8, 7, 6), Back = Color.FromArgb(238, 10, 9, 8),
             Cream = Color.FromArgb(255, 237, 233, 223), Dim = Color.FromArgb(255, 148, 143, 134),
             Red = Color.FromArgb(255, 176, 26, 24), Rule = Color.FromArgb(255, 79, 75, 69),
@@ -199,11 +199,8 @@ namespace RDR2Coop.Mod
 
         static void ItemIcon(int item, float x, float y, float size, bool ready)
         {
-            // Every allowed inventory key has a corresponding lowercase native
-            // inventory_items texture (femga's texture catalogue). Always keep
-            // the label visible if a texture is unavailable.
             if (ready && ItemGift.Valid(item, 1))
-                Ui.SpriteLoaded(Icons, ItemGift.Keys[item].ToLowerInvariant(), x, y, size, size, IconColor);
+                Ui.SpriteLoaded(Icons, ItemGift.Icon(item), x, y, size, size, IconColor);
         }
 
         void Draw(bool keyboard)
@@ -288,11 +285,15 @@ namespace RDR2Coop.Mod
             if (_rows.Count == 0)
                 Text("No supported items in this category.", X + 30f, Y + 117f, 0.36f, Dim);
             const float size = 114f, height = 136f, gap = 9f;
-            for (int i = 0; i < _rows.Count; i++)
+            int first = SatchelLayout.FirstVisible(_selected, _rows.Count);
+            int end = Math.Min(first + SatchelLayout.VisibleItems, _rows.Count);
+            if (_rows.Count > SatchelLayout.VisibleItems)
+                Text($"{first + 1}-{end} of {_rows.Count}", X + 30f, Y + 92f, 0.26f, Dim);
+            for (int i = first; i < end; i++)
             {
                 var r = _rows[i];
                 float x = X + 30f + (i % SatchelLayout.Columns) * (size + gap);
-                float y = Y + 117f + (i / SatchelLayout.Columns) * (height + gap);
+                float y = Y + 117f + ((i - first) / SatchelLayout.Columns) * (height + gap);
                 bool selected = i == _selected;
                 Ui.Box(x, y, size, height, selected ? Selected : Tile);
                 Border(x, y, size, height, selected ? Red : Rule);

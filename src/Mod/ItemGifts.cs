@@ -58,8 +58,8 @@ namespace RDR2Coop.Mod
                 if (owned > 0) rows.Add(new SatchelMenu.Entry(ItemGift.Names[i], () => ItemActions(link, item), item, owned));
             }
             Screen(link, "SATCHEL", rows, grid: true,
-                detail: "Select a supported item to use or give to a partner.",
-                hint: "Transfer range: 2 metres. Only owned, supported consumables are shown.");
+                detail: "Choose an item to use or share, or ammo to transfer.",
+                hint: "Stand within 2 metres of a partner to share items or ammo.");
         }
 
         void ItemActions(ServerLink link, int item)
@@ -67,17 +67,16 @@ namespace RDR2Coop.Mod
             if (!Ready(link) || SatchelItems.Count(item) <= 0) { Say("Item no longer available."); return; }
             bool busy = UseBusy || _out != null || AcceptedIncoming;
             bool canTransfer = !busy && link.Roster.Any(p => Near(link, p.Id));
-            var rows = new List<SatchelMenu.Entry>
-            {
-                new SatchelMenu.Entry("Use item (1)", busy ? (Action)null : () => QueueUse(link, item)),
-                new SatchelMenu.Entry("Transfer to partner", canTransfer ? (Action)(() => Partners(link, item)) : null),
-                new SatchelMenu.Entry("Back to satchel", () => Open(link))
-            };
+            var rows = new List<SatchelMenu.Entry>();
+            if (!ItemGift.IsAmmo(item))
+                rows.Add(new SatchelMenu.Entry("Use item (1)", busy ? (Action)null : () => QueueUse(link, item)));
+            rows.Add(new SatchelMenu.Entry("Transfer to partner", canTransfer ? (Action)(() => Partners(link, item)) : null));
+            rows.Add(new SatchelMenu.Entry("Back to satchel", () => Open(link)));
             string hint = busy ? "Wait for the current item action to finish."
                 : canTransfer ? "Select a nearby partner and quantity. They must accept."
                 : "Stand within 2 metres of a partner to transfer.";
             Screen(link, "ITEM ACTIONS", rows, item: item, count: SatchelItems.Count(item),
-                detail: "Choose an action for this item.", hint: hint, back: () => Open(link));
+                detail: ItemGift.IsAmmo(item) ? "Share up to 5 units of this ammo type." : "Choose an action for this item.", hint: hint, back: () => Open(link));
         }
 
         void Partners(ServerLink link, int item)

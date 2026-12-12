@@ -215,7 +215,10 @@ download; all credit for enRage to its author.
 EXPERIMENTAL ITEM GIFTS (fork)
   Both players need the updated fork for the two-metre range. In safe free
   roam on foot outside the host story, press F10 twice > Session > Satchel.
-  Select an owned supported consumable. Use item requests the game's native
+  Both players need the ammo update to transfer rounds or arrows.
+  Press F2, switch to Ammo with Q/E and choose a type you own.
+  Select Transfer to partner and offer 1-5 units.
+  For other items, select an owned supported consumable. Use item requests the game's native
   satchel use for one item; it does not simulate health or remove items itself.
   Transfer to partner appears when a partner is within two metres. Select
   the partner and quantity (1-5); they open Session > Accept item gift and

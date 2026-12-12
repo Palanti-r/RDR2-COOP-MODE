@@ -2588,9 +2588,18 @@ static partial class NetTests
         for (int i = 0; i < ItemGift.Keys.Length; i++)
         {
             Check(SatchelLayout.InCategory(i, SatchelLayout.All), "all contains item " + i);
-            Check(SatchelLayout.InCategory(i, SatchelLayout.Provisions) != SatchelLayout.InCategory(i, SatchelLayout.Tonics),
-                "exclusive category " + i);
+            int groups = 0;
+            for (int category = 1; category < SatchelLayout.Categories; category++)
+                if (SatchelLayout.InCategory(i, category)) groups++;
+            Check(groups == 1, "exclusive category " + i);
+            Check(SatchelLayout.InCategory(i, SatchelLayout.Ammo) == (i >= 10), "legacy consumables keep their IDs");
+            Check(!string.IsNullOrEmpty(ItemGift.Icon(i)), "item icon");
+            int first = SatchelLayout.FirstVisible(i, ItemGift.Keys.Length);
+            Check(first % SatchelLayout.Columns == 0 && first <= i && i < first + SatchelLayout.VisibleItems, "selected tile stays visible");
         }
+        Check(ItemGift.Keys[9] == "CONSUMABLE_CRACKERS" && ItemGift.Keys[10] == "AMMO_REVOLVER", "stable item IDs");
+        Check(ItemGift.IsAmmo(10) && !ItemGift.IsAmmo(-1) && !ItemGift.IsAmmo(ItemGift.Keys.Length), "ammo ID bounds");
+        Check(ItemGift.Valid(10, 5) && !ItemGift.Valid(10, 6), "ammo uses the transfer limit");
         Check(SatchelLayout.InCategory(6, SatchelLayout.Tonics) && SatchelLayout.InCategory(7, SatchelLayout.Tonics), "tonics");
         Check(!SatchelLayout.InCategory(-1, SatchelLayout.All), "invalid item");
         Check(SatchelLayout.Move(0, 0, 1, 0, true) == -1, "empty grid");
