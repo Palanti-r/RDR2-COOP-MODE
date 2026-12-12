@@ -5,6 +5,21 @@ the server's relay.py together with the mod.
 
 ## Unreleased
 - Guests can raise or lower a bandana from their Character page in free roam. Teammates see it through outfit sync on supported models.
+- Renamed the Windows launcher to `RDR2-COOP.exe` and its matching configuration
+  to `RDR2-COOP.exe.config`. New Windows downloads are `RDR2-COOP.zip` (standard)
+  and `RDR2-COOP-Local.zip` (personal build). Existing runtime paths and game
+  settings stay compatible. After a successful manual upgrade, close and remove
+  the old `RDR2CoopCharacterPicker.exe` and its `.exe.config` if present.
+  The new uninstaller also recognizes the legacy launcher names.
+- Windows settings tabs now show help that wraps with the window; published builds and
+  development artifacts are documented separately.
+- The guest HUD displays available host objective text rather than internal
+  mission IDs. Distant co-op markers can appear on the radar edge.
+- New development defaults are 60 Hz player / 20 Hz world, 50 ms smoothing
+  and 75 ms retask. Existing INI settings are kept. Adaptive playback,
+  bounded prediction and small-error correction improve remote movement
+  recovery. Climb holds release when a remote task fails or a player falls
+  too far behind. Native behavior still needs live testing.
 - Share ammo from the F2 satchel. Stand within 2 metres, choose Ammo, select a type and offer 1–5 rounds or arrows. Your partner can accept or decline in Session. Both players need this update.
 - A red help badge marks downed teammates overhead, in the F5 party list and in the Session roster. The overhead badge stays visible when nicknames are off.
 - Press F7 beside a downed teammate to turn toward them and help them up. Nearby players see the revive gesture too. If the clip is unavailable, the revive takes effect immediately.

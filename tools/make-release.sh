@@ -245,11 +245,11 @@ mkdir -p release/.stage/win && cp -r "$MAIN" release/.stage/win/ && cp -r "$SHDN
 # Embed the exact runtime file list so the settings app can safely uninstall.
 MANIFEST="$(pwd)/release/.stage/windows-runtime-files.txt"
 (cd "$WIN" && find RDR2Coop -type f | LC_ALL=C sort) > "$MANIFEST"
-dotnet build tools/CharacterPicker/RDR2CoopCharacterPicker.csproj -c Release -nologo -v q --no-incremental "-p:CoopRuntimeManifest=$MANIFEST" > /dev/null
+dotnet build tools/CharacterPicker/RDR2-COOP.csproj -c Release -nologo -v q --no-incremental "-p:CoopRuntimeManifest=$MANIFEST" > /dev/null
 cp third_party/scripthook/dinput8.dll third_party/scripthook/ScriptHookRDR2.dll "$WIN/"
-cp tools/CharacterPicker/bin/Release/net48/RDR2CoopCharacterPicker.exe tools/CharacterPicker/bin/Release/net48/RDR2CoopCharacterPicker.exe.config "$WIN/"
+cp tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe.config "$WIN/"
 # Nothing we build may carry the build machine's paths (a .pdb path names the home folder).
-for f in "$WIN/RDR2CoopCharacterPicker.exe" dist/RDR2Coop/RDR2Coop.dll dist/RDR2Coop/RDR2Coop.Core.dll dist/RDR2Coop/RDR2Coop.Api.dll dist/shdn/scripts/RDR2Coop.dll dist/RDR2Coop.asi; do
+for f in "$WIN/RDR2-COOP.exe" dist/RDR2Coop/RDR2Coop.dll dist/RDR2Coop/RDR2Coop.Core.dll dist/RDR2Coop/RDR2Coop.Api.dll dist/shdn/scripts/RDR2Coop.dll dist/RDR2Coop.asi; do
   if [ -f "$f" ] && { strings -n 6 "$f"; strings -n 6 -el "$f"; } | grep -q "$HOME"; then echo "privacy: $f contains $HOME (a debug path?), not releasing" >&2; exit 1; fi
 done
 mkdir -p "$WIN/scripthookdotnet" && cp vendor/scripthookdotnet/* "$WIN/scripthookdotnet/"

@@ -47,7 +47,7 @@ public static class CoopInstaller
         if (!runtime.Contains("RDR2Coop/RDR2Coop.dll", StringComparer.OrdinalIgnoreCase))
             throw new InvalidDataException("The package runtime manifest is incomplete.");
         var files = new[] { "dinput8.dll", "ScriptHookRDR2.dll", "scripts/RDR2Coop.ini",
-            "RDR2CoopCharacterPicker.exe", "RDR2CoopCharacterPicker.exe.config" }
+            "RDR2-COOP.exe", "RDR2-COOP.exe.config" }
             .Concat(runtime).Concat(new[] { "RDR2Coop.asi" }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         // Preflight before writing. Existing settings and shared loaders are preserved.

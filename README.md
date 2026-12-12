@@ -1,74 +1,45 @@
 # RDR2 CO-OP MODE
 
-**Ride together. Fight together. Share the frontier.**
-
 ![Version](https://img.shields.io/badge/version-1.0.1-8b221e)
-![Players](https://img.shields.io/badge/players-1--4-493429)
 ![Protocol](https://img.shields.io/badge/protocol-14-493429)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-An unofficial multiplayer mod for Red Dead Redemption 2 Story Mode. Host a
-session with up to three friends, explore the open world and experience the
-story together. Arthur Morgan remains the host; guests can choose their own
-supported story characters.
+An unofficial Red Dead Redemption 2 **Story Mode** co-op mod for a host and up to three friends. The host plays Arthur and leads the story. Guests play on their own saves and can select supported characters in-game. Do not use the mod in Red Dead Online.
 
-[Download Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) · [Player guide](GUIDE.md)
+[Stable Windows downloads](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) · [Development builds](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) · [Player guide](GUIDE.md)
 
-## Features
+## Play on Windows
 
-- **Story co-op:** host-led mission parties, shared nearby world activity, riding, combat and revives.
-- **Your character, your style:** guest character presets, individual NPC wardrobes and synchronized appearances.
-- **Play together:** emotes, shared satchel item transfers, money gifts, chat and party information.
-- **Smooth synchronization:** default 120 Hz player and 40 Hz world update targets, with adjustable network settings.
-- **Find your friends:** LAN discovery, public or password-protected rooms and customizable room registry servers.
-- **Windows settings app:** host and guest profiles, key bindings, visuals and local diagnostics.
+1. Download `RDR2-COOP.zip`, close RDR2 and back up your Story Mode saves. Extract the whole ZIP outside the game folder. **Releases** contains published builds (older releases keep the old ZIP name); recent fixes on `master` may only be in a successful workflow's **Artifacts**.
+2. **Fresh install:** open `RDR2-COOP.exe` from the extracted `RDR2-Coop` folder, select **Install co-op…** and choose the folder containing `RDR2.exe`. The app needs .NET Framework 4.8. The standard ZIP includes the ASI loader and ScriptHookRDR2; verify ScriptHook supports your game build.
+3. **Updating:** follow the bundled `README-WINDOWS.txt` for the manual copy. Keep your active INI, character selection, backups and any newer working ScriptHook files. The app installer will not overwrite a different co-op binary. Run only one co-op loader.
+4. Open the installed settings app. Choose **Connection → Host** or **Guest**, then **Save settings**. Launch Story Mode, load a save and press **F10 twice within three seconds**. Hosts choose **Host here**; guests can find rooms in **Games**. Use compatible protocol 14 builds on every player and relay, ideally the same ZIP on both PCs.
 
-## Getting started
+A LAN group can use the built-in relay. For guests outside the LAN, the host or dedicated relay must be reachable over **UDP 27460** by default. A public room listing advertises the endpoint; it does not open the port. [Connection and relay guide](GUIDE.md#dedicated-and-mock-servers)
 
-1. Download `RDR2-Coop-Settings.zip` from [Releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases). Development builds are available under **Artifacts** on a successful [Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml).
-2. Close the game and back up your saves and existing co-op files. Extract the archive and copy `dinput8.dll`, `ScriptHookRDR2.dll`, `RDR2Coop.asi`, the complete `RDR2Coop/` folder, and `RDR2CoopCharacterPicker.exe` with its `.exe.config` into the folder containing `RDR2.exe`. Copy `scripts/RDR2Coop.ini` only if missing. See the included `README-WINDOWS.txt` for safe updates and legacy-loader precautions.
-3. Check that the bundled [ScriptHookRDR2](https://www.dev-c.com/rdr2/scripthookrdr2/) supports your game version; update it if needed. The settings app requires .NET Framework 4.8. Optional playable NPC profiles require Lenny's Mod Loader (LML).
-4. Open the settings EXE, configure **Host** or **Guest**, and click **Save settings**.
-5. Start RDR2 in Story Mode, load a save and press **F10 twice within three seconds** to open the co-op menu. Hosts can start a room; guests can find it in **Games**.
+## What the mod shares
 
-No separate co-op setup executable is required. All players and any dedicated relay must use compatible protocol 14 builds.
+- **Story:** host-led mission parties and supported nearby world activity. Guests can see the host's cached objective text when the game exposes it; this does not synchronize every mission prompt, script or cutscene.
+- **Map:** teammate, shared waypoint and supported activity / mission markers. Distant co-op markers can appear on the radar edge. The game still controls its own icons.
+- **Movement:** the current development build targets 60 player updates and 20 world updates per second, with a 50 ms starting smoothing delay. It also improves recovery from late packets and how partners' climbing and mounted aim are shown. Existing INI values are preserved on upgrade. Native poses are best-effort.
+- **Play together:** riding, revives, chat, emotes, supported item and ammo transfers, money gifts and table games. Guest outfits and native interactions depend on the selected model and game state.
 
-## Controls
-
-| Key | Action |
+| Key | Default action |
 | --- | --- |
 | F1 (hold) | Emote wheel |
-| F2 | Co-op satchel |
-| F3 | Give money |
-| F4 | Toggle friend nicknames |
-| F5 | Party list |
+| F2 / F3 | Co-op satchel / give money |
+| F4 / F5 | Friend nicknames / party list |
 | F7 | Revive |
-| F9 | Spectate while down or dead |
-| F10 | Connection status; press twice for menu |
-| F11 | Nemeses (when supported) |
-| F12 | Scoreboard |
-| Hold T | Speak to everyone in voice chat |
+| F9 | Spectate while down or dead (when enabled) |
+| F10 | Connection status; twice for the menu |
+| F11 / F12 | Nemeses (when supported) / scoreboard |
 | U | Text chat |
+| Hold T | Push-to-talk voice |
 
-Change shortcuts in the settings EXE. F6 is unassigned; gameplay location pings
-have been removed. F8 is reserved for the legacy console.
-
-## Your room registries
-
-Open **Room registries** in the Windows settings app. Add or delete HTTP(S)
-registry URLs, or select **Make primary** to choose where public hosted rooms
-are announced. The Games browser searches all configured registries plus LAN.
-Remove every URL for LAN-only discovery. Save settings and restart the game.
-Only add registry services you trust.
+F6 is unassigned; gameplay location pings were removed. F8 is reserved for the legacy console. Change key bindings in the settings app.
 
 ## More information
 
-[Full player guide](GUIDE.md) · [Build from source](BUILDING.md) · [Publish a Windows release](BUILDING.md#publish-a-windows-release)
+[Windows settings app](tools/CharacterPicker/README.md) · [Build and test](BUILDING.md) · [Contributing](CONTRIBUTING.md) · [Dedicated relays](server/README-SERVER.md) · [Go room registry](room-registry/README.md)
 
-This is an experimental fan project for Story Mode only, not Red Dead Online.
-Use separate backup saves. Actual sync rates depend on game FPS and network
-conditions; character, outfit and mission compatibility may vary.
-
-Built on [BigCheeseThe3st/rdr2-coop](https://github.com/BigCheeseThe3st/rdr2-coop).
-Distributed under [GPL-3.0](LICENSE); see [NOTICE](NOTICE) for third-party
-attribution. Red Dead Redemption 2 belongs to Rockstar Games.
+Based on [BigCheeseThe3st/rdr2-coop](https://github.com/BigCheeseThe3st/rdr2-coop). Distributed under [GPL-3.0](LICENSE); see [NOTICE](NOTICE) for third-party attribution.

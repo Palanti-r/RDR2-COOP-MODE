@@ -14,16 +14,16 @@ dotnet publish server-csharp/RDR2Coop.Server.csproj -c Release -o /tmp/rdr2-rela
 /tmp/rdr2-relay/RDR2Coop.Server --bind 127.0.0.1 --password-file /path/to/password.txt
 ```
 
-On Windows use the published RDR2Coop.Server.exe instead. For Linux clients
+On Windows use the published RDR2Coop.Server.exe instead. For clients
 on other machines bind 0.0.0.0 (the default), allow UDP 27460 through the
 firewall and forward the port if necessary. Set RunServer=No, Server to
 the server IP, Port=27460 and the matching Password in RDR2Coop.ini.
 PreferHost=Yes for the player who prefers to host the story; first arrival
-becomes host. Clients and server must have the same protocol version.
+becomes host. Use protocol 14 on clients and this relay. Clients using protocol 13 cannot join.
 
 The CLI supports --port, --bind (IPv4 address), --name, --password-file
 (or --password for testing), --public, --list-server, --status-file.
-The room registry is optional. Public rooms announce at startup and every
+The room registry is optional and separate from UDP connectivity. The C# CLI does not accept Python's `--public-ip` flag. For the existing systemd deployment, see the [Python relay guide](../server/README-SERVER.md). Public rooms announce at startup and every
 60 seconds and remove their listing on graceful shutdown (best effort).
 Status JSON is replaced every five seconds, with the Python-compatible
 players, names, empty_since and updated fields. The parent directory must
@@ -59,17 +59,11 @@ process (authentication, routing, keepalive/reconnect, host handover and
 pause behavior). Run from the repo root; Python 3 is required for the
 comparison. GitHub Actions runs both.
 
-## Review and migration boundary
+## Deployment boundary
 
-RelayHost accepts an optional bind address and exposes a synchronized
-snapshot. Existing in-game callers use the same default bind address and
-do not need any configuration change. Packet definitions and routing logic
-are unchanged. The standalone wrapper uses an HTTP client with cancellation
-and the existing protocol version, not a new game protocol.
-
-This branch does not switch the existing Python systemd units, room agent,
-mock server, or release packaging. Review and verify before deployment.
-The Go relay branch is independent; do not merge both without deciding
-which dedicated backend to maintain. For a permanent Linux migration,
-publish the C# binary, change ExecStart to the executable and test the
-service restrictions and room lifecycle on the target machine.
+The C# service shares the game's network code. Its optional bind address and
+synchronized status snapshot do not introduce new wire fields. The existing
+Python systemd units, room agent and mock server still run Python. The Windows
+player ZIP is distinct from this server build. For a permanent C# deployment,
+configure a separate service or container and verify authentication, UDP
+reachability, registry refresh/removal and host handover before switching users.

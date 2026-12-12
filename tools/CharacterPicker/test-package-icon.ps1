@@ -48,7 +48,7 @@ $exe = Join-Path ([IO.Path]::GetTempPath()) ("coop-icon-" + [Guid]::NewGuid().To
 $source = Join-Path $PSScriptRoot 'Launcher.ico'
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $Package).Path)
 try {
-    $entry = $zip.GetEntry('RDR2-Coop/RDR2CoopCharacterPicker.exe')
+    $entry = $zip.GetEntry('RDR2-Coop/RDR2-COOP.exe')
     [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $exe)
     foreach ($size in @(16, 20, 24, 32, 40, 48, 64, 96, 128, 256)) {
         [PackagedLauncherIcon]::Verify($exe, $source, $size)

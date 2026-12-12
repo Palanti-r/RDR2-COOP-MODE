@@ -8,7 +8,7 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ("coop-resize-" + [Guid]::NewGuid()
 
 try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $Package).Path, $root)
-    $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $root 'RDR2-Coop/RDR2CoopCharacterPicker.exe')))
+    $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $root 'RDR2-Coop/RDR2-COOP.exe')))
     $getStyle = [System.Windows.Forms.Control].GetMethod('GetStyle', [Reflection.BindingFlags]'Instance,NonPublic')
     $ink = [Drawing.Color]::FromArgb(33, 24, 19)
     foreach ($name in @('FrontierBanner', 'FrontierPaper', 'FrontierButton', 'FrontierPortrait')) {
