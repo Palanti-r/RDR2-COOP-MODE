@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using RDR2Coop.Net;
 
-sealed class ConnectionPage : FrontierPage
+sealed partial class ConnectionPage : FrontierPage
 {
     readonly ComboBox _mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Connection mode" };
     readonly TextBox _name = new TextBox();
@@ -57,6 +57,7 @@ sealed class ConnectionPage : FrontierPage
         AddWide(fields, _testResult);
         AddNote(fields, "Tests an IP/hostname and UDP port without joining or checking the password. Host mode tests the local relay; start Story Mode first.");
         _test.Click += async (_, __) => await TestConnection();
+        AddVoice(fields);
         AddNote(fields, "Save settings, then restart RDR2 to use the selected mode.");
         scroll.Controls.Add(fields);
         Controls.Add(scroll);
@@ -100,6 +101,7 @@ sealed class ConnectionPage : FrontierPage
     public void LoadSettings(Ini ini)
     {
         HidePasswords();
+        LoadVoice(ini);
         var profile = ConnectionProfiles.Load(ini);
         _mode.SelectedIndex = profile.Hosting ? 1 : 0;
         _name.Text = profile.Name;

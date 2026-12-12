@@ -42,7 +42,12 @@ firewall_close() {
   return 0
 }
 
+voice_args=""
 case "${1:-}" in
+  --mumble)
+    command -v mumble-server >/dev/null || die "Install Mumble Server 1.5 on PATH first."
+    command -v openssl >/dev/null || die "Install openssl first."
+    voice_args=" --mumble";;
   --uninstall)
     port=$(current_port)
     systemctl disable --now rdr2coop-relay 2>/dev/null || true
@@ -60,7 +65,7 @@ case "${1:-}" in
     echo "Updated: $(journalctl -u rdr2coop-relay -n 1 -o cat)"
     exit 0;;
   "") ;;
-  *) die "usage: sudo $0 [--update|--uninstall]";;
+  *) die "usage: sudo $0 [--mumble|--update|--uninstall]";;
 esac
 
 echo "RDR2 co-op relay setup"
@@ -69,6 +74,10 @@ port=$(ask "UDP port players connect to" "${cur:-27460}")
 case "$port" in *[!0-9]*|"") die "Not a port number: $port";; esac
 [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "Use a port from 1024 to 65535"
 
+if [ -n "$voice_args" ]; then
+  [ "$port" -ne 64738 ] || die "Use a different game port from Mumble."
+  echo "Voice enabled. Allow TCP 64738 through the VPS firewall."
+fi
 if [ -s "$ETC/password" ] && yes "Keep the existing room password?"; then
   password=$(cat "$ETC/password")
 elif yes "Make up a strong random room password for you?"; then
@@ -88,7 +97,11 @@ install -m 644 -o root -g root relay.py "$APP/relay.py"
 install -d -m 750 -o root -g "$USER_NAME" "$ETC"
 ( umask 027; printf '%s' "$password" > "$ETC/password" )
 chown root:"$USER_NAME" "$ETC/password"; chmod 640 "$ETC/password"
-sed "s/@PORT@/$port/g" rdr2coop-relay.service > "$UNIT"
+if [ -n "$voice_args" ]; then
+  sed "s/@PORT@/$port/g; /^ExecStart=/s/$/$voice_args/; s/^MemoryMax=.*/MemoryMax=256M/; s/^TasksMax=.*/TasksMax=64/; s/^RestrictAddressFamilies=.*/RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK/" rdr2coop-relay.service > "$UNIT"
+else
+  sed "s/@PORT@/$port/g" rdr2coop-relay.service > "$UNIT"
+fi
 systemctl daemon-reload
 systemctl enable --quiet rdr2coop-relay
 systemctl restart rdr2coop-relay

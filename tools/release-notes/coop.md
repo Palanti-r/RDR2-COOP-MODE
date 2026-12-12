@@ -4,6 +4,7 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Run a private Mumble server alongside either dedicated relay with `--mumble`. In Connection, follow the game server or select a custom voice address and test login without using the microphone.
 - Guests can raise or lower a bandana from their Character page in free roam. Teammates see it through outfit sync on supported models.
 - Renamed the Windows launcher to `RDR2-COOP.exe` and its matching configuration
   to `RDR2-COOP.exe.config`. New Windows downloads are `RDR2-COOP.zip` (standard)

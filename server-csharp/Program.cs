@@ -11,11 +11,23 @@ namespace RDR2Coop.Server;
 static class Program
 {
     static void Log(string message) => Console.Error.WriteLine(DateTimeOffset.Now.ToString("HH:mm:ss") + " " + message);
+    static void RunVoice(ServerConfig config, CancellationToken stop)
+    {
+        try
+        {
+            var room = new CoopVoice.Room(config.Bind.ToString(), config.MumblePort,
+                VoiceRoomKey.Derive(config.Password, config.Port), false);
+            Log($"Starting Mumble on tcp/{room.Port}");
+            room.Host("mumble-server" + (OperatingSystem.IsWindows() ? ".exe" : ""), stop.WaitHandle);
+        }
+        catch (Exception ex) { Log($"Mumble unavailable ({ex.Message}). Game relay still running."); }
+    }
+
     static async Task<int> Main(string[] args)
     {
         if (args.Length == 1 && (args[0] == "--help" || args[0] == "-h"))
         {
-            Console.WriteLine("RDR2Coop.Server --password-file FILE [--port 27460] [--bind 0.0.0.0] [--name NAME] [--public --list-server URL] [--status-file FILE]");
+            Console.WriteLine("RDR2Coop.Server --password-file FILE [--port 27460] [--bind 0.0.0.0] [--name NAME] [--public --list-server URL] [--status-file FILE] [--mumble [--mumble-port 64738]]");
             Console.WriteLine("Alternatively use --password PASSWORD (local testing only).");
             return 0;
         }
@@ -34,6 +46,7 @@ static class Program
             using var host = new RelayHost(config.Port, config.Password, Log, config.Name, bindAddress: config.Bind);
             Console.WriteLine($"relay on udp/{host.Port}, protocol {Protocol.Version}");
             using var registry = config.Public ? new RoomRegistry(config.ListServer) : null;
+            Task voice = config.Mumble ? Task.Run(() => RunVoice(config, stop.Token)) : Task.CompletedTask;
             Task listing = registry?.KeepListed(config, host, stop.Token, Log) ?? Task.CompletedTask;
             Task status = config.StatusFile == null ? Task.CompletedTask : StatusWriter.Run(config.StatusFile, host, stop.Token, Log);
             try { await Task.Delay(Timeout.Infinite, stop.Token); }
@@ -41,7 +54,7 @@ static class Program
             finally
             {
                 stop.Cancel();
-                try { await Task.WhenAll(listing, status); }
+                try { await Task.WhenAll(listing, status, voice); }
                 finally
                 {
                     if (registry != null)

@@ -17,6 +17,29 @@ An unofficial Red Dead Redemption 2 **Story Mode** co-op mod for a host and up t
 
 A LAN group can use the built-in relay. For guests outside the LAN, the host or dedicated relay must be reachable over **UDP 27460** by default. A public room listing advertises the endpoint; it does not open the port. [Connection and relay guide](GUIDE.md#dedicated-and-mock-servers)
 
+## Voice chat
+
+Hold **T** to speak to everyone in the room, regardless of distance. Open **Session → Voice chat** in game to leave or rejoin.
+
+In **RDR2-COOP.exe → Connection → Voice chat**, choose where to connect.
+
+- **Game host or managed VPS** — Leave **Use game server for voice** checked. Enter the game server IP or hostname, game port and room password. If you host from your PC, leave **Start Mumble when hosting on this PC** checked and start the room in Story Mode.
+- **Separate Mumble server** — Clear **Use game server for voice** and enter the custom IP or hostname, voice port and voice password. The address must match a trusted TLS certificate.
+
+With the server running and a slot free, click **Test voice connection**. It briefly signs in without opening your microphone. Save settings and restart RDR2.
+
+### Run voice on a VPS
+
+Install Mumble Server 1.5 on the server and make sure `mumble-server` is on PATH. The Python relay also needs OpenSSL. From the repository root, use a private file containing your room password and run the relay as an unprivileged user.
+
+```sh
+python3 server/relay.py --password-file password.txt --mumble
+```
+
+Allow **UDP 27460** for gameplay and **TCP 64738** for voice through both the VPS and provider firewalls. To change the voice port, add `--mumble-port 64739` and set the same voice port on every PC. Stopping the relay with Ctrl+C or SIGTERM on Linux also stops the Mumble process it started.
+
+See the [Linux service instructions](server/README-SERVER.md#managed-voice) or the [C# relay instructions](server-csharp/README.md#managed-voice).
+
 ## What the mod shares
 
 - **Story:** host-led mission parties and supported nearby world activity. Guests can see the host's cached objective text when the game exposes it; this does not synchronize every mission prompt, script or cutscene.

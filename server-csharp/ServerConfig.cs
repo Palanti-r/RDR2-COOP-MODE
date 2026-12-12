@@ -13,6 +13,8 @@ public sealed class ServerConfig
     public IPAddress Bind { get; private set; } = IPAddress.Any;
     public string Name { get; private set; } = "RDR2 Co-op server";
     public string Password { get; private set; }
+    public bool Mumble { get; private set; }
+    public int MumblePort { get; private set; } = 64738;
     public bool Public { get; private set; }
     public string ListServer { get; private set; } = DefaultRegistry;
     public string StatusFile { get; private set; }
@@ -26,12 +28,17 @@ public sealed class ServerConfig
         {
             string key = args[i];
             if (!seen.Add(key)) throw new ArgumentException("Repeated option: " + key);
+            if (key == "--mumble") { c.Mumble = true; continue; }
             if (key == "--public") { c.Public = true; continue; }
             if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException("Missing value for " + key);
             string value = args[++i];
             switch (key)
             {
+                case "--mumble-port":
+                    if (!int.TryParse(value, out int voicePort) || voicePort < 1 || voicePort > 65535)
+                        throw new ArgumentException("Voice port must be 1..65535.");
+                    c.MumblePort = voicePort; break;
                 case "--port":
                     if (!int.TryParse(value, out int port) || port < 1 || port > 65535)
                         throw new ArgumentException("Port must be 1..65535.");
@@ -50,6 +57,10 @@ public sealed class ServerConfig
         }
         if (seen.Contains("--password") == seen.Contains("--password-file"))
             throw new ArgumentException("Provide exactly one of --password or --password-file.");
+        if (!c.Mumble && seen.Contains("--mumble-port"))
+            throw new ArgumentException("--mumble-port requires --mumble.");
+        if (c.Mumble && c.Port == c.MumblePort)
+            throw new ArgumentException("Use separate voice and game ports.");
         if (passwordFile != null) c.Password = File.ReadAllText(passwordFile).Trim();
         if (string.IsNullOrEmpty(c.Password)) throw new ArgumentException("Empty password.");
         if (string.IsNullOrWhiteSpace(c.Name)) c.Name = "RDR2 Co-op server";

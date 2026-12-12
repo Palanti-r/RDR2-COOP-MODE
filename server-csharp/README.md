@@ -30,6 +30,19 @@ players, names, empty_since and updated fields. The parent directory must
 exist and be writable. Authentication is the shared HMAC challenge, not
 encrypted UDP traffic. Use a strong password on a public relay.
 
+## Managed voice
+
+Install Mumble Server 1.5 on PATH and add `--mumble` to the relay command.
+
+```sh
+/tmp/rdr2-relay/RDR2Coop.Server --password-file /path/to/password.txt --mumble
+```
+
+The relay starts and stops its own voice process. Use `--mumble-port` to
+override TCP 64738. See [managed voice](../server/README-SERVER.md#managed-voice)
+for firewall and launcher settings. The stock Docker image requires adding
+Mumble Server 1.5 and publishing the TCP port to use this option.
+
 ## Docker
 
 Build from the repository root:

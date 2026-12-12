@@ -15,6 +15,40 @@ save progress.
 Use protocol 14 clients and relays. Keep all clients on the same mod build
 for gameplay testing.
 
+## Managed voice
+
+Use `--mumble` to run a private Mumble process with the relay. Without the flag
+the relay runs alone. Install Mumble Server **1.5** on the VPS and make sure
+`mumble-server --version` works under the service account. Python also needs
+the `openssl` command. Run the relay as an unprivileged user. Disable any
+standalone Mumble service occupying the chosen port or choose another port.
+
+```sh
+python3 server/relay.py --password-file password.txt --mumble
+```
+
+For systemd, run `sudo ./setup-server.sh --mumble` from the server directory
+and keep your current password and game port when prompted. This installs the
+unit and restarts the relay. Use `sudo systemctl stop rdr2coop-relay` to stop
+both. Check logs with `journalctl -u rdr2coop-relay`. The update-only command
+preserves the existing unit.
+
+Allow **TCP 64738** and **UDP 27460** through the VPS and provider firewalls.
+Use `--mumble-port 64739` to change the voice port, and set it on each client.
+Mumble also binds UDP on its port, so keep it distinct from the game port.
+The helper tunnels voice through TCP. Keep the Mumble UDP port closed externally.
+
+On every PC, open Connection, enter the VPS game IP, game port and strong room
+password, and leave **Use game server for voice** checked. The client derives
+the Mumble login and verifies the server certificate using the game password
+and game port. Click **Test voice connection** while a slot is free. For an
+independent Mumble server use the custom option and a trusted certificate.
+
+The relay creates fresh private room files at startup. Normal shutdown
+(Ctrl+C or SIGTERM on Linux) stops its own child and removes the files.
+Restart at least annually to renew the generated certificate. If Mumble
+fails, the game relay stays up. Fix the issue and restart the relay for voice.
+
 ## Python relay
 
 From the repository root, create a private `password.txt` containing a
