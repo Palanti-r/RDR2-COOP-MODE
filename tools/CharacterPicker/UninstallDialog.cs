@@ -50,19 +50,8 @@ try {
             dialog.ActiveControl = cancel;
             if (dialog.ShowDialog(owner) != DialogResult.OK) return false;
 
-            var start = new ProcessStartInfo
-            {
-                FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-                Arguments = "-NoLogo -NoProfile -NonInteractive -STA -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(Worker)),
-                WorkingDirectory = Environment.SystemDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            start.EnvironmentVariables["RDR2COOP_PICKER"] = Application.ExecutablePath;
-            start.EnvironmentVariables["RDR2COOP_GAME"] = game;
+            var start = WorkerStart(Worker, game);
             start.EnvironmentVariables["RDR2COOP_SHARED"] = shared.Checked ? "1" : "0";
-            using (var current = Process.GetCurrentProcess())
-                start.EnvironmentVariables["RDR2COOP_PARENT"] = current.Id.ToString(CultureInfo.InvariantCulture);
             try
             {
                 using (Process.Start(start)) { }
@@ -74,5 +63,22 @@ try {
                 return false;
             }
         }
+    }
+
+    internal static ProcessStartInfo WorkerStart(string script, string game)
+    {
+        var start = new ProcessStartInfo
+        {
+            FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            Arguments = "-NoLogo -NoProfile -NonInteractive -STA -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)),
+            WorkingDirectory = Environment.SystemDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.EnvironmentVariables["RDR2COOP_PICKER"] = Application.ExecutablePath;
+        start.EnvironmentVariables["RDR2COOP_GAME"] = game;
+        using (var current = Process.GetCurrentProcess())
+            start.EnvironmentVariables["RDR2COOP_PARENT"] = current.Id.ToString(CultureInfo.InvariantCulture);
+        return start;
     }
 }

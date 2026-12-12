@@ -19,7 +19,7 @@ static class Program
     }
 }
 
-sealed class CharacterPicker : Form
+sealed partial class CharacterPicker : Form
 {
     const string IniName = "RDR2Coop.ini";
     readonly TextBox _location = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Settings file" };
@@ -63,7 +63,11 @@ sealed class CharacterPicker : Form
         browse.Click += (_, __) => Browse();
         _save.Click += (_, __) => SaveSettings();
 
-        grid.Controls.Add(new Label { Text = "Co-op settings file", AutoSize = true }, 0, 1);
+        var header = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        header.Controls.Add(new Label { Text = "Co-op settings file", AutoSize = true, Margin = new Padding(3, 10, 20, 3) });
+        AddUpdates(header);
+        grid.Controls.Add(header, 0, 1);
+        grid.SetColumnSpan(header, 2);
         grid.Controls.Add(_location, 0, 2);
         grid.Controls.Add(browse, 1, 2);
         grid.Controls.Add(_tabs, 0, 3);

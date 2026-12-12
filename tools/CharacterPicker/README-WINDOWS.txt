@@ -4,7 +4,23 @@ No separate setup executable is needed. For a fresh install or to repair
 missing files, close RDR2 and open the picker in the extracted RDR2-Coop
 folder. Click Install co-op, select the folder containing RDR2.exe and
 confirm. The picker will not overwrite different co-op binaries. Use the
-manual procedure below to update or install by copying files.
+manual procedure below for installation by copying files.
+
+Updates from GitHub
+-------------------
+Close RDR2 and save settings. Click Check for updates in RDR2-COOP.exe.
+For v1.0.1, first extract the new package and run the new launcher from
+that folder. Select your game folder and confirm the update or repair.
+The launcher downloads the latest stable ZIP, checks SHA-256, then closes.
+It replaces changed standard co-op files and restores missing files.
+Open RDR2-COOP.exe from the game folder after the completion message.
+The updater keeps settings, characters, saves, shared loaders and other
+mods. Previous binaries are under RDR2Coop/backup/update-*/previous.
+For legacy or custom packages use the manual instructions below.
+https://github.com/Palanti-r/RDR2-COOP-MODE/releases/latest
+
+Manual installation
+-------------------
 
 1. Close RDR2. Extract the ZIP to a temporary folder. Open its RDR2-Coop
    folder. Back up your game saves, existing co-op files and settings.
