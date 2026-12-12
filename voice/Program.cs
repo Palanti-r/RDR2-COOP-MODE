@@ -70,7 +70,20 @@ namespace CoopVoice
                 int port = int.Parse(Console.ReadLine());
                 string name = Console.ReadLine();
                 string secret = Encoding.UTF8.GetString(Convert.FromBase64String(Console.ReadLine()));
-                var room = new Room(address, port, secret, args[0] == "remote");
+                var room = new Room(address, port, secret, args[0] == "remote" || args[0] == "probe-remote");
+                if (args[0] == "probe-local" || args[0] == "probe-remote")
+                {
+                    using var probe = new Mumble();
+                    try
+                    {
+                        probe.Connect(room, "Check-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                        probe.Receive(() => { }, _ => { }, stopAfterLogin: true);
+                        return 0;
+                    }
+                    catch (System.Security.Authentication.AuthenticationException) { return 2; }
+                    catch (InvalidDataException) { return 3; }
+                    catch (System.Net.Sockets.SocketException) { return 4; }
+                }
                 new Thread(Controls) { IsBackground = true }.Start();
                 if (args[0] == "host")
                 {

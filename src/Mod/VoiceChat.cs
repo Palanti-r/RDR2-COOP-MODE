@@ -4,7 +4,6 @@ using System.Collections.Concurrent;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -141,23 +140,16 @@ namespace RDR2Coop.Mod
             port = ini.Get("Voice", "Port", 64738);
         }
 
-        static string RoomSecret(string password, int gamePort)
-        {
-            if (string.IsNullOrEmpty(password)) return "";
-            using (var mac = new HMACSHA256(Encoding.UTF8.GetBytes(password)))
-                return Convert.ToBase64String(mac.ComputeHash(Encoding.ASCII.GetBytes("RDR2Coop Voice " + gamePort)));
-        }
-
         public int HostPort => !remote && hostVoice && port > 0 && port <= 65535 ? port : 0;
 
         public VoiceProcess Host(string password, int gamePort) =>
-            HostPort == 0 ? null : new VoiceProcess("host", "0.0.0.0", port, "Host", RoomSecret(password, gamePort));
+            HostPort == 0 ? null : new VoiceProcess("host", "0.0.0.0", port, "Host", VoiceRoomKey.Derive(password, gamePort));
 
         public void Join(string server, int gamePort, string password, byte id)
         {
             Leave();
             address = remote ? remoteAddress : server;
-            secret = remote ? remotePassword : RoomSecret(password, gamePort);
+            secret = remote ? remotePassword : VoiceRoomKey.Derive(password, gamePort);
             myId = id;
             name = "Player-" + id;
             if (enabled) Start();

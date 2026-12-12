@@ -36,6 +36,11 @@ Python 3.6+, no other dependencies; Linux, Windows or macOS. See README-SERVER.m
 """
 import argparse
 from collections import deque
+import base64
+import contextlib
+import shutil
+import subprocess
+import tempfile
 import ipaddress
 import hashlib
 import hmac
@@ -270,26 +275,86 @@ def write_status(path, relay, empty_since, now):
     os.replace(tmp, path)
 
 
-def serve(port, password, bind="0.0.0.0", name="RDR2 Co-op server", list_server=None, status_file=None, public_ip=None):
+@contextlib.contextmanager
+def voice_room(bind, port, password, game_port):
+    """Match voice/Room.cs. Never send the game password to Mumble."""
+    if port is None:
+        yield
+        return
+    address = str(ipaddress.IPv4Address(bind))
+    binary = shutil.which("mumble-server")
+    if not binary:
+        raise RuntimeError("--mumble requires mumble-server 1.5 on PATH")
+    with tempfile.TemporaryDirectory(prefix="rdr2-voice-") as folder:
+        def openssl(*args):
+            return subprocess.check_output(["openssl", *args], cwd=folder, timeout=15)
+
+        openssl("genrsa", "-out", "key.pem", "2048")
+        public = openssl("rsa", "-in", "key.pem", "-RSAPublicKey_out", "-outform", "DER")
+        secret = base64.b64encode(hmac.new(password.encode(), ("RDR2Coop Voice %d" % game_port).encode(),
+                                            hashlib.sha256).digest())
+
+        def derive(label):
+            return hmac.new(secret, label, hashlib.sha256).hexdigest().upper()
+
+        subject = derive(b"Mumble server " + base64.b64encode(public))
+        openssl("req", "-new", "-x509", "-key", "key.pem", "-days", "365", "-sha256",
+                "-subj", "/CN=" + subject, "-out", "cert.pem")
+        config = os.path.join(folder, "room.ini")
+        with open(config, "w") as f:
+            print("host=" + address, "port=" + str(port), "serverpassword=" + derive(b"Mumble login"),
+                  "users=4", "allowping=false", "bonjour=false", "ice=", "database=room.sqlite",
+                  "sslCert=cert.pem", "sslKey=key.pem", "logfile=room.log", "opusthreshold=0",
+                  sep="\n", file=f)
+        server = subprocess.Popen([binary, "-fg", "-ini", config], cwd=folder,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL)  # Mumble prints its generated admin password
+        try:
+            print("Starting Mumble on tcp/%d" % port, flush=True)
+            yield server
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+
+
+def serve(port, password, bind="0.0.0.0", name="RDR2 Co-op server", list_server=None, status_file=None, public_ip=None, mumble_port=None):
     relay = Relay(password, log=lambda m: print(time.strftime("%H:%M:%S"), m, flush=True), name=name)
     stop = threading.Event()
     if list_server:   # player counts are read without a lock: a stale count for a minute is fine
         threading.Thread(target=keep_listed, args=(list_server, name, port, relay, stop, public_ip), daemon=True).start()
     try:
-        run(relay, port, bind, status_file)
+        run(relay, port, bind, status_file, mumble_port)
     finally:
         stop.set()
         if list_server:
             announce(list_server, "/v1/remove", listing_address({"port": port}, public_ip))
 
 
-def run(relay, port, bind, status_file=None):
+def run(relay, port, bind, status_file=None, mumble_port=None):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((bind, port))
+    with sock, contextlib.ExitStack() as stack:
+        try:
+            voice = stack.enter_context(voice_room(bind, mumble_port, relay.key.decode(), port))
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print("Mumble unavailable (%s). Game relay still running." % error, file=sys.stderr)
+            voice = None
+        relay_loop(relay, sock, port, status_file, voice)
+
+
+def relay_loop(relay, sock, port, status_file, voice):
     sock.settimeout(1.0)
     print(f"relay on udp/{port}, protocol {VERSION}", flush=True)
     empty_since, last_status = time.time(), 0.0
     while True:
+        if voice is not None and voice.poll() is not None:
+            print("Mumble exited. Check the voice port and Mumble installation. Game relay still running.", file=sys.stderr)
+            voice = None
         try:
             data, addr = sock.recvfrom(2048)
             out = relay.handle(data, addr)
@@ -367,11 +432,20 @@ def main():
     ap.add_argument("--public", action="store_true", help="list the room in the online server browser")
     ap.add_argument("--public-ip", type=public_ipv4, help="relay public IPv4 for registry announcements over IPv6; requires --public")
     ap.add_argument("--list-server", default=DEFAULT_LIST_SERVER, help="online room list URL")
+    ap.add_argument("--mumble", action="store_true", help="run a private Mumble 1.5 server with this relay")
+    ap.add_argument("--mumble-port", type=int, help="voice port (default 64738, requires --mumble)")
     ap.add_argument("--status-file", help="write who's in the room to this JSON file every few seconds")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--password")
     g.add_argument("--password-file")
     a = ap.parse_args()
+    if a.mumble_port is not None and not a.mumble:
+        ap.error("--mumble-port requires --mumble")
+    if a.mumble:
+        if a.mumble_port is None:
+            a.mumble_port = 64738
+        if not 1 <= a.mumble_port <= 65535 or a.mumble_port == a.port:
+            ap.error("choose a voice port from 1 to 65535 distinct from the game port")
     if a.public_ip and not a.public:
         ap.error("--public-ip requires --public")
     password = a.password if a.password is not None else open(a.password_file).read().strip()
@@ -380,7 +454,7 @@ def main():
     if a.public and not a.list_server:
         sys.exit("--public needs --list-server URL (the online room list)")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # service stop: still leave the online list
-    serve(a.port, password, a.bind, a.name, a.list_server if a.public else None, a.status_file, a.public_ip)
+    serve(a.port, password, a.bind, a.name, a.list_server if a.public else None, a.status_file, a.public_ip, a.mumble_port)
 
 
 if __name__ == "__main__":

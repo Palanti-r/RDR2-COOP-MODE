@@ -73,15 +73,19 @@ namespace CoopVoice
             var key = new CertificateRequest("CN=Coop", rsa, algorithm, padding).PublicKey;
             var request = new CertificateRequest(Subject(key.EncodedKeyValue.RawData), rsa, algorithm, padding);
             var now = DateTimeOffset.UtcNow;
-            using var cert = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(30));
+            using var cert = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(365));
             File.WriteAllText(Path.Combine(directory, "cert.pem"), Pem("CERTIFICATE", cert.RawData));
         }
 
         public void Host(string executable, WaitHandle stop)
         {
+#if NET9_0_OR_GREATER
+            string folder = Directory.CreateTempSubdirectory("rdr2-voice-").FullName;
+#else
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "RDR2Coop", "Voice", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
+#endif
             try
             {
                 WriteIdentity(folder);

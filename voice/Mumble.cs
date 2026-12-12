@@ -103,7 +103,7 @@ namespace CoopVoice
             lock (writeLock) stream.Write(buffer.GetBuffer(), 0, length);
         }
 
-        public void Receive(Action ready, Action<Audio> play)
+        public void Receive(Action ready, Action<Audio> play, bool stopAfterLogin = false)
         {
             using var reader = new BinaryReader(stream);
             bool joined = false;
@@ -124,6 +124,7 @@ namespace CoopVoice
                 {
                     joined = true;
                     ready();
+                    if (stopAfterLogin) return;
                 }
                 if (joined && type == 1 && size > 1 && size <= 2048 && packet[0] == 0)
                 {

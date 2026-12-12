@@ -24,6 +24,12 @@ static class Program
 
     static void Configuration(string directory)
     {
+        Check(!ServerConfig.Parse(new[] { "--password", "test" }).Mumble, "voice opt-in");
+        var managed = ServerConfig.Parse(new[] { "--password", "test", "--mumble" });
+        Check(managed.Mumble && managed.MumblePort == 64738, "managed voice");
+        Invalid("--password", "test", "--mumble-port", "1");
+        Invalid("--password", "test", "--mumble", "--mumble-port", "27460");
+        Invalid("--password", "test", "--mumble", "--mumble-port", "65536");
         string passwordFile = Path.Combine(directory, "password.txt");
         File.WriteAllText(passwordFile, "  test-password\n");
         var c = ServerConfig.Parse(new[] { "--password-file", passwordFile, "--bind", "127.0.0.1",

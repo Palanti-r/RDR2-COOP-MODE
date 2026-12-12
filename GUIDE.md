@@ -189,6 +189,14 @@ Save settings and restart the game. Only add registry services you trust.
 
 ### Voice, revive and relayed player damage
 
+In **RDR2-COOP.exe → Connection → Voice chat**, leave **Use game server for voice**
+checked for a built-in host or [managed VPS](server/README-SERVER.md#managed-voice).
+To use an independent Mumble 1.5 server, clear it and enter its IP or hostname,
+TCP port and voice password. The address must match a trusted TLS certificate.
+**Test voice connection** uses the current fields and briefly joins without
+opening the microphone. It needs a free slot and an IP or hostname. For a local
+host, start the room in Story Mode first. Save settings and restart the game.
+
 Hold **T** to speak to the voice room and release to mute. Use **U** for text
 chat. **Session → Voice chat** joins or leaves voice; the bundled Windows
 guide covers optional Mumble setup. Voice uses a separate TCP port (64738 by

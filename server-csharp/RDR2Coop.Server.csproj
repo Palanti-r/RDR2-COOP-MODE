@@ -7,6 +7,7 @@
     <NoWarn>SYSLIB0014;SYSLIB0021</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../voice/Room.cs" Link="Room.cs" />
     <!-- Same source as the built-in game relay; no ScriptHook or game APIs. -->
     <Compile Include="../src/Net/*.cs" Link="Net/%(Filename)%(Extension)" />
   </ItemGroup>

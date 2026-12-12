@@ -42,14 +42,18 @@ Microphones beside names in the Session roster, F5 party list and overhead
 nicknames light up red when audio arrives. A crossed mic means the player
 is in voice and quiet. Players outside voice have no microphone icon.
 
+Open Connection > Voice chat. Leave "Use game server for voice" checked
+to follow the game server, including a VPS started with --mumble. Use
+the same game password and game port. Test voice connection briefly joins
+without a microphone. For the test, enter a game IP or DNS hostname.
 Local mode starts Mumble with the built-in host. Allow mumble-server.exe
 through the firewall and forward TCP 64738 when automatic mapping fails.
 Keep the Voice port different from the game port. HostVoice=No disables
 hosting voice. The Windows helper uses .NET Framework 4.8 and the server
 requires the Microsoft Visual C++ x64 runtime. Both are common on game PCs.
 
-For a separate Mumble 1.5 server, select Remote on each PC and set its
-DNS name, port and voice password. Use a trusted TLS certificate and a
+For a separate Mumble 1.5 server, clear the checkbox and set its
+IP or DNS name, port and voice password. Use a trusted TLS certificate and a
 separate server per room. Remote clients join the default channel.
 
 
