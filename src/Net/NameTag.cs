@@ -23,6 +23,9 @@ namespace RDR2Coop.Net
         public static bool Fresh(long age, StateFlags flags) =>
             age >= 0 && age <= FreshMs && (flags & (StateFlags.InCutscene | StateFlags.ScreenFaded)) == 0;
 
+        public static bool NeedsHelp(StateFlags flags) =>
+            (flags & (StateFlags.Downed | StateFlags.Dead | StateFlags.InCutscene | StateFlags.ScreenFaded)) == StateFlags.Downed;
+
         public static bool InRange(float distance, bool throughWalls, int configuredRange) =>
             distance >= 0f && distance <= (throughWalls ? Math.Max(10, Math.Min(300, configuredRange)) : Range);
 

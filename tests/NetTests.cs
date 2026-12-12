@@ -2642,6 +2642,10 @@ static partial class NetTests
         Check(NameTag.Clean("~r~Bob~s~") == "Bob", "colour codes stripped: " + NameTag.Clean("~r~Bob~s~"));
         Check(NameTag.Clean(" Ann ~COLOR_RED~Lee ") == "Ann Lee", "a long code inside, spaces trimmed");
         Check(NameTag.Clean(null) == "" && NameTag.Clean("~q~") == "", "nothing left: empty (not drawn)");
+        Check(NameTag.NeedsHelp(StateFlags.Downed | StateFlags.InMission), "downed teammates need help during missions");
+        Check(!NameTag.NeedsHelp(StateFlags.None) && !NameTag.NeedsHelp(StateFlags.Downed | StateFlags.Dead)
+            && !NameTag.NeedsHelp(StateFlags.Downed | StateFlags.ScreenFaded)
+            && !NameTag.NeedsHelp(StateFlags.Downed | StateFlags.InCutscene), "hide help after recovery, death or transition");
         Check(NameTag.Fresh(2000, StateFlags.None) && !NameTag.Fresh(2001, StateFlags.None), "stale names hidden");
         Check(!NameTag.Fresh(0, StateFlags.ScreenFaded) && !NameTag.Fresh(0, StateFlags.InCutscene), "hidden during remote transitions");
         Check(NameTag.InRange(150f, true, 150) && !NameTag.InRange(150.1f, true, 150), "highlight range");
@@ -3674,6 +3678,10 @@ static partial class NetTests
 
     static void PartyDownAll()
     {
+        Check(PartyDown.ReviveDuration(float.NaN) == 0 && PartyDown.ReviveDuration(float.PositiveInfinity) == 0
+            && PartyDown.GetUpDelay(PartyDown.ReviveDuration(0)) == 0, "missing revive clip falls back immediately");
+        Check(PartyDown.GetUpDelay(PartyDown.ReviveDuration(1.2f)) == 600, "partner rises halfway through the gesture");
+        Check(PartyDown.ReviveDuration(10f) == 2500 && PartyDown.GetUpDelay(2500) == 850, "long clips cannot hold up recovery");
         Check(!PartyDown.AllDown(new bool[0]), "alone: nobody to wait for, so not 'all down' (the down state is off anyway)");
         Check(!PartyDown.AllDown(new[] { true, false }), "one partner still up");
         Check(PartyDown.AllDown(new[] { true }) && PartyDown.AllDown(new[] { true, true, true }), "everyone down");

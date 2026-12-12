@@ -4,6 +4,8 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- A red help badge marks downed teammates overhead, in the F5 party list and in the Session roster. The overhead badge stays visible when nicknames are off.
+- Press F7 beside a downed teammate to turn toward them and help them up. Nearby players see the revive gesture too. If the clip is unavailable, the revive takes effect immediately.
 - Microphones beside player names light up when their voice reaches you. Look above teammates, in the Session roster or in the F5 party list.
 - Hold T for room-wide voice chat. Release to mute. The microphone stays on the HUD.
   Text chat moves to U. Session > Voice chat lets you leave or rejoin voice.

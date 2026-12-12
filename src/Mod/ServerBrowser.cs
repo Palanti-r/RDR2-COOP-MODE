@@ -62,6 +62,7 @@ namespace RDR2Coop.Mod
         readonly Func<List<RosterEntry>> _sessionRoster;
         readonly Func<byte> _hostId, _myId;
         readonly VoiceChat _voice;
+        readonly Func<byte, bool> _needsHelp;
         Mode _mode;
         MoneyTransferMenu _moneyMenu;
         bool _moneyReturnToBrowser;
@@ -133,7 +134,7 @@ namespace RDR2Coop.Mod
         public ServerBrowser(string[] listServers, Func<Room, bool> isOwn, Func<bool> canHost, Func<string> hostPassword,
                              Func<string> partyLabel, Action toggleParty, Keys closeKey, Func<string> updateLabel, Action update,
                              Action<string> networkLog, Func<int> relayPingMs,
-                             Func<List<RosterEntry>> sessionRoster, Func<byte> hostId, Func<byte> myId, VoiceChat voice)
+                             Func<List<RosterEntry>> sessionRoster, Func<byte> hostId, Func<byte> myId, VoiceChat voice, Func<byte, bool> needsHelp)
         {
             _partyLabel = partyLabel;
             _updateLabel = updateLabel;
@@ -146,6 +147,7 @@ namespace RDR2Coop.Mod
             _hostId = hostId;
             _myId = myId;
             _voice = voice;
+            _needsHelp = needsHelp;
             _listServers = listServers ?? Array.Empty<string>();
             _isOwn = isOwn;
             _canHost = canHost;
@@ -548,8 +550,10 @@ namespace RDR2Coop.Mod
                 var colour = Color.FromArgb(255, rgb.r, rgb.g, rgb.b);
                 Ui.Box(x, row + 5f, 4f, 15f, colour);
                 _voice.DrawPlayer(player.Id, x + 9f, row + 3f, 18f);
-                Ui.TextAt(PlayerIdentity.Label(player.Name, player.Id == host, player.Id == me, 26),
-                    x + 32f, row, 0.30f, colour, Ui.BodyFont);
+                bool help = _needsHelp(player.Id);
+                if (help) NameTags.DrawHelp(x + 32f, row + 4f, 16f);
+                Ui.TextAt(PlayerIdentity.Label(player.Name, player.Id == host, player.Id == me, help ? 24 : 26),
+                    x + (help ? 54f : 32f), row, 0.30f, colour, Ui.BodyFont);
                 row += 23f;
             }
         }
