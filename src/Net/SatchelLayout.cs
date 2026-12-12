@@ -5,13 +5,22 @@ namespace RDR2Coop.Net
     // Presentation only; item wire IDs and inventory rules stay in ItemGift.
     public static class SatchelLayout
     {
-        public const int Columns = 5, All = 0, Provisions = 1, Tonics = 2, Categories = 3;
+        public const int Columns = 5, All = 0, Provisions = 1, Tonics = 2, Ammo = 3, Categories = 4;
+        public const int VisibleItems = Columns * 3;
 
         public static bool InCategory(int item, int category)
         {
             if (!ItemGift.Valid(item, 1)) return false;
-            bool tonic = item == 6 || item == 7;
-            return category == All || (category == Tonics && tonic) || (category == Provisions && !tonic);
+            if (category == All) return true;
+            if (ItemGift.IsAmmo(item)) return category == Ammo;
+            return category == (item == 6 || item == 7 ? Tonics : Provisions);
+        }
+
+        public static int FirstVisible(int selected, int count)
+        {
+            int lastRow = (count - 1) / Columns;
+            int firstRow = Math.Min(selected / Columns - 1, lastRow - 2);
+            return Math.Max(0, firstRow) * Columns;
         }
 
         public static int QuantityLimit(int owned) => Math.Max(0, Math.Min(ItemGift.MaxQuantity, owned));
