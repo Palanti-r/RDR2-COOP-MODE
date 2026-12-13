@@ -42,7 +42,7 @@ sealed class PlayableNpcDialog : Form
         var help = new Label
         {
             Text = "Close RDR2 and click Install to apply the built-in character profiles. "
-                + "Every guest gets the player weapon animation group, which makes walking reload work.",
+                + "Selected guests use the default animation setting. On-foot reload animations are experimental.",
             AutoSize = true, MaximumSize = new Size(580, 0), Margin = new Padding(3, 3, 3, 12)
         };
         var intro = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Dock = DockStyle.Fill };
