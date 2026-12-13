@@ -33,6 +33,9 @@ namespace RDR2Coop.Mod
         public static bool CarryGroup;
         bool _carrying;
         bool _wasMounted;
+        // PCF_CanBeAttackedByFriendlyPed in the bundled API. Keep the PLAYER
+        // relationship for NPCs and change only this stand-in's permission.
+        const int CanBeAttackedByFriendlyPed = 569;
         bool _catchNpcHits, _catchPlayerHits;
         readonly PuppetAim _aim = new PuppetAim();   // their aim and shots (AimShots.cs)
         public readonly Carrying Carried = new Carrying();   // what they carry (Carrying.cs)
@@ -56,6 +59,7 @@ namespace RDR2Coop.Mod
             PED.SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(ped, 1);   // never: on or off a horse is their game's call (it threw riders off at speed)
             ENTITY.SET_ENTITY_CAN_BE_DAMAGED(ped, false);
             PED.SET_PED_CAN_BE_TARGETTED(ped, false);
+            PED.SET_PED_CONFIG_FLAG(ped, CanBeAttackedByFriendlyPed, false);
             PED.SET_PED_RELATIONSHIP_GROUP_HASH(ped, MISC.GET_HASH_KEY("PLAYER"));
 
             return new Puppet { PedModel = requested, ActualPedModel = model, _ped = ped, _name = name };
@@ -99,20 +103,25 @@ namespace RDR2Coop.Mod
         public void SetCatchHits(bool npcHits, bool playerHits)
         {
             if ((_catchNpcHits == npcHits && _catchPlayerHits == playerHits) || !Exists) return;
-            if (_catchPlayerHits != playerHits) PED.SET_PED_CAN_BE_TARGETTED(_ped, playerHits);
-            _catchNpcHits = npcHits;
-            _catchPlayerHits = playerHits;
+            if (_catchPlayerHits != playerHits)
+            {
+                // Targetability alone still leaves the game's friendly attack restriction.
+                PED.SET_PED_CONFIG_FLAG(_ped, CanBeAttackedByFriendlyPed, playerHits);
+                PED.SET_PED_CAN_BE_TARGETTED(_ped, playerHits);
+            }
             if (npcHits || playerHits)
             {
                 ENTITY.CLEAR_ENTITY_LAST_DAMAGE_ENTITY(_ped);
                 Peds.ArmTrap(_ped);
-                ENTITY.SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(_ped, playerHits, MISC.GET_HASH_KEY("PLAYER"));
             }
             else
             {
                 ENTITY.SET_ENTITY_INVINCIBLE(_ped, true);
                 ENTITY.SET_ENTITY_CAN_BE_DAMAGED(_ped, false);
             }
+            ENTITY.SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(_ped, playerHits, MISC.GET_HASH_KEY("PLAYER"));
+            _catchNpcHits = npcHits;
+            _catchPlayerHits = playerHits;
         }
 
         long _lastRagdollMs;
