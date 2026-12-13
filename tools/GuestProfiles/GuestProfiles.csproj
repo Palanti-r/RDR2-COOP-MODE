@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Common.cs;../CharacterPicker/PlayableNpcProfiles.cs;../../src/Net/CharacterPolicy.cs;../../src/Net/Ini.cs" />
+    <EmbeddedResource Include="../CharacterPicker/Data/metapeds.ymt" LogicalName="CoopPlayableCharacters.ymt" />
+  </ItemGroup>
+</Project>

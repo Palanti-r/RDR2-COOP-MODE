@@ -76,6 +76,10 @@ Join as a guest in Story Mode, stand on foot in safe free roam, press **F10 twic
 
 ### Install the built-in guest profiles
 
+The Windows ZIP includes the complete 22-guest replacement in `RDR2-Coop/lml/RDR2CoopPlayableCharacters/`. Copy the contents of `RDR2-Coop` beside `RDR2.exe` for a fresh manual install. The new launcher installer and updater also add the pair when both files are missing. LML Beta 11 must be installed to load them. Back up custom replacements before copying files manually.
+
+Use the launcher to install LML or merge profiles into an existing installation.
+
 1. Close RDR2. Open **Install character mods** in the picker. Choose the folder containing `RDR2.exe` if prompted.
 2. If the picker asks for Lenny's Mod Loader, use its Beta 11 ZIP or unpacked folder. A personal build with the loader embedded installs it automatically.
 3. Leave **All built-in guests** selected and click **Install**. The picker installs the complete population table and its LML manifest under `lml/RDR2CoopPlayableCharacters/`. On an existing installation, it merges the selected guest rows and saves a backup before changing the table.

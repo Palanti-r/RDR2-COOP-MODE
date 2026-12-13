@@ -57,6 +57,8 @@ public static class CoopInstaller
             throw new InvalidDataException("The package runtime manifest is incomplete.");
         var files = new[] { "dinput8.dll", "ScriptHookRDR2.dll", "RDR2-COOP.exe", "RDR2-COOP.exe.config" }
             .Concat(runtime)
+            .Concat(PlayableNpcProfiles.MissingFrom(name => Safe(game, name))
+                ? PlayableNpcProfiles.PackageFiles : Array.Empty<string>())
             .Concat(seedSettings ? new[] { DefaultSettings.RelativePath } : Array.Empty<string>())
             .Concat(new[] { "RDR2Coop.asi" }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 

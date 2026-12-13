@@ -31,6 +31,9 @@ Manual installation
    https://www.dev-c.com/rdr2/scripthookrdr2/.
 3. Copy RDR2Coop.asi, the complete RDR2Coop folder, and
    RDR2-COOP.exe plus its .exe.config beside RDR2.exe.
+   Copy lml/RDR2CoopPlayableCharacters into the game's lml folder for all
+   22 guest profiles. If you have customized this replacement, keep your
+   files and use Install character mods to merge the profiles instead.
    For an update, back up and replace the old RDR2Coop runtime folder cleanly,
    retaining its backup subfolder. Copy scripts/RDR2Coop.ini only if it is
    missing. Keep your existing INI and RDR2Coop.character when updating.
@@ -41,9 +44,9 @@ Manual installation
    Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
 4. Open RDR2-COOP.exe in the game folder, choose Host or Guest
    and save. Connection > Test connection checks UDP and protocol, not the
-   room password. For playable NPC profiles, use Install character mods in the
-   picker with LML Beta 11 (separate prerequisite unless embedded in a
-   personal build). This is optional and not part of core setup.
+   room password. The profiles require Lenny's Mod Loader Beta 11.
+   Install the loader separately if vfs.asi is missing beside RDR2.exe.
+   Restart the game after installing the loader or profiles.
 5. Start Story Mode, load a save and press F10 twice.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
    forwarding if UPnP is unavailable (default 27460).
