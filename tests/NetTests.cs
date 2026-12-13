@@ -169,6 +169,7 @@ static partial class NetTests
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
         Run("NPC reload recovery waits for a stalled reload and rejects changed weapon or ammo", GuestReloadRecoveryRules);
         Run("reload skip diagnostics: a dropped press reports once, standing or flickering gates are rate limited", ReloadSkipLogging);
+        Run("mounted guest reload stays bound to one horse and never refills", MountedGuestReload);
         Run("Sadie recovers on foot with old and new profile settings", SadieProfileReload);
         Run("native reload list accepts explicitly configured NPC guests", GuestNativeReloadModels);
         foreach (var guest in CharacterPolicy.Guests)
@@ -2147,6 +2148,28 @@ static partial class NetTests
         Check(!guard.Blocked(115000) && barber.Blocked(115000), "barber stays protected after bath exit");
         barber.Observe(false, 116000);
         Check(barber.Blocked(118999) && !barber.Blocked(119000), "haircut exit settle");
+    }
+
+    static void MountedGuestReload()
+    {
+        const GuestReloadRecovery.Action none = GuestReloadRecovery.Action.None, retry = GuestReloadRecovery.Action.RequestNativeReload;
+        var r = new GuestReloadRecovery();
+        GuestReloadRecovery.Action Tick(long at, int mount = 23, bool press = false, bool busy = false, int clip = 1,
+            GuestReloadMode mode = GuestReloadMode.NativeTaskAndRefill) =>
+            r.Update(1, 2, 3, 4, clip, 6, 10, at, press, busy, mode, mount);
+
+        Check(Tick(0, press: true) == none && Tick(1999) == none, "original input has priority");
+        Check(Tick(2000) == retry && Tick(2500, press: true) == none, "one retry per stalled request");
+        Check(Tick(4000) == none && Tick(5001) == none && !r.Active, "no forced refill on horseback");
+        Tick(6000, press: true);
+        Check(Tick(8000, busy: true) == none && Tick(10000, busy: true) == none, "leave mounted animations alone");
+        Check(Tick(10100, clip: 2) == none && !r.Active, "progress cancels");
+        foreach (var change in new[] { (0, 23), (23, 0), (23, 24) })
+        {
+            Tick(11000, change.Item1, press: true);
+            Check(Tick(13000, change.Item2) == none && !r.Active, "no retry across mount changes");
+        }
+        Check(Tick(14000, press: true, mode: GuestReloadMode.Off) == none && !r.Active, "opt-out applies on horseback");
     }
 
     static void SadieProfileReload()

@@ -18,7 +18,7 @@ namespace RDR2Coop.Mod
 
         // guest_reload_skip names the gate that dropped the attempt: every dropped
         // reload press logs once, idle gate changes at most every two seconds.
-        // blocked is the caller's first failing guest-role gate (see CoopScript.SwapBlockReason).
+        // blocked is the caller's first failing guest-role gate (see CoopScript.GuestBlockReason).
         void NoteSkip(long now, string reason, bool pressed)
         {
             var log = _skip.Record(now, reason, pressed);
@@ -31,7 +31,7 @@ namespace RDR2Coop.Mod
             bool pressed = PAD.IS_CONTROL_JUST_PRESSED(0, Reload);
             if (blocked != null) { Reset(); NoteSkip(now, blocked, pressed); return; }
             // Some NPC profiles suppress the mapped reload control. Read it only
-            // after the on-foot/free-roam checks and never consume chat input.
+            // after the free-roam checks and never consume chat input.
             if (Chat.Typing)
             { Reset(); NoteSkip(now, "text_input", pressed); return; }
             if (!pressed && PAD.IS_DISABLED_CONTROL_JUST_PRESSED(0, Reload))
@@ -45,6 +45,15 @@ namespace RDR2Coop.Mod
             try
             {
                 int handle = ped.Handle;
+                int mount = 0;
+                if (PED.IS_PED_ON_MOUNT(handle))
+                {
+                    mount = PED.GET_MOUNT(handle);
+                    if (!Peds.Exists(mount) || !PED.IS_PED_FULLY_ON_MOUNT(handle, false))
+                    { Reset(); NoteSkip(now, "mount_transition", pressed); return; }
+                    if (RideDouble.With != 0 || PED._GET_RIDER_OF_MOUNT(mount, false) != handle)
+                    { Reset(); NoteSkip(now, "mount_passenger", pressed); return; }
+                }
                 if (PED.IS_PED_SHOOTING(handle)) { Reset(); NoteSkip(now, "ped_shooting", pressed); return; }
                 if (PED.IS_PED_USING_ANY_SCENARIO(handle)) { Reset(); NoteSkip(now, "scenario_active", pressed); return; }
                 if (PED.IS_PED_IN_MELEE_COMBAT(handle)) { Reset(); NoteSkip(now, "melee_combat", pressed); return; }
@@ -66,18 +75,18 @@ namespace RDR2Coop.Mod
                 { Reset(); NoteSkip(now, $"ammo clip={clip} capacity={capacity} total={total}", pressed); return; }
                 bool reloading = _request.Active && PED.IS_PED_RELOADING(handle);
                 bool wasActive = _request.Active;
-                var action = _request.Update(handle, entity, weapon, ammoType, clip, capacity, total, now, pressed, reloading, mode);
+                var action = _request.Update(handle, entity, weapon, ammoType, clip, capacity, total, now, pressed, reloading, mode, mount);
                 if (action == GuestReloadRecovery.Action.None)
                 {
                     if (pressed && !wasActive && _request.Active)   // the press was accepted: proves input detection works
-                        CoopScript.Log($"guest_reload_request model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} clip={clip} total={total} capacity={capacity} mode={mode}");
+                        CoopScript.Log($"guest_reload_request model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} clip={clip} total={total} capacity={capacity} mode={mode} mount={mount}");
                     NoteSkip(now, null, false);   // every gate open: the skip memory clears
                     return;
                 }
                 if (action == GuestReloadRecovery.Action.RequestNativeReload)
                 {
                     TASK.TASK_RELOAD_WEAPON(handle, true);
-                    CoopScript.Log($"guest_reload_retry model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} entity={entity} clip={clip} total={total} mode={mode}");
+                    CoopScript.Log($"guest_reload_retry model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} entity={entity} clip={clip} total={total} mode={mode} mount={mount}");
                     return;
                 }
 
