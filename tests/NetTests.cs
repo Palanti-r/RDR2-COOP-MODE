@@ -4206,6 +4206,17 @@ static partial class NetTests
         Check(PumpUntil(() => hits.Count == 7, a, b), "both directions resume without reconnecting");
         Check(hits[5].Item3.DirectPlayerHit && hits[6].Item3.DirectPlayerHit && !hits[0].Item3.DirectPlayerHit,
               "direct hits retain their source separately from world hits");
+
+        guest.Seq++;
+        guest.Pose = PoseFlags.Aiming;
+        b.SendState(guest);
+        Check(PumpUntil(() => observed.Seq == guest.Seq && !Hit.CanExchange(observed, here, 0), a, b),
+              "revoking permission disables an active target without reconnecting");
+        guest.Seq++;
+        guest.Pose |= PoseFlags.FriendlyFire;
+        b.SendState(guest);
+        Check(PumpUntil(() => observed.Seq == guest.Seq && Hit.CanExchange(observed, here, 0), a, b),
+              "permission can resume alongside other pose flags");
         Bye(a, b);
     }
 
