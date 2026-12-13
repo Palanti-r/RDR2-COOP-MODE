@@ -41,7 +41,7 @@ static class InstallationDiagnostics
     const string StandardDll = "RDR2Coop/RDR2Coop.dll";
     const string LegacyLoader = "ScriptHookRDRDotNet.asi";
     const string LegacyDll = "scripts/RDR2Coop.dll";
-    const string Settings = "scripts/RDR2Coop.ini";
+    const string Settings = DefaultSettings.RelativePath;
     const string NetworkLog = "scripts/RDR2Coop.Network.log";
     const string FxrPath = "RDR2Coop/runtime/host/fxr";
     const string FrameworkPath = "RDR2Coop/runtime/shared/Microsoft.NETCore.App";
@@ -278,7 +278,7 @@ static class InstallationDiagnostics
     static string SettingsPath(string directory, bool standard)
     {
         string[] paths = standard
-            ? new[] { "RDR2Coop/scripts/RDR2Coop.ini", "RDR2Coop/RDR2Coop.ini", Settings }
+            ? DefaultSettings.StandardPaths
             : new[] { "scripts/scripts/RDR2Coop.ini", Settings };
         return paths.FirstOrDefault(path => File.Exists(Under(directory, path)));
     }

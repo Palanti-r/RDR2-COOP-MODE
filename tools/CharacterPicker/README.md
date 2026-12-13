@@ -10,7 +10,7 @@ Extract the ZIP, open `RDR2-Coop/`, and copy `dinput8.dll`, `ScriptHookRDR2.dll`
 
 ### Install, update and remove
 
-- **Fresh install or repair:** close the game and run the picker from the extracted `RDR2-Coop/` folder. Choose **Install co-op…** and select the game folder. It copies missing files and refuses to overwrite different co-op binaries.
+- **Fresh install or repair:** close the game and run the picker from the extracted `RDR2-Coop/` folder. Choose **Install co-op…** and select the game folder. It copies missing files and refuses to overwrite different co-op binaries. A fresh install or repair with no active INI creates `scripts/RDR2Coop.ini` from the default embedded in the EXE. The game reads the editable on-disk file, and the launcher preserves any existing active INI.
 - **Update:** use the manual copy above and follow the bundled `README-WINDOWS.txt`. Preserve your INI, character selection, backups and any newer working ScriptHook files. Use only one co-op loader.
 - **Uninstall:** with the game closed, choose **Uninstall co-op…** and confirm the target folder. Keep the shared-files box unchecked if other mods use ScriptHook, the ASI loader or LML. Backups and story saves remain; save any INI or logs you want to keep first.
 
@@ -81,7 +81,7 @@ Join as a guest in Story Mode, stand on foot in safe free roam, press **F10 twic
 3. Leave **All built-in guests** selected and click **Install**. The picker installs the complete population table and its LML manifest under `lml/RDR2CoopPlayableCharacters/`. On an existing installation, it merges the selected guest rows and saves a backup before changing the table.
 4. Restart RDR2, join as a guest in Story Mode and choose your character from **F10 → F10 → Character**. If several mods replace `metapeds.ymt`, give the co-op replacement priority in LML.
 
-With an installed co-op INI open, the picker saves the installed guests to **General → Guest Native Reload Models**. To update Sadie alone, select **Sadie Adler** and click **Install**. For a guest whose reload still fails, the **Force player weapon animations for this guest** option applies the player animation group to that guest.
+Installing NPC profiles no longer marks them as native-only for reloads. On-foot recovery stays available by default with `GuestReloadFix=Yes`; Arthur and both John presets use the game's own reload behavior. To update Sadie alone, select **Sadie Adler** and click **Install**. For a guest whose reload still fails, the **Force player weapon animations for this guest** option applies the player animation group to that guest.
 
 To check a guest in free roam, fire one round on foot, reload with spare ammo,
 and switch between two carried weapons. With a depleted Health Core, use a
@@ -91,7 +91,7 @@ the guest, a nearby pedestrian and a horse on both players' screens.
 
 To undo a first install, disable the co-op profile in LML. To undo a merge,
 close the game and restore the saved backup to the original `metapeds.ymt` path.
-Remove the model from **Guest Native Reload Models** when disabling its profile.
+Use **General → Guest Native Only Reload Models** to opt a specific NPC out of the stalled refill while keeping the native retry.
 
 ### Experimental animation compatibility test
 

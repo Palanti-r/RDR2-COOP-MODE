@@ -27,6 +27,15 @@ try {
     $packageDir = Join-Path $root 'RDR2-Coop'
     [void][IO.Directory]::CreateDirectory($game)
     [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $packageDir $picker)))
+    # The loose copy is for manual installs; the launcher must not depend on it.
+    $packageIni = Join-Path $packageDir 'scripts/RDR2Coop.ini'
+    $expectedIni = [Convert]::ToBase64String([IO.File]::ReadAllBytes($packageIni))
+    [IO.File]::Delete($packageIni)
+    $fresh = Join-Path $root 'Fresh Game'
+    Put "$fresh/RDR2.exe"
+    [void][CoopInstaller]::Install($packageDir, $fresh)
+    Check ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$fresh/scripts/RDR2Coop.ini")) -eq $expectedIni) 'Fresh install did not write the embedded default INI.'
+
     ExpectFailure { [CoopInstaller]::Install($packageDir, $game) } 'RDR2.exe'
     ExpectFailure { [RDR2CoopUninstall]::Remove($game, $true) } 'RDR2.exe'
     Put "$game/RDR2.exe"
@@ -63,6 +72,14 @@ try {
     Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 0 files')) 'Update was not idempotent.'
     $backup = Get-ChildItem -LiteralPath "$game/RDR2Coop/backup" -Directory -Filter 'update-*' | Select-Object -First 1
     Check ([IO.File]::ReadAllText((Join-Path $backup.FullName 'previous/RDR2Coop/RDR2Coop.dll')) -eq 'old version') 'Missing rollback copy.'
+    [IO.File]::Delete("$game/scripts/RDR2Coop.ini")
+    Put "$game/RDR2Coop/RDR2Coop.ini" 'my higher-priority settings'
+    Check (([CoopInstaller]::Install($packageDir, $game)).Contains('Installed 0 files')) 'Repair ignored the active runtime INI.'
+    Check ([IO.File]::ReadAllText("$game/RDR2Coop/RDR2Coop.ini") -eq 'my higher-priority settings') 'Repair overwrote the active runtime INI.'
+    Check (!(Test-Path -LiteralPath "$game/scripts/RDR2Coop.ini")) 'Repair created a shadow INI.'
+    [IO.File]::Delete("$game/RDR2Coop/RDR2Coop.ini")
+    [void][CoopInstaller]::Install($packageDir, $game)
+    Check ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$game/scripts/RDR2Coop.ini")) -eq $expectedIni) 'Repair did not restore the embedded default INI.'
     [IO.File]::Delete("$game/scripts/RDR2Coop.ini")
     [IO.Directory]::Delete("$game/scripts")
     Put "$game/RDR2Coop/backup/hostworld-joined.txt"

@@ -2152,7 +2152,7 @@ static partial class NetTests
     {
         foreach (string list in new[] { "", "cs_mrsadler, CS_KAREN" })
         {
-            var models = CharacterPolicy.ParseNativeReloadModels(list);
+            var models = CharacterPolicy.ReadNativeOnlyReloadModels(Ini.Parse("[Coop]\nGuestNativeReloadModels=" + list + "\n"));
             var mode = CharacterPolicy.ReloadMode(true, "CS_MRSADLER", models);
             Check(mode == GuestReloadMode.NativeTaskAndRefill, "Sadie retains fallback");
             Check(CharacterPolicy.ReloadMode(false, "CS_MRSADLER", models) == GuestReloadMode.Off, "honor opt-out");
@@ -2170,7 +2170,20 @@ static partial class NetTests
 
     static void GuestNativeReloadModels()
     {
-        Check(CharacterPolicy.ParseNativeReloadModels(null).Count == 0, "old INIs leave all guests on the existing reload path");
+        var old = Ini.Parse("[Coop]\nGuestNativeReloadModels=CS_MRSADLER, CS_DUTCH, CS_CHARLESSMITH\n");
+        var explicitOptOut = Ini.Parse("[Coop]\nGuestNativeOnlyReloadModels=CS_DUTCH,CS_MRSADLER\n");
+        var legacy = CharacterPolicy.ReadNativeOnlyReloadModels(old);
+        Check(legacy.Count == 0, "legacy auto-filled list is not an opt-out");
+        foreach (var guest in CharacterPolicy.Guests)
+        {
+            bool protagonist = guest.model == "PLAYER_THREE" || guest.model == "CS_JOHNMARSTON";
+            var fallback = protagonist ? GuestReloadMode.Off : GuestReloadMode.NativeTaskAndRefill;
+            Check(CharacterPolicy.ReloadMode(true, guest.model, legacy) == fallback, "default " + guest.model);
+            var expected = guest.model == "CS_DUTCH" || guest.model == "CS_MRSADLER" ? GuestReloadMode.NativeTask : fallback;
+            Check(CharacterPolicy.ReloadMode(true, guest.model, CharacterPolicy.ReadNativeOnlyReloadModels(explicitOptOut)) == expected,
+                "explicit preference " + guest.model);
+        }
+        Check(CharacterPolicy.ReloadMode(true, "PLAYER_ZERO", legacy) == GuestReloadMode.Off, "Arthur remains native");
         var models = CharacterPolicy.ParseNativeReloadModels(" cs_mrsadler, CS_MRSADLER, , PLAYER_ZERO, PLAYER_THREE, invalid ");
         Check(models.SetEquals(new[] { "CS_MRSADLER" }), "only supported NPC models, case insensitive");
         Check(!models.Contains("CS_MARYBETH") && !models.Contains("CS_MOLLYOSHEA"), "Sadie profile does not affect Mary-Beth or Molly");

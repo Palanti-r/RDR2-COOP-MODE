@@ -51,8 +51,8 @@ Manual installation
 Voice chat
 Hold T to speak and release to mute. U opens text chat. Existing Chat=T
 bindings move to U at runtime. Both keys are configurable in Key bindings.
-The microphone stays visible. Red background means transmitting, a slash
-means muted and a red underline means disconnected. Open Session > Voice
+The upper-right microphone badge shows LIVE, MUTED, CONNECTING, OFFLINE
+or OFF. The badge uses a red background while transmitting. Open Session > Voice
 chat to leave or rejoin. All players in the voice room hear each other.
 Microphones beside names in the Session roster, F5 party list and overhead
 nicknames light up red when audio arrives. A crossed mic means the player

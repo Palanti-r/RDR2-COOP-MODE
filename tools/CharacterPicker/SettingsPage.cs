@@ -92,12 +92,4 @@ sealed class SettingsPage : FrontierPage
             section[setting.Key] = value;
         }
     }
-
-    public void AddNativeReloadModels(IEnumerable<string> models)
-    {
-        var row = _grid.Rows.Cast<DataGridViewRow>().First(r => ((Setting)r.Tag).Key == "GuestNativeReloadModels");
-        var native = CharacterPolicy.ParseNativeReloadModels(Convert.ToString(row.Cells[1].Value));
-        native.UnionWith(models);
-        row.Cells[1].Value = string.Join(", ", CharacterPolicy.Guests.Where(guest => native.Contains(guest.model)).Select(guest => guest.model));
-    }
 }

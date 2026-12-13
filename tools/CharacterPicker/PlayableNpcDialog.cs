@@ -11,16 +11,12 @@ sealed class PlayableNpcDialog : Form
     readonly CheckBox _playerAnimations = new CheckBox { Text = "Force player weapon animations for this guest", AutoSize = true, Enabled = false };
     readonly Button _install = new FrontierButton { Text = "&Install", AutoSize = true, Padding = new Padding(12, 4, 12, 4), Enabled = false, Accent = true };
     readonly string _gameDirectory;
-    readonly string _iniPath;
     readonly LmlInstallPanel _loader;
     readonly (string name, string model)[] _guests;
 
-    public string[] NativeReloadModels { get; private set; }
-
-    public PlayableNpcDialog(string gameDirectory, string iniPath)
+    public PlayableNpcDialog(string gameDirectory)
     {
         _gameDirectory = gameDirectory;
-        _iniPath = iniPath;
         Text = "Install character mods";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -110,17 +106,8 @@ sealed class PlayableNpcDialog : Form
             string model = _character.SelectedIndex == 0 ? null : _guests[_character.SelectedIndex - 1].model;
             _loader.InstallBuiltInIfNeeded();
             var installed = PlayableNpcProfiles.InstallBuiltIn(_gameDirectory, model, _playerAnimations.Checked);
-            NativeReloadModels = installed.models.Where(m => !CharacterPolicy.IsSadie(m)).ToArray();
-            if (_iniPath != null && NativeReloadModels.Length != 0)
-                Ini.AddCoopListValues(_iniPath, "GuestNativeReloadModels", NativeReloadModels);
-            string settings = NativeReloadModels.Length == 0
-                ? "Sadie uses on-foot recovery when Guest Reload Fix is enabled."
-                : _iniPath != null
-                ? "Guest reload settings saved."
-                : "Open the installed RDR2Coop.ini in the app and add these models to Guest Native Reload Models.\n"
-                    + string.Join(", ", NativeReloadModels);
             MessageBox.Show(this, "Playable guest profiles are available at\n" + installed.path
-                + "\n\nLenny's Mod Loader loads this replacement when RDR2 starts. Ensure no other mod takes priority for metapeds.ymt. " + settings
+                + "\n\nLenny's Mod Loader loads this replacement when RDR2 starts. Ensure no other mod takes priority for metapeds.ymt. On-foot reload recovery stays available."
                 + "\n\nRestart RDR2 and choose your guest in the in-game Character tab.",
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             DialogResult = DialogResult.OK;

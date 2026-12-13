@@ -199,7 +199,44 @@ namespace RDR2Coop.Mod
             }
             bool held = down && !waitForRelease;
             client?.Hold(held);
-            DrawMic(232, 654, 30, held && state == "talking", connected);
+            if (!menu && !HUD.IS_PAUSE_MENU_ACTIVE() && !HUD.IS_HUD_HIDDEN()
+                && CAM.IS_SCREEN_FADED_IN() && !MissionProbe.InMissionScene && !Cutscenes.Playing)
+                DrawLocalBadge(state, held, enabled);
+        }
+
+        // Keep the badge above the party panel, which begins at y=60.
+        // Adjust its width, not its right anchor, for non-16:9 displays.
+        static void DrawLocalBadge(string state, bool held, bool enabled)
+        {
+            bool live = held && state == "talking";
+            bool connected = state == "muted" || state == "talking";
+            string label = live ? "LIVE" : connected ? "MUTED" : state == "starting" ? "CONNECTING" : enabled ? "OFFLINE" : "OFF";
+            const float top = 14f, height = 32f, width = 126f;
+            float scaleX = (16f / 9f) / Ui.Aspect();
+            float left = 1280f - (24f + width) * scaleX;
+            var ivory = Color.FromArgb(255, 247, 232, 199);
+            var brass = Color.FromArgb(255, 160, 119, 68);
+            var red = Color.FromArgb(255, 177, 42, 34);
+            var ink = Color.FromArgb(242, 26, 19, 16);
+            var paper = live ? Color.FromArgb(245, 104, 24, 21) : ink;
+            void Box(float x, float y, float w, float h, Color c) =>
+                Ui.Box(left + x * scaleX, top + y, w * scaleX, h, c);
+            Box(0, 0, width, height, paper);
+            Ui.Sprite("pausemenu_textures", "menu_ink_large1", left, top, width * scaleX, height, paper);
+            Box(4, 3, width - 8, 1, brass);
+            Box(4, height - 4, width - 8, 1, brass);
+            Box(0, 4, 3, height - 8, live || !connected ? red : brass);
+            Box(37, 7, 1, 18, brass);
+
+            // Capsule, cradle and stand, drawn without an external texture.
+            Box(18, 8, 6, 12, ivory);
+            Box(17, 10, 8, 7, ivory);
+            Box(14, 15, 2, 6, ivory); Box(26, 15, 2, 6, ivory);
+            Box(16, 20, 10, 2, ivory); Box(20, 22, 2, 3, ivory);
+            Box(17, 25, 8, 1, ivory);
+            if (connected && !live)
+                for (int step = 0; step < 8; step++) Box(11 + step * 2, 23 - step * 2, 3, 3, red);
+            Ui.TextAt(label, left + 46 * scaleX, top + 8, 0.27f, ivory, Ui.TitleFont);
         }
 
         public void DrawPlayer(byte id, float x, float y, float size)

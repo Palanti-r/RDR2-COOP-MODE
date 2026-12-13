@@ -202,7 +202,7 @@ namespace RDR2Coop.Mod
             bool preferHost = ini.Get("Coop", "PreferHost", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);
             _guestCharacterFromIni = ini.Get("Coop", "GuestCharacter", "").Trim();
             _guestReloadEnabled = ini.Get("Coop", "GuestReloadFix", "Yes").Equals("Yes", StringComparison.OrdinalIgnoreCase);
-            _guestNativeReloadModels = CharacterPolicy.ParseNativeReloadModels(ini.Get("Coop", "GuestNativeReloadModels", ""));
+            _guestNativeReloadModels = CharacterPolicy.ReadNativeOnlyReloadModels(ini);
             _listServers = RoomRegistrySettings.Read(ini.Get("Coop", "ListServer", ""), out string listNote);
             if (listNote != null) Log(listNote);
             _public = ini.Get("Coop", "Public", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);
@@ -825,7 +825,7 @@ namespace RDR2Coop.Mod
                 : _guestModelTransition.Active ? "model_transition"
                 : ENTITY.GET_ENTITY_MODEL(me.Handle) != MISC.GET_HASH_KEY(_guestCharacter) ? "model_mismatch"
                 : SwapBlockReason(me);
-            _guestReload.Tick(me, now, reloadMode, reloadBlock, CharacterPolicy.IsSadie(_guestCharacter));
+            _guestReload.Tick(me, now, reloadMode, reloadBlock, _guestCharacter);
             byte myId = _link.MyId;
             var myPos = ToNet(me.Position);
 
