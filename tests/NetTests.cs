@@ -159,6 +159,7 @@ static partial class NetTests
         Run("guest model: vanilla transition waits for both globals and player handle", GuestModelTransitionRules);
         Run("guest model changes survive relay forwarding", GuestModelRelay);
         Run("fractional snapshot cadence and no catch-up bursts", SnapshotCadenceRules);
+        Run("blocked walkers recover only after sustained fresh updates", FollowProgressRules);
         Run("UDP receive timestamps, bounded batches and event ordering", DatagramInboxRules);
         Run("snapshot history, wraparound and movement between packets", SnapshotHistoryRules);
         Run("bounded relay login windows", RelayLoginWindows);
@@ -2830,7 +2831,7 @@ static partial class NetTests
             // fallbacks in CoopScript; maximum rates remain configurable.
             Check(ini.Get("Net", "SendHz", 0) == 60, "balanced player sync default (60 Hz)");
             Check(ini.Get("Net", "WorldHz", 0) == 20, "balanced world sync default (20 Hz)");
-            Check(ini.Get("Net", "SmoothingMs", 0) == 50, "adaptive smoothing floor default (50 ms)");
+            Check(ini.Get("Net", "SmoothingMs", 0) == 90, "adaptive smoothing floor default (90 ms)");
             Check(ini.Get("Net", "RetaskMs", 0) == 75, "quality retask default");
             Check(ini.Get("Net", "VehicleMode", "") == "glide", "vehicle glide preserved");
             // FriendlyFire ships on: a hit on a partner needs it on in BOTH games, so shipping
@@ -4340,6 +4341,10 @@ static partial class NetTests
         b.Push(new WorldSnapshot { Seq = 2, Vehicles = new System.Collections.Generic.List<VehicleState> { Veh(30, 10, yaw: -170) } }, 1050);
         var v = b.SampleVehicles(1075)[0];
         Near(v.Position.X, 5, "halfway");
+        Near(b.SampleVehicles(1200)[0].Velocity.X, 4, "moving wagon during brief gap");
+        var stale = b.SampleVehicles(1450)[0];
+        Near(stale.Position.X, 11, "wagon prediction bounded");
+        Near(stale.Velocity.Length, 0, "expired wagon no longer drives past prediction");
         Check(Math.Abs(Math.Abs(v.Rotation.Z) - 180) < 0.5f, "yaw blends across 180: " + v.Rotation.Z);
     }
 

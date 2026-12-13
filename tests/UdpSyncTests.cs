@@ -4,6 +4,22 @@ using RDR2Coop.Net;
 
 static partial class NetTests
 {
+    static void FollowProgressRules()
+    {
+        var progress = new FollowProgress();
+        var target = At(1, 15);
+        for (int t = 0; t < 2000; t += 100)
+            Check(!progress.Stuck(default, target, t, 10), "no premature correction");
+        Check(progress.Stuck(default, target, 2000, 10), "blocked walker can catch up");
+        for (int t = 2100; t <= 5000; t += 100)
+            Check(!progress.Stuck(default, target, t, 400), "no correction during packet loss");
+        for (int t = 5100; t <= 8000; t += 100)
+            Check(!progress.Stuck(new Vec3((t - 5100) / 1000f, 0, 0), target, t, 20), "walking normally");
+        target.Flags = StateFlags.Mounted;
+        for (int t = 8100; t <= 11000; t += 100)
+            Check(!progress.Stuck(default, target, t, 20), "mounted player protected");
+    }
+
     static void DatagramInboxRules()
     {
         var inbox = new DatagramInbox();
@@ -85,7 +101,7 @@ static partial class NetTests
         moving.Seq = 3; moving.Position = new Vec3(2, 0, 0);
         adaptive.Push(moving, 1200);
         Check(adaptive.EffectiveDelayMs > 100 && adaptive.EffectiveDelayMs <= 200, "jitter increases bounded delay");
-        Check(adaptive.Sample(1200).Position.X >= before.Position.X, "delay increase never rewinds playback");
+        Check(adaptive.Sample(1200).Position.X > before.Position.X, "late packet grows delay without freezing playback");
         var expired = adaptive.Sample(2000);
         Near(expired.Position.X, 3, "bounded extrapolation");
         Near(expired.Velocity.Length, 0, "expired movement stops AI look-ahead");

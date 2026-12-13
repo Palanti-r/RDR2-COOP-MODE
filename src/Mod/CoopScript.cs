@@ -28,6 +28,8 @@ namespace RDR2Coop.Mod
             public Interpolator Interp;
             public Puppet Puppet;
             public long ModelRetryMs;
+            public uint PendingModel;
+            public long ModelDeadline;
             public int FarBlip;            // position marker while the teammate has no entity marker
             public long FarBlipMs;
             public PlayerState Last;
@@ -324,7 +326,7 @@ namespace RDR2Coop.Mod
 
             int sendHz = Clamp(ini.Get("Net", "SendHz", 60), 5, 120);
             int worldHz = Clamp(ini.Get("Net", "WorldHz", 20), 2, 40);
-            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 50), 0, 500);
+            _smoothingMs = Clamp(ini.Get("Net", "SmoothingMs", 90), 0, 500);
             Peds.RetaskEveryMs = Clamp(ini.Get("Net", "RetaskMs", 75), 50, 1000);
             MirrorWorld.DriveMode = ini.Get("Net", "DriveMode", MirrorWorld.DriveMode);
             MirrorWorld.VehicleMode = ini.Get("Net", "VehicleMode", MirrorWorld.VehicleMode).ToLowerInvariant();
@@ -970,7 +972,15 @@ namespace RDR2Coop.Mod
                 if (r.Puppet == null || !r.Puppet.Exists || r.Puppet.PedModel != st.PedModel)
                 {
                     Trace($"puppet {kv.Key}: spawn");
-                    FarMarker(r, kv.Key, now);   // Spawn can yield while the model streams.
+                    FarMarker(r, kv.Key, now);
+                    // Stream across ticks instead of yielding the entire sync loop for each player.
+                    if (r.PendingModel != st.PedModel)
+                    {
+                        r.PendingModel = st.PedModel;
+                        r.ModelDeadline = now + 500;
+                    }
+                    if (!Peds.ReadyForSpawn(st.PedModel) && now < r.ModelDeadline) continue;
+                    r.PendingModel = 0;
                     r.Puppet?.Delete();
                     r.Puppet = Puppet.Spawn(st.PedModel, ENTITY.GET_ENTITY_MODEL(me.Handle), ToGame(st.Position), st.Heading, _link.NameOf(kv.Key));
                     r.AppliedLook = 0;
@@ -1020,7 +1030,7 @@ namespace RDR2Coop.Mod
                 // Sitting behind someone: seat ownership stays with RideDouble; show aim and shots only.
                 if (_ride.Carry(kv.Key, r.Puppet, st, myId, _remotes.TryGetValue(st.RidingWith, out var rider) ? rider.Puppet : null, now))
                     r.Puppet.FollowPassenger(st, now);
-                else if (!_tables.Sit(kv.Key, r.Puppet, st, now)) r.Puppet.Follow(st, now, vehicle);   // at a card table: seated there, not steered
+                else if (!_tables.Sit(kv.Key, r.Puppet, st, now)) r.Puppet.Follow(st, now, vehicle, now - r.HeardMs);   // at a card table: seated there, not steered
                 r.Puppet.Carried.Show(r.Puppet, st, now);   // what they carry (Visuals.Carrying): no order of its own, it rides along whichever of those steered
                 // Their horse's saddle and coat, once their horse is here (same breed only).
                 int horse = r.Puppet.HorseHandle;

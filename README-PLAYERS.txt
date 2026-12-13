@@ -56,7 +56,7 @@ IN GAME
   offer 1–5 rounds or arrows to a nearby partner. Accept or decline in Session.
 
 NETWORK DEFAULTS AND LOGS
-  The current development profile is SendHz=60, WorldHz=20, SmoothingMs=50,
+  The current development profile is SendHz=60, WorldHz=20, SmoothingMs=90,
   RetaskMs=75 and VehicleMode=glide under [Net]. Existing explicit values
   survive an update. These are pacing targets; real rates depend on FPS and
   connection quality. Published older builds may have different defaults.

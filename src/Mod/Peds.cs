@@ -31,9 +31,17 @@ namespace RDR2Coop.Mod
         // entities like the game's own script peds, so MirrorWorld's hiding of a guest's own script people must skip them.
         public static readonly HashSet<int> Ours = new HashSet<int>();
 
-        public static int Spawn(uint model, Vector3 at, float heading)
+        public static bool ReadyForSpawn(uint model)
         {
-            if (!STREAMING.IS_MODEL_A_PED(model) || !Load(model)) return 0;
+            if (model == 0 || !STREAMING.IS_MODEL_A_PED(model) || !new Model(model).IsInCdImage) return false;
+            if (STREAMING.HAS_MODEL_LOADED(model)) return true;
+            STREAMING.REQUEST_MODEL(model, false);
+            return false;
+        }
+
+        public static int Spawn(uint model, Vector3 at, float heading, bool wait = true)
+        {
+            if (!STREAMING.IS_MODEL_A_PED(model) || !(wait ? Load(model) : ReadyForSpawn(model))) return 0;
             int ped = PED.CREATE_PED(model, at, heading, false, false, false, false);
             STREAMING.SET_MODEL_AS_NO_LONGER_NEEDED(model);
             if (ped == 0) return 0;

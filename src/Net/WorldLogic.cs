@@ -193,6 +193,8 @@ namespace RDR2Coop.Net
                 {
                     var s = e;
                     if ((s.Flags & VehicleFlags.Destroyed) == 0) s.Position = s.Position + s.Velocity * ahead;
+                    // Glide consumes velocity separately. Stop driving after prediction expires.
+                    if (t - a.ArrivedMs >= _maxExtrapolateMs) s.Velocity = default(Vec3);
                     result.Add(s);
                 }
                 return result;

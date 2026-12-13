@@ -177,10 +177,12 @@ For a fresh install or missing keys on the development build:
 [Net]
 SendHz=60
 WorldHz=20
-SmoothingMs=50
+SmoothingMs=90
 RetaskMs=75
 VehicleMode=glide
 ```
+
+For an existing installation, change `SmoothingMs` under `[Net]` in the active `RDR2Coop.ini` and restart the game. Each client controls its own playback. Start with 90 ms for internet play. Try 50 ms for a stable LAN or 110–140 ms for frequent bursts of late packets. Higher values also delay what you see. Keep the send rates unchanged while comparing settings.
 
 Rates are targets, limited by the actual game tick. Smoothing is a floor: remote player playback can buffer more when packet timing is uneven, normally up to 200 ms unless you explicitly set a higher floor. The mod predicts player movement for at most 100 ms, clears stale transient poses and eases small prediction errors when packets return. Large jumps and model, seat or vehicle changes can still snap. RDR2's native movement and animation are approximate on the remote stand-in.
 
