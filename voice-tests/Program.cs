@@ -51,6 +51,18 @@ try
     });
     var readers = new[] { Listen(first, fromGuest), Listen(second, fromHost) };
     if (!ready.Wait(5000)) throw new Exception("Clients did not join");
+    // A missing microphone should leave both sessions alive for the audio exchange below.
+    int opens = 0;
+    using (var audio = new Sound(first, () => { opens++; throw new IOException("device unavailable"); }))
+    {
+        audio.Talk(true, () => true);
+        audio.Talk(true, () => true);
+        if (opens != 1) throw new Exception("Retried mic while held");
+        audio.Talk(false, () => false);
+        audio.Talk(true, () => true);
+        if (opens != 2) throw new Exception("Did not retry on a new press");
+    }
+    Console.WriteLine("PASS microphone failure retries only after release");
     var encoder = new OpusEncoder(48000, 1, OpusApplication.OPUS_APPLICATION_VOIP);
     var decoded = new short[960];
     var pcm = new short[960];

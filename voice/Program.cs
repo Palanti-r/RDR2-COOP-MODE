@@ -35,17 +35,28 @@ namespace CoopVoice
         {
             using var connection = new Mumble();
             connection.PlayerActivity += (id, activity) => Console.WriteLine(activity + " " + id);
-            connection.Connect(room, name);
+            try { connection.Connect(room, name); }
+            catch (Exception ex) { VoiceTrace.Failed(connection.Stage, ex); return; }
+
             using var sound = new Sound(connection);
             using var ready = new ManualResetEvent(false);
             var receive = Task.Run(() => connection.Receive(() => ready.Set(), sound.Play));
+            string stage = "login";
             try
             {
-                while (!receive.IsCompleted && !ready.WaitOne(50)) { }
-                if (receive.IsCompleted) return;
+                var deadline = System.Diagnostics.Stopwatch.StartNew();
+                while (!ready.WaitOne(50))
+                {
+                    if (receive.IsCompleted) { receive.GetAwaiter().GetResult(); return; }
+                    if (deadline.ElapsedMilliseconds >= 10000) throw new TimeoutException();
+                }
+                stage = "playback";
+                VoiceTrace.Step(stage);
                 sound.Listen();
+                VoiceTrace.Online();
                 Console.WriteLine("muted");
                 int lastPing = Environment.TickCount;
+                stage = "session";
                 while (!receive.IsCompleted && !Stop.WaitOne(15))
                 {
                     sound.Talk(MayTalk(), MayTalk);
@@ -53,11 +64,17 @@ namespace CoopVoice
                     connection.Ping();
                     lastPing = Environment.TickCount;
                 }
+                if (receive.IsCompleted) receive.GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                VoiceTrace.Failed(receive.IsFaulted ? connection.Stage : stage, ex);
             }
             finally
             {
                 connection.Dispose();
-                receive.GetAwaiter().GetResult();
+                // Closing the socket interrupts the reader. Do not mask the original failure.
+                try { receive.GetAwaiter().GetResult(); } catch (Exception) { }
             }
         }
 
@@ -82,6 +99,7 @@ namespace CoopVoice
                     }
                     catch (System.Security.Authentication.AuthenticationException) { return 2; }
                     catch (InvalidDataException) { return 3; }
+                    catch (TimeoutException) { return -1; }
                     catch (System.Net.Sockets.SocketException) { return 4; }
                 }
                 new Thread(Controls) { IsBackground = true }.Start();
@@ -93,15 +111,16 @@ namespace CoopVoice
                 ThreadPool.RegisterWaitForSingleObject(Stop, (_, __) => Environment.Exit(0), null, -1, true);
                 do
                 {
+                    VoiceTrace.Begin();
                     try { Join(room, name); }
-                    catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name); }
+                    catch (Exception ex) { VoiceTrace.Failed("helper", ex); }
                     Console.WriteLine("offline");
                 } while (!Stop.WaitOne(4000));
                 return 0;
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine(ex.GetType().Name);
+                VoiceTrace.Failed(args[0] == "host" ? "host" : "config", ex);
                 return 1;
             }
         }

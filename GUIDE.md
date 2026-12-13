@@ -212,6 +212,29 @@ guide covers optional Mumble setup. Voice uses a separate TCP port (64738 by
 default), not the game’s UDP port. The F5 party list, Session roster and
 overhead names show voice status.
 
+**Voice troubleshooting** — Open `scripts/RDR2Coop.log` in the game folder
+and search for `voice local`, `voice remote` or `voice host`. In PowerShell,
+run this from the game folder while joining a room.
+
+```powershell
+Get-Content .\scripts\RDR2Coop.log -Tail 100 -Wait | Select-String 'voice (local|remote|host)'
+```
+
+| Last checkpoint or fault | What to check |
+| --- | --- |
+| `missing_helper` or `helper_exit` | Repair the full package and check for `RDR2Coop/Voice/RDR2CoopVoice.exe`. |
+| `host_start` without `serving` | Check the bundled Mumble executable and whether another service already uses the voice port. |
+| `tcp` | Check that Mumble is running and the configured TCP port is reachable from the game PC. |
+| `tls` | For managed voice, verify the game password and game port. For independent voice, verify the hostname and trusted certificate. Check both clocks. |
+| `login` or `rejected` | Check Mumble 1.5, the voice password, available slots and duplicate player sessions. |
+| `session` then `playback` | Login succeeded. Check the Windows default output device if playback fails. |
+| `online` then `pong` | Playback started and the server answered a keepalive. |
+| `microphone` or **NO MIC** | You can still listen. Check Windows microphone access and the default input, then release and press **T** again. |
+| `microphone_ready`, `audio_sent`, `audio_received` | The first capture start, outgoing packet and decoded incoming audio are logged once per session. These do not measure volume. |
+
+Disconnected clients retry after four seconds. Repeated identical connection errors are
+summarized every 15 attempts. Share only relevant voice lines when reporting a problem.
+
 A help badge marks downed teammates. Press **F7** nearby to revive; the game
 can show a revive gesture but falls back to reviving immediately if the
 animation is unavailable.

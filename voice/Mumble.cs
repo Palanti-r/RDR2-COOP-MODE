@@ -77,11 +77,24 @@ namespace CoopVoice
         readonly object writeLock = new object();
         SslStream stream;
 
+        public string Stage { get; private set; } = "tcp";
+        void Begin(string stage)
+        {
+            Stage = stage;
+            VoiceTrace.Step(stage);
+        }
+
         public void Connect(Room room, string name)
         {
-            socket.Connect(room.Address, room.Port);
+            Begin("tcp");
+            var connect = socket.ConnectAsync(room.Address, room.Port);
+            if (System.Threading.Tasks.Task.WhenAny(connect, System.Threading.Tasks.Task.Delay(7000))
+                .GetAwaiter().GetResult() != connect) throw new TimeoutException();
+            connect.GetAwaiter().GetResult();
+            Begin("tls");
             stream = new SslStream(socket.GetStream(), false, room.Verify);
             stream.AuthenticateAsClient(room.Address);
+            Begin("login");
             Send(0, new VersionInfo());
             Send(2, new Login { Name = name, Password = room.Password });
         }
@@ -106,7 +119,7 @@ namespace CoopVoice
         public void Receive(Action ready, Action<Audio> play, bool stopAfterLogin = false)
         {
             using var reader = new BinaryReader(stream);
-            bool joined = false;
+            bool joined = false, pong = false;
             while (true)
             {
                 short type = IPAddress.NetworkToHostOrder(reader.ReadInt16());
@@ -114,7 +127,12 @@ namespace CoopVoice
                 if (size < 0 || size > 8388607) throw new InvalidDataException();
                 byte[] packet = reader.ReadBytes(size);
                 if (packet.Length != size) throw new EndOfStreamException();
-                if (type == 4) throw new InvalidDataException("Voice login rejected");
+                if (joined && type == 3 && !pong) { pong = true; VoiceTrace.Step("pong"); }
+                if (type == 4)
+                {
+                    Stage = "rejected";
+                    throw new InvalidDataException("Voice login rejected");
+                }
                 if (type == 8 || type == 9)
                 {
                     using var userData = new MemoryStream(packet);
@@ -123,6 +141,7 @@ namespace CoopVoice
                 if (type == 5 && !joined)
                 {
                     joined = true;
+                    Begin("session");
                     ready();
                     if (stopAfterLogin) return;
                 }
