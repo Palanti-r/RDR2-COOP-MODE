@@ -112,7 +112,7 @@ static class PlayableNpcProfiles
         // Match the empty field on PLAYER_ZERO and PLAYER_THREE in the bundled table.
         // Keep the original CodeX or OpenIV field name and any attributes.
         XElement group = profile.Element("WeaponAnimationsGroup") ?? profile.Element("UNK_MEMBER_0x44F4F2CA");
-        group?.RemoveNodes();
+        if (group != null && group.Value.Length != 0) group.RemoveNodes();
     }
 
     static XDocument ReadXml(Stream stream, string name)

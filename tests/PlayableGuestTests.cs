@@ -46,10 +46,9 @@ static partial class NetTests
 
             var expected = ProfileRoster(false);
             SaveExistingPopulation(game, expected);
+            ProfileRow(expected, model).ReplaceWith(new XElement(ProfileRow(donor, model)));
             var imported = PlayableNpcProfiles.Install(game, donor, selected);
             Check(imported.models.SequenceEqual(new[] { model }), "exactly the selected model imported");
-            ProfileRow(expected, model).ReplaceWith(new XElement(ProfileRow(donor, model)));
-            ProfileRow(expected, model).Element("UNK_MEMBER_0x44F4F2CA").RemoveNodes();
             Check(XNode.DeepEquals(expected, XDocument.Load(imported.path)), "only the selected health, animation and loadout record changed");
             Ini.Set(ini, "Coop", new Dictionary<string, string> { ["GuestNativeReloadModels"] = string.Join(",", imported.models) });
             var configured = CharacterPolicy.ReadNativeOnlyReloadModels(Ini.Load(ini));
@@ -160,7 +159,7 @@ static partial class NetTests
                 string folder = Path.GetDirectoryName(existing);
                 byte[] original = File.ReadAllBytes(existing);
                 PlayableNpcProfiles.Install(game, new XDocument(previous), model);
-                field.RemoveNodes();
+                if (sample.before != "") field.RemoveNodes();
                 Check(XNode.DeepEquals(previous, XDocument.Load(existing)), "the selected guest's weapon animation field is upgraded");
                 PlayableNpcProfiles.Install(game, new XDocument(previous), model);
                 var backups = Directory.GetFiles(folder, "*.coop-backup");
