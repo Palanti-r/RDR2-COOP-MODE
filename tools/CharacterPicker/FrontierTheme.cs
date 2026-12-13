@@ -53,7 +53,7 @@ static class FrontierTheme
         if (control is TabPage page) page.UseVisualStyleBackColor = false;
         control.BackColor = back;
         control.ForeColor = fore;
-        if (control is Button b && !(b is FrontierButton) && !(b is FrontierPortrait))
+        if (control is Button b && !(b is FrontierButton))
         {
             b.UseVisualStyleBackColor = false;
             b.FlatStyle = FlatStyle.Flat;
@@ -250,43 +250,5 @@ sealed class FrontierPages : UserControl
         page.Visible = false;
         _pages.Controls.Add(page);
         if (_selected == null) SelectedTab = page;
-    }
-}
-
-sealed class FrontierPortrait : Button
-{
-    public bool Active { get; set; }
-    public FrontierPortrait()
-    {
-        FlatStyle = FlatStyle.Flat;
-        FlatAppearance.BorderSize = 0;
-        UseVisualStyleBackColor = false;
-        SetStyle(FrontierTheme.RoundedPaintStyles, true);
-    }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        e.Graphics.Clear(FrontierTheme.Paper);
-        Color fill = Active ? FrontierTheme.Red : FrontierTheme.Leather;
-        FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 10, fill);
-        int inset = 8, imageHeight = Math.Max(1, Height - 65);
-        var photo = new Rectangle(inset, inset, Math.Max(1, Width - inset * 2), imageHeight);
-        if (Image != null)
-        {
-            var state = e.Graphics.Save();
-            using (var clip = FrontierTheme.Rounded(photo, 8))
-            {
-                e.Graphics.SetClip(clip);
-                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                float scale = Math.Max(photo.Width / (float)Image.Width, photo.Height / (float)Image.Height);
-                float w = Image.Width * scale, h = Image.Height * scale;
-                e.Graphics.DrawImage(Image, photo.X + (photo.Width - w) / 2f, photo.Y + (photo.Height - h) / 2f, w, h);
-            }
-            e.Graphics.Restore(state);
-        }
-        TextRenderer.DrawText(e.Graphics, Text, Font,
-            new Rectangle(inset, imageHeight + inset + 3, Math.Max(1, Width - inset * 2), Math.Max(1, Height - imageHeight - inset - 7)),
-            Enabled ? FrontierTheme.Cream : Color.FromArgb(200, 187, 165),
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4), FrontierTheme.Cream, fill);
     }
 }
