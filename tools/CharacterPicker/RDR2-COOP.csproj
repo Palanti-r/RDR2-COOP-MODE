@@ -4,6 +4,8 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>RDR2-COOP</AssemblyName>
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../VERSION').Trim())</Version>
+    <!-- Development gallery thumbnails stay out of build and publish items. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);assets/**</DefaultItemExcludes>
     <ApplicationIcon>Launcher.ico</ApplicationIcon>
     <LangVersion>7.3</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
