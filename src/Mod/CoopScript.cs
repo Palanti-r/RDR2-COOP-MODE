@@ -825,7 +825,7 @@ namespace RDR2Coop.Mod
                 : _guestModelTransition.Active ? "model_transition"
                 : ENTITY.GET_ENTITY_MODEL(me.Handle) != MISC.GET_HASH_KEY(_guestCharacter) ? "model_mismatch"
                 : SwapBlockReason(me);
-            _guestReload.Tick(me, now, reloadMode, reloadBlock, CharacterPolicy.IsSadie(_guestCharacter));
+            _guestReload.Tick(me, now, reloadMode, reloadBlock, _guestCharacter);
             byte myId = _link.MyId;
             var myPos = ToNet(me.Position);
 

@@ -302,15 +302,9 @@ sealed partial class CharacterPicker : Form
         game = ChooseGameDirectory(game ?? _diagnostics.GameDirectory, "Install character mods");
         if (game == null) return;
         if (!string.Equals(game, _diagnostics.GameDirectory, StringComparison.OrdinalIgnoreCase)) SetGameFolder(game);
-        using (var dialog = new PlayableNpcDialog(game, _iniPath))
-            if (dialog.ShowDialog(this) == DialogResult.OK) UseNativeReloadModels(dialog.NativeReloadModels);
-    }
-
-    void UseNativeReloadModels(string[] models)
-    {
-        if (_iniPath == null) return;
-        if (models.Length != 0) _settings.First(page => page.Text == "General").AddNativeReloadModels(models);
-        _status.Text = "Playable profiles installed. Restart RDR2 to use them.";
+        using (var dialog = new PlayableNpcDialog(game))
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+                _status.Text = "Playable profiles installed. Restart RDR2 to use them.";
     }
 
     void SaveSettings()

@@ -75,15 +75,10 @@ namespace RDR2Coop.Net
             return result;
         }
 
-        // Older profile installs automatically listed Sadie as native-only.
-        // On foot her native task can stall even when the LML profile is present.
-        public static bool IsSadie(string model) =>
-            string.Equals(model, "CS_MRSADLER", StringComparison.OrdinalIgnoreCase);
-
         public static GuestReloadMode ReloadMode(bool enabled, string guestModel, ISet<string> nativeModels)
         {
-            if (!enabled || !NeedsDefaultOutfit(guestModel)) return GuestReloadMode.Off;
-            return !IsSadie(guestModel) && nativeModels.Contains(guestModel) ? GuestReloadMode.NativeTask : GuestReloadMode.NativeTaskAndRefill;
+            if (!enabled || !NeedsGuestReloadRecovery(guestModel)) return GuestReloadMode.Off;
+            return nativeModels.Contains(guestModel) ? GuestReloadMode.NativeTask : GuestReloadMode.NativeTaskAndRefill;
         }
 
         public static bool UseReloadFallback(bool enabled, string guestModel, ISet<string> nativeModels) =>

@@ -5,7 +5,9 @@ the server's relay.py together with the mod.
 
 ## Unreleased
 
-- Sadie keeps on-foot reload recovery after installing playable profiles, including with older settings. Mounted reloads remain native.
+- Fresh Windows installs and repairs seed a missing game INI from the launcher's embedded defaults. Existing settings are preserved.
+- Supported NPC guests keep on-foot reload recovery after installing playable profiles. Older auto-filled lists do not disable the fallback. Arthur, both John presets and mounted reloads are unchanged.
+- The local voice indicator is now an upper-right ink-and-brass badge with clear status labels. Teammate indicators are unchanged.
 
 ## 1.0.2 (fork release, 2026-12-12) - protocol 14
 
