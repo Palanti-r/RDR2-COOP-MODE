@@ -26,6 +26,11 @@ namespace RDR2Coop.Mod
         // once to our new handle, before its label, preserving the game's base style.
         const uint RadarEdgeAlways = 0x32850803; // BLIP_MODIFIER_RADAR_EDGE_ALWAYS
 
+        // The native radar-aware friendly style has the same companion icon,
+        // colour and label as FRIENDLY, with explicit radar zoom-level range.
+        // The existing edge modifier extends it to distant teammates.
+        public const string TeammateStyle = "BLIP_STYLE_FRIENDLY_ON_RADAR";
+
         public static int AddForEntity(string style, int entity) =>
             ShowOnRadarEdge(MAP.BLIP_ADD_FOR_ENTITY(MISC.GET_HASH_KEY(style), entity));
 

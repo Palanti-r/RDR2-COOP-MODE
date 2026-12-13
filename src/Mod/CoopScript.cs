@@ -1628,7 +1628,7 @@ namespace RDR2Coop.Mod
             if (r.FarBlip == 0 || !MAP.DOES_BLIP_EXIST(r.FarBlip))
             {
                 Blips.Mine.Remove(r.FarBlip);
-                r.FarBlip = Blips.AddForCoords("BLIP_STYLE_FRIENDLY", ToGame(r.Last.Position));
+                r.FarBlip = Blips.AddForCoords(Blips.TeammateStyle, ToGame(r.Last.Position));
                 if (r.FarBlip != 0) { MAP._SET_BLIP_NAME(r.FarBlip, _link.NameOf(id)); Blips.Mine.Add(r.FarBlip); }
                 r.FarBlipMs = now;
             }

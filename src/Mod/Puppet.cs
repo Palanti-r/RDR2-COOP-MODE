@@ -71,7 +71,7 @@ namespace RDR2Coop.Mod
             if (now < _nextBlipCheckMs) return _blip != 0;
             _nextBlipCheckMs = now + 1000;
             if (_blip != 0 && MAP.DOES_BLIP_EXIST(_blip)) return true;
-            _blip = Blips.AddForEntity("BLIP_STYLE_FRIENDLY", _ped);
+            _blip = Blips.AddForEntity(Blips.TeammateStyle, _ped);
             if (_blip == 0) return false;
             MAP._SET_BLIP_NAME(_blip, _name);
             Blips.Note(_blip);
