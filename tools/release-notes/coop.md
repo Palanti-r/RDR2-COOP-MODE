@@ -4,6 +4,7 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- The local voice indicator now sits at the bottom-right of the gameplay HUD, with no background panel. The microphone and status label remain visible.
 
 - Fresh Windows installs and repairs seed a missing game INI from the launcher's embedded defaults. Existing settings are preserved.
 - Supported NPC guests keep on-foot reload recovery after installing playable profiles. Older auto-filled lists do not disable the fallback. Arthur, both John presets and mounted reloads are unchanged.
