@@ -145,8 +145,10 @@ requires the game to have a compatible animation for that model.
 [RedM report on reloading after a model swap](https://forum.cfx.re/t/redm-guns-not-reloading/2338748/3)
 
 The Windows picker installs built-in guest weapon and health settings through
-**Install character mods**. It writes one complete LML population override and
-merges selected guest rows on later installs.
+**Install character mods**. Every installed guest gets the player weapon
+animation group, which the game needs for walking reloads on NPC models. It
+writes one complete LML population override and merges selected guest rows on
+later installs.
 [Installation instructions](tools/CharacterPicker/README.md#install-the-built-in-guest-profiles)
 
 ### Select a guest character manually

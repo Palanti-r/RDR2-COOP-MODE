@@ -81,7 +81,7 @@ Join as a guest in Story Mode, stand on foot in safe free roam, press **F10 twic
 3. Leave **All built-in guests** selected and click **Install**. The picker installs the complete population table and its LML manifest under `lml/RDR2CoopPlayableCharacters/`. On an existing installation, it merges the selected guest rows and saves a backup before changing the table.
 4. Restart RDR2, join as a guest in Story Mode and choose your character from **F10 → F10 → Character**. If several mods replace `metapeds.ymt`, give the co-op replacement priority in LML.
 
-Installing NPC profiles no longer marks them as native-only for reloads. On-foot recovery stays available by default with `GuestReloadFix=Yes`; Arthur and both John presets use the game's own reload behavior. To update Sadie alone, select **Sadie Adler** and click **Install**. For a guest whose reload still fails, the **Force player weapon animations for this guest** option applies the player animation group to that guest.
+Installing NPC profiles no longer marks them as native-only for reloads. On-foot recovery stays available by default with `GuestReloadFix=Yes`; Arthur and both John presets use the game's own reload behavior. Every installed guest gets the player weapon animation group, which makes walking reload work for NPC models. To update one guest alone, select it and click **Install**. A bulk install on an existing installation upgrades every guest row to the player group.
 
 To check a guest in free roam, fire one round on foot, reload with spare ammo,
 and switch between two carried weapons. With a depleted Health Core, use a

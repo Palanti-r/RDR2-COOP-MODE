@@ -28,15 +28,13 @@ static class PlayableNpcProfiles
 
     public static string[] BuiltInModels() => PlayableProfiles(ReadBuiltInTable()).Select(ModelName).ToArray();
 
-    public static (string path, string[] models) InstallBuiltIn(string gameDirectory, string model, bool forcePlayerAnimations = false) =>
-        Install(gameDirectory, ReadBuiltInTable(), model, forcePlayerAnimations);
+    public static (string path, string[] models) InstallBuiltIn(string gameDirectory, string model) =>
+        Install(gameDirectory, ReadBuiltInTable(), model);
 
-    internal static (string path, string[] models) Install(string gameDirectory, XDocument table, string model, bool forcePlayerAnimations = false)
+    internal static (string path, string[] models) Install(string gameDirectory, XDocument table, string model)
     {
         if (model != null && !CharacterPolicy.NeedsDefaultOutfit(model))
             throw new ArgumentException("Choose a supported NPC guest character.");
-        if (forcePlayerAnimations && model == null)
-            throw new ArgumentException("Choose one guest to override its weapon animation group.");
         if (!File.Exists(Path.Combine(gameDirectory, "RDR2.exe")))
             throw new DirectoryNotFoundException("Choose the folder containing RDR2.exe.");
         if (!File.Exists(Path.Combine(gameDirectory, "vfs.asi")))
@@ -49,12 +47,12 @@ static class PlayableNpcProfiles
                 if (!mutex.WaitOne(2000)) throw new IOException("Another playable-character installation is running. Try again.");
             }
             catch (AbandonedMutexException) { }
-            try { return InstallProfiles(gameDirectory, table, model, forcePlayerAnimations); }
+            try { return InstallProfiles(gameDirectory, table, model); }
             finally { mutex.ReleaseMutex(); }
         }
     }
 
-    static (string path, string[] models) InstallProfiles(string gameDirectory, XDocument table, string model, bool forcePlayerAnimations)
+    static (string path, string[] models) InstallProfiles(string gameDirectory, XDocument table, string model)
     {
         ValidateFullTable(table);
         string lml = Path.Combine(gameDirectory, "lml");
@@ -68,10 +66,7 @@ static class PlayableNpcProfiles
             if (profiles.Length == 0) throw new InvalidDataException("This table has no playable profile for " + model + ".");
         }
         foreach (var profile in profiles)
-        {
-            if (forcePlayerAnimations || string.Equals(ModelName(profile), "CS_MRSADLER", StringComparison.OrdinalIgnoreCase))
-                SetPlayerReloadGroup(profile, forcePlayerAnimations);
-        }
+            SetPlayerReloadGroup(profile);
 
         if (File.Exists(target))
         {
@@ -104,18 +99,15 @@ static class PlayableNpcProfiles
         return changed;
     }
 
-    static void SetPlayerReloadGroup(XElement profile, bool force)
+    static void SetPlayerReloadGroup(XElement profile)
     {
-        // CodeX and OpenIV names for the same MetaPed field. The VDL Sadie row
-        // leaves it empty. Use the player group tested on a story-ped clone:
+        // CodeX and OpenIV names for the same MetaPed field. NPC rows leave it empty
+        // or point at an animation set without the player reload animations, so walk
+        // reloading never starts. Every installed guest gets the player group tested
+        // on a story-ped clone:
         // https://forum.cfx.re/t/weapon-clipset-guns-still-not-reloading/5232638/2
         XElement group = profile.Element("WeaponAnimationsGroup") ?? profile.Element("UNK_MEMBER_0x44F4F2CA");
-        if (group == null)
-        {
-            if (force) throw new InvalidDataException("This profile is missing the weapon animation group field.");
-            return;
-        }
-        if (!force && !string.IsNullOrWhiteSpace(group.Value) && FieldHash(profile, group.Name.LocalName) != ToolUtil.Joaat("sadie")) return;
+        if (group == null) return;
         group.Value = group.Name.LocalName == "WeaponAnimationsGroup" ? "player" : "0x6F0783F5";
     }
 

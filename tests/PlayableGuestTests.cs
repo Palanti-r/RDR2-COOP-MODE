@@ -49,7 +49,7 @@ static partial class NetTests
             var imported = PlayableNpcProfiles.Install(game, donor, selected);
             Check(imported.models.SequenceEqual(new[] { model }), "exactly the selected model imported");
             ProfileRow(expected, model).ReplaceWith(new XElement(ProfileRow(donor, model)));
-            if (model == "CS_MRSADLER") ProfileRow(expected, model).SetElementValue("UNK_MEMBER_0x44F4F2CA", "0x6F0783F5");
+            ProfileRow(expected, model).SetElementValue("UNK_MEMBER_0x44F4F2CA", "0x6F0783F5");
             Check(XNode.DeepEquals(expected, XDocument.Load(imported.path)), "only the selected health, animation and loadout record changed");
             Ini.Set(ini, "Coop", new Dictionary<string, string> { ["GuestNativeReloadModels"] = string.Join(",", imported.models) });
             var configured = CharacterPolicy.ReadNativeOnlyReloadModels(Ini.Load(ini));
@@ -112,8 +112,10 @@ static partial class NetTests
                 "older selections of either excluded guest fall back to the default guest");
             var result = PlayableNpcProfiles.InstallBuiltIn(game, null);
             var installed = XDocument.Load(result.path, LoadOptions.PreserveWhitespace);
-            Check(expected.SetEquals(result.models) && (string)ProfileRow(installed, sadie).Element(animation) == "0x6F0783F5",
-                "bulk install configures all profiled guests and uses Sadie's player reload group");
+            Check(expected.SetEquals(result.models), "bulk install configures all profiled guests");
+            Check(expected.All(name => (string)ProfileRow(installed, name).Element(animation) == "0x6F0783F5"),
+                "every profiled guest gets the player reload group");
+            foreach (string name in expected) ProfileRow(source, name).SetElementValue(animation, "0x6F0783F5");
             Check(XNode.DeepEquals(source.Root, installed.Root), "every population row and field survives the first install");
             var folder = Path.GetDirectoryName(result.path);
             var mapping = XDocument.Load(Path.Combine(folder, "install.xml")).Descendants("FileReplacement").Single();
@@ -124,21 +126,28 @@ static partial class NetTests
 
             ProfileRow(installed, horse).SetElementValue("TestSetting", "custom");
             ProfileRow(installed, sadie).SetElementValue(animation, "old");
+            ProfileRow(installed, "CS_DUTCH").SetElementValue(animation, "custom_group");
             installed.Save(result.path, SaveOptions.DisableFormatting);
             PlayableNpcProfiles.InstallBuiltIn(game, sadie);
             var updated = XDocument.Load(result.path);
             Check((string)ProfileRow(updated, horse).Element("TestSetting") == "custom"
                 && (string)ProfileRow(updated, sadie).Element(animation) == "0x6F0783F5"
+                && (string)ProfileRow(updated, "CS_DUTCH").Element(animation) == "custom_group"
                 && Directory.GetFiles(folder, "*.coop-backup").Length == 1, "the selected guest updates while unrelated rows survive");
+            PlayableNpcProfiles.InstallBuiltIn(game, null);
+            var bulk = XDocument.Load(result.path);
+            Check((string)ProfileRow(bulk, "CS_DUTCH").Element(animation) == "0x6F0783F5"
+                && (string)ProfileRow(bulk, horse).Element("TestSetting") == "custom"
+                && Directory.GetFiles(folder, "*.coop-backup").Length == 2, "a later bulk install upgrades every guest row");
         });
     }
 
-    static void CheckSadieReloadUpgrade()
+    static void CheckReloadGroupUpgrade()
     {
         const string model = "CS_MRSADLER", openIv = "UNK_MEMBER_0x44F4F2CA", codeX = "WeaponAnimationsGroup";
         foreach (var sample in new (string field, string before, string after)[] {
-            (openIv, "", "0x6F0783F5"), (openIv, "0x6D88F1BE", "0x6F0783F5"),
-            (codeX, "SADIE", "player"), (codeX, "", "player"), (codeX, "custom_group", "custom_group") })
+            (openIv, "", "0x6F0783F5"), (openIv, "0x6D88F1BE", "0x6F0783F5"), (openIv, "0x6F0783F5", "0x6F0783F5"),
+            (codeX, "SADIE", "player"), (codeX, "", "player"), (codeX, "custom_group", "player"), (codeX, "player", "player") })
         {
             WithProfileGame(game =>
             {
@@ -151,7 +160,7 @@ static partial class NetTests
                 byte[] original = File.ReadAllBytes(existing);
                 PlayableNpcProfiles.Install(game, new XDocument(previous), model);
                 field.Value = sample.after;
-                Check(XNode.DeepEquals(previous, XDocument.Load(existing)), "only Sadie's existing weapon animation field is upgraded");
+                Check(XNode.DeepEquals(previous, XDocument.Load(existing)), "the selected guest's weapon animation field is upgraded");
                 PlayableNpcProfiles.Install(game, new XDocument(previous), model);
                 var backups = Directory.GetFiles(folder, "*.coop-backup");
                 Check(backups.Length == (sample.before == sample.after ? 0 : 1), "repeat installation is idempotent");
@@ -163,27 +172,28 @@ static partial class NetTests
     static XElement ProfileRow(XDocument table, string model) =>
         table.Root.Element("InitDatas").Elements("Item").Single(row => string.Equals((string)row.Element("Name"), model, StringComparison.OrdinalIgnoreCase));
 
-    static void CheckSelectedReloadOverride()
+    static void CheckReloadGroupAppliesToEveryGuest()
     {
         WithProfileGame(game =>
         {
-            const string model = "CS_DUTCH", field = "UNK_MEMBER_0x44F4F2CA";
+            const string field = "UNK_MEMBER_0x44F4F2CA";
             var donor = ProfileRoster(true);
-            ProfileRow(donor, model).SetElementValue(field, "custom_group");
-            var expected = ProfileRoster(false);
-            bool rejected = false;
-            try { PlayableNpcProfiles.Install(game, donor, null, forcePlayerAnimations: true); }
-            catch (ArgumentException) { rejected = true; }
-            Check(rejected && !Directory.Exists(Path.Combine(game, "lml")), "bulk override cannot change working guests");
-
-            SaveExistingPopulation(game, expected);
-            var result = PlayableNpcProfiles.Install(game, new XDocument(donor), model, forcePlayerAnimations: true);
-            ProfileRow(expected, model).ReplaceWith(new XElement(ProfileRow(donor, model)));
-            ProfileRow(expected, model).SetElementValue(field, "0x6F0783F5");
-            Check(XNode.DeepEquals(expected, XDocument.Load(result.path)), "Dutch override copies just his playable row with the explicit player group");
-            ProfileRow(donor, model).Element(field).Remove();
-            ExpectProfileError(() => PlayableNpcProfiles.Install(game, donor, model, forcePlayerAnimations: true), "missing");
-            Check(XNode.DeepEquals(expected, XDocument.Load(result.path)), "a failed override keeps the previous installation");
+            ProfileRow(donor, "CS_DUTCH").SetElementValue(field, "custom_group");
+            SaveExistingPopulation(game, ProfileRoster(false));
+            var result = PlayableNpcProfiles.Install(game, new XDocument(donor), null);
+            var installed = XDocument.Load(result.path);
+            Check(CharacterPolicy.Guests.Where(guest => guest.model != "PLAYER_THREE")
+                    .All(guest => (string)ProfileRow(installed, guest.model).Element(field) == "0x6F0783F5"),
+                "every profiled guest gets the player reload group");
+            Check((string)ProfileRow(installed, "PLAYER_ZERO").Element(field) == "PLAYER_ZERO"
+                    && (string)ProfileRow(installed, "PLAYER_THREE").Element(field) == "PLAYER_THREE"
+                    && (string)ProfileRow(installed, "A_C_HORSE_TEST").Element(field) == "A_C_HORSE_TEST",
+                "story and non-guest rows keep their animation field");
+            var missing = new XDocument(donor);
+            ProfileRow(missing, "CS_DUTCH").Element(field).Remove();
+            PlayableNpcProfiles.Install(game, missing, "CS_DUTCH");
+            Check((string)ProfileRow(XDocument.Load(result.path), "CS_DUTCH").Element(field) == null,
+                "a profile row without the field installs without failing");
         });
     }
 

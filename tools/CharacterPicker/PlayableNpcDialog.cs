@@ -8,7 +8,6 @@ using RDR2Coop.Net;
 sealed class PlayableNpcDialog : Form
 {
     readonly ComboBox _character = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    readonly CheckBox _playerAnimations = new CheckBox { Text = "Force player weapon animations for this guest", AutoSize = true, Enabled = false };
     readonly Button _install = new FrontierButton { Text = "&Install", AutoSize = true, Padding = new Padding(12, 4, 12, 4), Enabled = false, Accent = true };
     readonly string _gameDirectory;
     readonly LmlInstallPanel _loader;
@@ -42,7 +41,8 @@ sealed class PlayableNpcDialog : Form
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var help = new Label
         {
-            Text = "Close RDR2 and click Install to apply the built-in character profiles.",
+            Text = "Close RDR2 and click Install to apply the built-in character profiles. "
+                + "Every guest gets the player weapon animation group, which makes walking reload work.",
             AutoSize = true, MaximumSize = new Size(580, 0), Margin = new Padding(3, 3, 3, 12)
         };
         var intro = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Dock = DockStyle.Fill };
@@ -54,22 +54,15 @@ sealed class PlayableNpcDialog : Form
         layout.Controls.Add(new Label { Text = "Guest character", AutoSize = true }, 0, 1);
         layout.Controls.Add(_character, 0, 2);
         layout.SetColumnSpan(_character, 2);
-        layout.Controls.Add(_playerAnimations, 0, 3);
-        layout.SetColumnSpan(_playerAnimations, 2);
-        _character.SelectedIndexChanged += (_, __) =>
-        {
-            _playerAnimations.Checked = false;
-            _playerAnimations.Enabled = _character.SelectedIndex > 0;
-        };
 
         var companions = new FrontierButton { Text = "Install experimental animation resources (ZIP)", AutoSize = true, Padding = new Padding(12, 4, 12, 4) };
         companions.Click += (_, __) => InstallCompanions();
-        layout.Controls.Add(companions, 0, 4);
+        layout.Controls.Add(companions, 0, 3);
         layout.SetColumnSpan(companions, 2);
         var cancel = new FrontierButton { Text = "Cancel", AutoSize = true, Padding = new Padding(12, 4, 12, 4), DialogResult = DialogResult.Cancel };
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         buttons.Controls.AddRange(new Control[] { _install, cancel });
-        layout.Controls.Add(buttons, 0, 5);
+        layout.Controls.Add(buttons, 0, 4);
         layout.SetColumnSpan(buttons, 2);
         Controls.Add(layout);
         CancelButton = cancel;
@@ -105,7 +98,7 @@ sealed class PlayableNpcDialog : Form
         {
             string model = _character.SelectedIndex == 0 ? null : _guests[_character.SelectedIndex - 1].model;
             _loader.InstallBuiltInIfNeeded();
-            var installed = PlayableNpcProfiles.InstallBuiltIn(_gameDirectory, model, _playerAnimations.Checked);
+            var installed = PlayableNpcProfiles.InstallBuiltIn(_gameDirectory, model);
             MessageBox.Show(this, "Playable guest profiles are available at\n" + installed.path
                 + "\n\nLenny's Mod Loader loads this replacement when RDR2 starts. Ensure no other mod takes priority for metapeds.ymt. On-foot reload recovery stays available."
                 + "\n\nRestart RDR2 and choose your guest in the in-game Character tab.",
