@@ -74,7 +74,7 @@ static class PlayableNpcProfiles
             if (profiles.Length == 0) throw new InvalidDataException("This table has no playable profile for " + model + ".");
         }
         foreach (var profile in profiles)
-            SetPlayerReloadGroup(profile);
+            ClearGuestAnimationOverride(profile);
 
         if (File.Exists(target))
         {
@@ -107,16 +107,12 @@ static class PlayableNpcProfiles
         return changed;
     }
 
-    static void SetPlayerReloadGroup(XElement profile)
+    static void ClearGuestAnimationOverride(XElement profile)
     {
-        // CodeX and OpenIV names for the same MetaPed field. NPC rows leave it empty
-        // or point at an animation set without the player reload animations, so walk
-        // reloading never starts. Every installed guest gets the player group tested
-        // on a story-ped clone:
-        // https://forum.cfx.re/t/weapon-clipset-guns-still-not-reloading/5232638/2
+        // Match the empty field on PLAYER_ZERO and PLAYER_THREE in the bundled table.
+        // Keep the original CodeX or OpenIV field name and any attributes.
         XElement group = profile.Element("WeaponAnimationsGroup") ?? profile.Element("UNK_MEMBER_0x44F4F2CA");
-        if (group == null) return;
-        group.Value = group.Name.LocalName == "WeaponAnimationsGroup" ? "player" : "0x6F0783F5";
+        if (group != null && group.Value.Length != 0) group.RemoveNodes();
     }
 
     static XDocument ReadXml(Stream stream, string name)

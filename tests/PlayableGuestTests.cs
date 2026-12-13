@@ -46,10 +46,9 @@ static partial class NetTests
 
             var expected = ProfileRoster(false);
             SaveExistingPopulation(game, expected);
+            ProfileRow(expected, model).ReplaceWith(new XElement(ProfileRow(donor, model)));
             var imported = PlayableNpcProfiles.Install(game, donor, selected);
             Check(imported.models.SequenceEqual(new[] { model }), "exactly the selected model imported");
-            ProfileRow(expected, model).ReplaceWith(new XElement(ProfileRow(donor, model)));
-            ProfileRow(expected, model).SetElementValue("UNK_MEMBER_0x44F4F2CA", "0x6F0783F5");
             Check(XNode.DeepEquals(expected, XDocument.Load(imported.path)), "only the selected health, animation and loadout record changed");
             Ini.Set(ini, "Coop", new Dictionary<string, string> { ["GuestNativeReloadModels"] = string.Join(",", imported.models) });
             var configured = CharacterPolicy.ReadNativeOnlyReloadModels(Ini.Load(ini));
@@ -113,9 +112,10 @@ static partial class NetTests
             var result = PlayableNpcProfiles.InstallBuiltIn(game, null);
             var installed = XDocument.Load(result.path, LoadOptions.PreserveWhitespace);
             Check(expected.SetEquals(result.models), "bulk install configures all profiled guests");
-            Check(expected.All(name => (string)ProfileRow(installed, name).Element(animation) == "0x6F0783F5"),
-                "every profiled guest gets the player reload group");
-            foreach (string name in expected) ProfileRow(source, name).SetElementValue(animation, "0x6F0783F5");
+            Check(expected.Count == 22 && (string)arthur.Element(animation) == ""
+                && expected.All(name => (string)ProfileRow(installed, name).Element(animation) == ""),
+                "every profiled guest retains an empty animation field");
+            foreach (string name in expected) ProfileRow(source, name).Element(animation).RemoveNodes();
             Check(XNode.DeepEquals(source.Root, installed.Root), "every population row and field survives the first install");
             var folder = Path.GetDirectoryName(result.path);
             var mapping = XDocument.Load(Path.Combine(folder, "install.xml")).Descendants("FileReplacement").Single();
@@ -125,18 +125,18 @@ static partial class NetTests
             Check(Directory.GetFiles(folder, "*.coop-backup").Length == 0, "an identical install creates no backup");
 
             ProfileRow(installed, horse).SetElementValue("TestSetting", "custom");
-            ProfileRow(installed, sadie).SetElementValue(animation, "old");
+            ProfileRow(installed, sadie).SetElementValue(animation, "0x6F0783F5");
             ProfileRow(installed, "CS_DUTCH").SetElementValue(animation, "custom_group");
             installed.Save(result.path, SaveOptions.DisableFormatting);
             PlayableNpcProfiles.InstallBuiltIn(game, sadie);
             var updated = XDocument.Load(result.path);
             Check((string)ProfileRow(updated, horse).Element("TestSetting") == "custom"
-                && (string)ProfileRow(updated, sadie).Element(animation) == "0x6F0783F5"
+                && (string)ProfileRow(updated, sadie).Element(animation) == ""
                 && (string)ProfileRow(updated, "CS_DUTCH").Element(animation) == "custom_group"
                 && Directory.GetFiles(folder, "*.coop-backup").Length == 1, "the selected guest updates while unrelated rows survive");
             PlayableNpcProfiles.InstallBuiltIn(game, null);
             var bulk = XDocument.Load(result.path);
-            Check((string)ProfileRow(bulk, "CS_DUTCH").Element(animation) == "0x6F0783F5"
+            Check((string)ProfileRow(bulk, "CS_DUTCH").Element(animation) == ""
                 && (string)ProfileRow(bulk, horse).Element("TestSetting") == "custom"
                 && Directory.GetFiles(folder, "*.coop-backup").Length == 2, "a later bulk install upgrades every guest row");
         });
@@ -145,9 +145,9 @@ static partial class NetTests
     static void CheckReloadGroupUpgrade()
     {
         const string model = "CS_MRSADLER", openIv = "UNK_MEMBER_0x44F4F2CA", codeX = "WeaponAnimationsGroup";
-        foreach (var sample in new (string field, string before, string after)[] {
-            (openIv, "", "0x6F0783F5"), (openIv, "0x6D88F1BE", "0x6F0783F5"), (openIv, "0x6F0783F5", "0x6F0783F5"),
-            (codeX, "SADIE", "player"), (codeX, "", "player"), (codeX, "custom_group", "player"), (codeX, "player", "player") })
+        foreach (var sample in new (string field, string before)[] {
+            (openIv, ""), (openIv, "0x6D88F1BE"), (openIv, "0x6F0783F5"),
+            (codeX, "SADIE"), (codeX, ""), (codeX, "custom_group"), (codeX, "player") })
         {
             WithProfileGame(game =>
             {
@@ -159,11 +159,11 @@ static partial class NetTests
                 string folder = Path.GetDirectoryName(existing);
                 byte[] original = File.ReadAllBytes(existing);
                 PlayableNpcProfiles.Install(game, new XDocument(previous), model);
-                field.Value = sample.after;
+                if (sample.before != "") field.RemoveNodes();
                 Check(XNode.DeepEquals(previous, XDocument.Load(existing)), "the selected guest's weapon animation field is upgraded");
                 PlayableNpcProfiles.Install(game, new XDocument(previous), model);
                 var backups = Directory.GetFiles(folder, "*.coop-backup");
-                Check(backups.Length == (sample.before == sample.after ? 0 : 1), "repeat installation is idempotent");
+                Check(backups.Length == (sample.before == "" ? 0 : 1), "repeat installation is idempotent");
                 if (backups.Length == 1) Check(original.SequenceEqual(File.ReadAllBytes(backups[0])), "original table backed up");
             });
         }
@@ -183,8 +183,8 @@ static partial class NetTests
             var result = PlayableNpcProfiles.Install(game, new XDocument(donor), null);
             var installed = XDocument.Load(result.path);
             Check(CharacterPolicy.Guests.Where(guest => guest.model != "PLAYER_THREE")
-                    .All(guest => (string)ProfileRow(installed, guest.model).Element(field) == "0x6F0783F5"),
-                "every profiled guest gets the player reload group");
+                    .All(guest => (string)ProfileRow(installed, guest.model).Element(field) == ""),
+                "every profiled guest retains an empty animation field");
             Check((string)ProfileRow(installed, "PLAYER_ZERO").Element(field) == "PLAYER_ZERO"
                     && (string)ProfileRow(installed, "PLAYER_THREE").Element(field) == "PLAYER_THREE"
                     && (string)ProfileRow(installed, "A_C_HORSE_TEST").Element(field) == "A_C_HORSE_TEST",
