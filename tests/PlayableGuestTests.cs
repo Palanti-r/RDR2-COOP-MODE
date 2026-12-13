@@ -52,7 +52,8 @@ static partial class NetTests
             Check(XNode.DeepEquals(expected, XDocument.Load(imported.path)), "only the selected health, animation and loadout record changed");
             Ini.Set(ini, "Coop", new Dictionary<string, string> { ["GuestNativeReloadModels"] = string.Join(",", imported.models) });
             var configured = CharacterPolicy.ParseNativeReloadModels(Ini.Load(ini).Get("Coop", "GuestNativeReloadModels", ""));
-            Check(CharacterPolicy.ReloadMode(true, selected, configured) == GuestReloadMode.NativeTask, "saved native reload route");
+            var expectedMode = model == "CS_MRSADLER" ? GuestReloadMode.NativeTaskAndRefill : GuestReloadMode.NativeTask;
+            Check(CharacterPolicy.ReloadMode(true, selected, configured) == expectedMode, "saved profile reload route");
             string other = model == "CS_MRSADLER" ? "CS_ABIGAILROBERTS" : "CS_MRSADLER";
             Check(CharacterPolicy.UseReloadFallback(true, other, configured), "unconfigured NPC still uses the fallback");
         });

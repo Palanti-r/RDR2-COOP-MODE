@@ -25,11 +25,22 @@ namespace RDR2Coop.Mod
             if (log != null) CoopScript.Log("guest_reload_skip reason=" + log);
         }
 
-        public unsafe void Tick(Ped ped, long now, GuestReloadMode mode, string blocked)
+        public unsafe void Tick(Ped ped, long now, GuestReloadMode mode, string blocked, bool sadie)
         {
             if (_failed) { Reset(); NoteSkip(now, "disabled_this_session", false); return; }
             bool pressed = PAD.IS_CONTROL_JUST_PRESSED(0, Reload);
             if (blocked != null) { Reset(); NoteSkip(now, blocked, pressed); return; }
+            // Sadie's on-foot input can be disabled by the model. Never read a
+            // suppressed press while a menu, text input or a mounted state owns it.
+            if (sadie && Chat.Typing)
+            { Reset(); NoteSkip(now, "text_input", pressed); return; }
+            if (sadie && !pressed && PAD.IS_DISABLED_CONTROL_JUST_PRESSED(0, Reload))
+            {
+                if (MISC.UPDATE_ONSCREEN_KEYBOARD() == 0)
+                { Reset(); NoteSkip(now, "text_input", true); return; }
+                pressed = true;
+                CoopScript.Log("guest_reload_input model=CS_MRSADLER source=disabled_control");
+            }
             if (!pressed && !_request.Active) return;
             try
             {

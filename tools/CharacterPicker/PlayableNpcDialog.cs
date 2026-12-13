@@ -15,7 +15,7 @@ sealed class PlayableNpcDialog : Form
     readonly LmlInstallPanel _loader;
     readonly (string name, string model)[] _guests;
 
-    public string[] InstalledModels { get; private set; }
+    public string[] NativeReloadModels { get; private set; }
 
     public PlayableNpcDialog(string gameDirectory, string iniPath)
     {
@@ -110,12 +110,15 @@ sealed class PlayableNpcDialog : Form
             string model = _character.SelectedIndex == 0 ? null : _guests[_character.SelectedIndex - 1].model;
             _loader.InstallBuiltInIfNeeded();
             var installed = PlayableNpcProfiles.InstallBuiltIn(_gameDirectory, model, _playerAnimations.Checked);
-            InstalledModels = installed.models;
-            if (_iniPath != null) Ini.AddCoopListValues(_iniPath, "GuestNativeReloadModels", InstalledModels);
-            string settings = _iniPath != null
+            NativeReloadModels = installed.models.Where(m => !CharacterPolicy.IsSadie(m)).ToArray();
+            if (_iniPath != null && NativeReloadModels.Length != 0)
+                Ini.AddCoopListValues(_iniPath, "GuestNativeReloadModels", NativeReloadModels);
+            string settings = NativeReloadModels.Length == 0
+                ? "Sadie uses on-foot recovery when Guest Reload Fix is enabled."
+                : _iniPath != null
                 ? "Guest reload settings saved."
                 : "Open the installed RDR2Coop.ini in the app and add these models to Guest Native Reload Models.\n"
-                    + string.Join(", ", InstalledModels);
+                    + string.Join(", ", NativeReloadModels);
             MessageBox.Show(this, "Playable guest profiles are available at\n" + installed.path
                 + "\n\nLenny's Mod Loader loads this replacement when RDR2 starts. Ensure no other mod takes priority for metapeds.ymt. " + settings
                 + "\n\nRestart RDR2 and choose your guest in the in-game Character tab.",

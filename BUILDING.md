@@ -128,7 +128,7 @@ reload task once if the character isn't already reloading. Repeated taps
 share the pending request. If the clip still stalls, the existing instant
 refill can run after 4 seconds, provided the guest has enough ammo for a full
 clip. Models listed in `GuestNativeReloadModels` use only the native reload
-task. A partial reserve also uses only the native task.
+task except Sadie, who keeps the stalled reload fallback even for old INIs. A partial reserve also uses only the native task.
 
 A round entering the clip, a weapon or ammo change, shooting or leaving safe
 free roam cancels the pending attempt. Arthur, epilogue John, dual-wield and
