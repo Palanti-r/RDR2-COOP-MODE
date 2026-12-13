@@ -52,7 +52,7 @@ namespace RDR2Coop.Mod
                 Function.Call(EnableContextThisFrame, RevealHud);
                 Function.Call(RadarAsExteriorThisFrame);
             }
-            catch (Exception ex) when (!(ex is ScriptAbortedException))
+            catch (Exception ex) when (ex.GetType().Name != "ScriptAbortedException")
             {
                 Enabled = false;
                 CoopScript.Log("minimap recovery disabled after native failure: " + ex.Message);
