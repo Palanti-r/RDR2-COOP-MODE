@@ -52,8 +52,9 @@ static partial class NetTests
             if (model == "CS_MRSADLER") ProfileRow(expected, model).SetElementValue("UNK_MEMBER_0x44F4F2CA", "0x6F0783F5");
             Check(XNode.DeepEquals(expected, XDocument.Load(imported.path)), "only the selected health, animation and loadout record changed");
             Ini.Set(ini, "Coop", new Dictionary<string, string> { ["GuestNativeReloadModels"] = string.Join(",", imported.models) });
-            var configured = CharacterPolicy.ReadNativeOnlyReloadModels(Ini.Load(ini));
-            Check(CharacterPolicy.ReloadMode(true, selected, configured) == defaultMode, "old profile INI leaves recovery available");
+            var configured = CharacterPolicy.ParseNativeReloadModels(Ini.Load(ini).Get("Coop", "GuestNativeReloadModels", ""));
+            var expectedMode = model == "CS_MRSADLER" ? GuestReloadMode.NativeTaskAndRefill : GuestReloadMode.NativeTask;
+            Check(CharacterPolicy.ReloadMode(true, selected, configured) == expectedMode, "saved profile reload route");
             string other = model == "CS_MRSADLER" ? "CS_ABIGAILROBERTS" : "CS_MRSADLER";
             Check(CharacterPolicy.UseReloadFallback(true, other, configured), "unconfigured NPC still uses the fallback");
         });

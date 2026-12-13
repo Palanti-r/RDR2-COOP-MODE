@@ -168,7 +168,8 @@ static partial class NetTests
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
         Run("NPC reload recovery waits for a stalled reload and rejects changed weapon or ammo", GuestReloadRecoveryRules);
         Run("reload skip diagnostics: a dropped press reports once, standing or flickering gates are rate limited", ReloadSkipLogging);
-        Run("on-foot guest reload ignores old installer entries and respects explicit opt-outs", GuestNativeReloadModels);
+        Run("Sadie recovers on foot with old and new profile settings", SadieProfileReload);
+        Run("native reload list accepts explicitly configured NPC guests", GuestNativeReloadModels);
         foreach (var guest in CharacterPolicy.Guests)
             Run("playable guest preset: " + guest.name + " (" + guest.model + ")", () => CheckPlayableGuest(guest.model));
         Run("playable roster matches the shipped presets and keeps Arthur host-only", CheckPlayableRoster);
@@ -2145,6 +2146,26 @@ static partial class NetTests
         Check(!guard.Blocked(115000) && barber.Blocked(115000), "barber stays protected after bath exit");
         barber.Observe(false, 116000);
         Check(barber.Blocked(118999) && !barber.Blocked(119000), "haircut exit settle");
+    }
+
+    static void SadieProfileReload()
+    {
+        foreach (string list in new[] { "", "cs_mrsadler, CS_KAREN" })
+        {
+            var models = CharacterPolicy.ParseNativeReloadModels(list);
+            var mode = CharacterPolicy.ReloadMode(true, "CS_MRSADLER", models);
+            Check(mode == GuestReloadMode.NativeTaskAndRefill, "Sadie retains fallback");
+            Check(CharacterPolicy.ReloadMode(false, "CS_MRSADLER", models) == GuestReloadMode.Off, "honor opt-out");
+            var request = new GuestReloadRecovery();
+            GuestReloadRecovery.Action Tick(long now, bool pressed = false, bool reloading = false) =>
+                request.Update(1, 2, 3, 4, 1, 6, 10, now, pressed, reloading, mode);
+            Tick(0, true);
+            Check(Tick(2000) == GuestReloadRecovery.Action.RequestNativeReload, "try native first");
+            Check(Tick(4000, reloading: true) == GuestReloadRecovery.Action.Refill, "stalled task recovers");
+            Tick(6000, true);
+            request.Reset(); // mounting cancels a pending on-foot request
+            Check(Tick(10000) == GuestReloadRecovery.Action.None && !request.Active, "no delayed action after mount");
+        }
     }
 
     static void GuestNativeReloadModels()

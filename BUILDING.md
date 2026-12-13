@@ -127,10 +127,8 @@ After 2 seconds with the same gun and ammo count, co-op requests the game's
 reload task once if the character isn't already reloading. Repeated taps
 share the pending request. If the clip still stalls, the existing instant
 refill can run after 4 seconds, provided the guest has enough ammo for a full
-clip. A partial reserve uses only the native retry. Older launchers automatically
-populated `GuestNativeReloadModels`; those entries no longer disable recovery.
-Use `GuestNativeOnlyReloadModels` to explicitly allow only the native retry for
-selected guest model IDs.
+clip. Models listed in `GuestNativeReloadModels` use only the native reload
+task except Sadie, who keeps the stalled reload fallback even for old INIs. A partial reserve also uses only the native task.
 
 A round entering the clip, a weapon or ammo change, shooting or leaving safe
 free roam cancels the pending attempt. Arthur, both John presets, dual-wield and
