@@ -6,6 +6,7 @@ import hashlib
 import hmac
 from pathlib import Path
 import socket
+import threading
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,31 @@ def probe(port, game, password, mode="local"):
 
 
 class ManagedRelay(unittest.TestCase):
+    def check_failure(self, port, expected):
+        # Exercise the actual game/helper pipe. Leave stdin open during login.
+        password = "wrong-private-room-secret"
+        encoded = base64.b64encode(password.encode()).decode()
+        with subprocess.Popen(["dotnet", str(VOICE), "local"], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as helper:
+            watchdog = threading.Timer(12, helper.kill)
+            watchdog.start()
+            try:
+                helper.stdin.write(f"{HOST}\n{port}\nPlayer-2\n{encoded}\n")
+                helper.stdin.flush()
+                lines = []
+                for line in helper.stdout:
+                    lines.append(line.strip())
+                    if lines[-1] == "offline":
+                        break
+                self.assertEqual(lines[:2], ["starting", "checkpoint tcp"])
+                self.assertEqual(lines[-1], "offline")
+                self.assertTrue(lines[-2].startswith("fault " + expected + " "), lines)
+                self.assertNotIn(password, str(lines))
+                self.assertNotIn(encoded, str(lines))
+            finally:
+                watchdog.cancel()
+                helper.kill()
+
     def exercise(self, command):
         game, voice = free_port(), free_port()
         while game == voice:
@@ -52,6 +78,7 @@ class ManagedRelay(unittest.TestCase):
                 else:
                     self.fail("Mumble never listened")
                 self.assertEqual(probe(voice, game, "test-only"), 0)
+                self.check_failure(voice, "tls")
                 self.assertNotEqual(probe(voice, game, "wrong"), 0)
                 self.assertNotEqual(probe(voice, game, "test-only", "remote"), 0)
             finally:
@@ -60,6 +87,9 @@ class ManagedRelay(unittest.TestCase):
             with self.assertRaises(OSError):
                 socket.create_connection((HOST, voice), timeout=.5)
             self.assertNotEqual(probe(voice, game, "test-only"), 0)
+
+    def test_closed_port(self):
+        self.check_failure(free_port(), "tcp")
 
     def test_python(self):
         self.exercise([sys.executable, str(ROOT / "server/relay.py")])

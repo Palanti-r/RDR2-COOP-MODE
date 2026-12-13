@@ -88,6 +88,7 @@ namespace CoopVoice
 #endif
             try
             {
+                VoiceTrace.Step("host_identity");
                 WriteIdentity(folder);
                 string config = Path.Combine(folder, "room.ini");
                 File.WriteAllLines(config, new[] {
@@ -95,6 +96,7 @@ namespace CoopVoice
                     "bonjour=false", "ice=", "database=room.sqlite", "sslCert=cert.pem", "sslKey=key.pem",
                     "logfile=room.log", "opusthreshold=0"
                 });
+                VoiceTrace.Step("host_start");
                 using var server = Process.Start(new ProcessStartInfo(executable, "-fg -ini \"" + config + "\"") {
                     WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardError = true, RedirectStandardOutput = true

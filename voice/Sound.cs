@@ -18,6 +18,9 @@ namespace CoopVoice
         readonly Mumble connection;
         volatile WaveInEvent mic;
         ulong frame;
+        volatile WaveInEvent failedInput;
+        bool waitForRelease, received, opened;
+        int sent;
 
         sealed class Speaker
         {
@@ -32,7 +35,12 @@ namespace CoopVoice
             }
         }
 
-        public Sound(Mumble connection) { this.connection = connection; }
+        readonly Func<WaveInEvent> openInput;
+        public Sound(Mumble connection, Func<WaveInEvent> openInput = null)
+        {
+            this.connection = connection;
+            this.openInput = openInput ?? (() => new WaveInEvent { WaveFormat = format, BufferMilliseconds = 20, NumberOfBuffers = 3 });
+        }
 
         public void Listen()
         {
@@ -63,10 +71,18 @@ namespace CoopVoice
             var pcm = new byte[count * 2];
             Buffer.BlockCopy(samples, 0, pcm, 0, pcm.Length);
             speaker.Queue.AddSamples(pcm, 0, pcm.Length);
+            if (!received) { received = true; VoiceTrace.Step("audio_received"); }
         }
 
         public void Talk(bool held, Func<bool> permitted)
         {
+            if (!held) waitForRelease = false;
+            if (held && waitForRelease) return;
+            if (mic != null && failedInput == mic)
+            {
+                DisableMic();
+                return;
+            }
             if (held == (mic != null)) return;
             if (!held)
             {
@@ -76,10 +92,35 @@ namespace CoopVoice
                 Console.WriteLine("muted");
                 return;
             }
+            try { StartMic(permitted); }
+            catch (Exception ex)
+            {
+                VoiceTrace.Failed("microphone", ex);
+                DisableMic();
+            }
+        }
+
+        // A missing capture device must not interrupt playback or trigger a reconnect loop.
+        void DisableMic()
+        {
+            waitForRelease = true;
+            var old = mic;
+            mic = null;
+            old?.Dispose();
+            Console.WriteLine("listen_only");
+        }
+
+        void StartMic(Func<bool> permitted)
+        {
             var encoder = new OpusEncoder(Rate, 1, OpusApplication.OPUS_APPLICATION_VOIP) { Bitrate = 24000 };
-            var input = new WaveInEvent { WaveFormat = format, BufferMilliseconds = 20, NumberOfBuffers = 3 };
+            var input = openInput();
             mic = input;
-            input.RecordingStopped += (_, args) => { if (mic == input) connection.Dispose(); };
+            input.RecordingStopped += (_, args) =>
+            {
+                if (mic != input) return;
+                VoiceTrace.Failed("microphone", args.Exception ?? new InvalidOperationException());
+                failedInput = input;
+            };
             input.DataAvailable += (_, args) =>
             {
                 if (input != mic || !permitted() || args.BytesRecorded != Samples * 2) return;
@@ -92,17 +133,26 @@ namespace CoopVoice
                     Array.Resize(ref data, length);
                     if (input != mic || !permitted()) return;
                     connection.Speak(new Audio { Frame = frame, Data = data });
+                    if (System.Threading.Interlocked.Exchange(ref sent, 1) == 0) VoiceTrace.Step("audio_sent");
                     frame += 2;
                 }
-                catch (Exception) { connection.Dispose(); }
+                catch (Exception ex)
+                {
+                    if (mic != input) return;
+                    VoiceTrace.Failed("send", ex);
+                    connection.Dispose();
+                }
             };
             input.StartRecording();
+            if (!opened) { opened = true; VoiceTrace.Step("microphone_ready"); }
             Console.WriteLine("talking");
         }
 
         public void Dispose()
         {
-            mic?.Dispose();
+            var old = mic;
+            mic = null;
+            old?.Dispose();
             output.Dispose();
         }
     }

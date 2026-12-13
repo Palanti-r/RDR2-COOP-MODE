@@ -19,6 +19,15 @@ namespace RDR2Coop.Mod
         volatile bool held;
         volatile string state = "starting";
         public string State => state;
+        readonly string mode;
+        volatile string problem;
+        public string Problem => problem;
+        void Note(string code) => CoopScript.Log("voice " + mode + " " + code);
+        void Fail(string code)
+        {
+            problem = code.Split(' ')[0];
+            Note("fault " + code);
+        }
         readonly ConcurrentDictionary<byte, int?> players = new ConcurrentDictionary<byte, int?>();
 
         public bool? Speaking(byte id)
@@ -29,9 +38,14 @@ namespace RDR2Coop.Mod
 
         void ReadStatus(string line)
         {
-            if (line == null) return;
+            if (line == null || stopping || line.Length > 96) return;
+            if (line.StartsWith("fault ", StringComparison.Ordinal)) { Fail(line.Substring(6)); return; }
+            if (line.StartsWith("checkpoint ", StringComparison.Ordinal)) { Note(line); return; }
+            if (line == "starting") { state = line; return; }
+            if (line == "serving") Note("serving");
+            if (line == "muted" || line == "talking" || line == "serving") problem = null;
             if (line == "offline") players.Clear();
-            if (line == "serving" || line == "talking" || line == "muted" || line == "offline")
+            if (line == "listen_only" || line == "serving" || line == "talking" || line == "muted" || line == "offline")
             {
                 state = line;
                 return;
@@ -48,13 +62,17 @@ namespace RDR2Coop.Mod
 
         public VoiceProcess(string mode, string address, int port, string name, string secret)
         {
+            this.mode = mode;
             string path = Path.Combine(ScriptMemory.GameDir(), "RDR2Coop", "Voice", "RDR2CoopVoice.exe");
             var worker = new Thread(() =>
             {
                 try
                 {
-                    if (port < 1 || port > 65535 || string.IsNullOrWhiteSpace(address)) return;
-                    if (mode != "remote" && string.IsNullOrEmpty(secret)) return;
+                    Note("launch port=" + port);
+                    if (port < 1 || port > 65535) { Fail("port"); return; }
+                    if (string.IsNullOrWhiteSpace(address)) { Fail("address"); return; }
+                    if (!File.Exists(path)) { Fail("missing_helper"); return; }
+                    if (mode != "remote" && string.IsNullOrEmpty(secret)) { Fail("room_password"); return; }
                     using (var process = new Process())
                     {
                         process.StartInfo = new ProcessStartInfo(path, mode)
@@ -65,7 +83,9 @@ namespace RDR2Coop.Mod
                         };
                         process.OutputDataReceived += (_, line) => ReadStatus(line.Data);
                         process.ErrorDataReceived += (_, line) => { };
-                        if (stopping || !process.Start()) return;
+                        if (stopping) return;
+                        if (!process.Start()) { Fail("launch"); return; }
+                        Note("helper_started");
                         process.BeginOutputReadLine();
                         process.BeginErrorReadLine();
                         using (var input = process.StandardInput)
@@ -74,6 +94,7 @@ namespace RDR2Coop.Mod
                             input.WriteLine(port);
                             input.WriteLine(name);
                             input.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(secret)));
+                            input.Flush();
                             bool previous = false;
                             while (!stopping && !process.HasExited)
                             {
@@ -83,10 +104,16 @@ namespace RDR2Coop.Mod
                                 Thread.Sleep(35);
                             }
                         }
+                        if (!stopping)
+                        {
+                            process.WaitForExit(); // drain final diagnostic and status lines
+                            Note("helper_exit code=" + process.ExitCode);
+                            if (problem == null) Fail("helper_exit");
+                        }
                     }
                 }
-                catch (Exception ex) { CoopScript.Log("voice " + mode + ": " + ex.GetType().Name); }
-                finally { state = "offline"; }
+                catch (Exception ex) { if (!stopping) Fail("helper " + ex.GetType().Name); }
+                finally { players.Clear(); state = "offline"; }
             }) { IsBackground = true, Name = "RDR2Coop.Voice" };
             worker.Start();
         }
@@ -116,8 +143,10 @@ namespace RDR2Coop.Mod
             get
             {
                 if (!enabled) return "Voice chat: OFF";
-                if (client?.State == "starting") return "Voice chat: Connecting";
-                if (client?.State == "offline") return "Voice chat: Offline";
+                if (client == null) return "Voice chat: Waiting for game";
+                if (client.State == "listen_only") return "Voice chat: Listen only";
+                if (client.State == "starting") return "Voice chat: Connecting";
+                if (client.State == "offline") return "Voice chat: Offline" + (client.Problem == null ? "" : " (" + client.Problem + ")");
                 return "Voice chat: ON";
             }
         }
@@ -153,6 +182,7 @@ namespace RDR2Coop.Mod
             myId = id;
             name = "Player-" + id;
             if (enabled) Start();
+            else CoopScript.Log("voice disabled");
         }
 
         void Start()
@@ -171,6 +201,7 @@ namespace RDR2Coop.Mod
         public void Toggle()
         {
             enabled = !enabled;
+            CoopScript.Log(enabled ? "voice enabled" : "voice disabled");
             if (enabled) Start();
             else { client?.Dispose(); client = null; }
             try
@@ -188,7 +219,7 @@ namespace RDR2Coop.Mod
         public void Tick(bool menu)
         {
             string state = client?.State;
-            bool connected = state == "muted" || state == "talking";
+            bool connected = state == "muted" || state == "talking" || state == "listen_only";
             bool down = Key != Keys.None && GetAsyncKeyState((int)Key) < 0;
             if (!down) waitForRelease = false;
             if (!connected || menu || Chat.Typing || HUD.IS_PAUSE_MENU_ACTIVE()) waitForRelease = true;
@@ -209,8 +240,8 @@ namespace RDR2Coop.Mod
         static void DrawLocalBadge(string state, bool held, bool enabled)
         {
             bool live = held && state == "talking";
-            bool connected = state == "muted" || state == "talking";
-            string label = live ? "LIVE" : connected ? "MUTED" : state == "starting" ? "CONNECTING" : enabled ? "OFFLINE" : "OFF";
+            bool connected = state == "muted" || state == "talking" || state == "listen_only";
+            string label = live ? "LIVE" : state == "listen_only" ? "NO MIC" : connected ? "MUTED" : state == "starting" ? "CONNECTING" : enabled ? "OFFLINE" : "OFF";
             const float top = 14f, height = 32f, width = 126f;
             float scaleX = (16f / 9f) / Ui.Aspect();
             float left = 1280f - (24f + width) * scaleX;
@@ -242,7 +273,7 @@ namespace RDR2Coop.Mod
         public void DrawPlayer(byte id, float x, float y, float size)
         {
             string state = client?.State;
-            if (state != "muted" && state != "talking") return;
+            if (state != "muted" && state != "talking" && state != "listen_only") return;
             bool? live = id == myId ? state == "talking" : client.Speaking(id);
             if (live.HasValue) DrawMic(x, y, size, live.Value, true);
         }
