@@ -19,7 +19,6 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml.Linq" />
-    <Compile Remove="CharacterGallery.cs;WikiPortraits.cs" />
     <Compile Include="../Common.cs" Link="Common.cs" />
     <Compile Include="../../src/Net/CharacterPolicy.cs" Link="CharacterPolicy.cs" />
     <Compile Include="../../src/Net/Ini.cs" Link="Ini.cs" />
