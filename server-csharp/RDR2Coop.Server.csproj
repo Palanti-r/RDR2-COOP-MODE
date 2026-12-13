@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../voice/Room.cs" Link="Room.cs" />
+    <Compile Include="../voice/VoiceTrace.cs" Link="VoiceTrace.cs" />
     <!-- Same source as the built-in game relay; no ScriptHook or game APIs. -->
     <Compile Include="../src/Net/*.cs" Link="Net/%(Filename)%(Extension)" />
   </ItemGroup>
