@@ -64,20 +64,23 @@ namespace RDR2Coop.Mod
                 // Same gate as GuestReloadRecovery.Update: a full clip or no spare ammo needs nothing.
                 if (capacity <= clip || total <= clip)
                 { Reset(); NoteSkip(now, $"ammo clip={clip} capacity={capacity} total={total}", pressed); return; }
-                bool reloading = _request.Active && PED.IS_PED_RELOADING(handle);
+                bool reloading = PED.IS_PED_RELOADING(handle);
+                bool moving = TASK.IS_PED_WALKING(handle) || TASK.IS_PED_RUNNING(handle) || TASK.IS_PED_SPRINTING(handle);
                 bool wasActive = _request.Active;
-                var action = _request.Update(handle, entity, weapon, ammoType, clip, capacity, total, now, pressed, reloading, mode);
+                var action = _request.Update(handle, entity, weapon, ammoType, clip, capacity, total, now, pressed, reloading, mode, moving);
                 if (action == GuestReloadRecovery.Action.None)
                 {
                     if (pressed && !wasActive && _request.Active)   // the press was accepted: proves input detection works
-                        CoopScript.Log($"guest_reload_request model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} clip={clip} total={total} capacity={capacity} mode={mode}");
+                        CoopScript.Log($"guest_reload_request model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} clip={clip} total={total} capacity={capacity} mode={mode} moving={moving} reloading={reloading}");
                     NoteSkip(now, null, false);   // every gate open: the skip memory clears
                     return;
                 }
                 if (action == GuestReloadRecovery.Action.RequestNativeReload)
                 {
-                    TASK.TASK_RELOAD_WEAPON(handle, true);
-                    CoopScript.Log($"guest_reload_retry model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} entity={entity} clip={clip} total={total} mode={mode}");
+                    // Ask the game to reload the current weapon without assigning
+                    // a scripted task to the walking guest.
+                    WEAPON._MAKE_PED_RELOAD(handle);
+                    CoopScript.Log($"guest_reload_retry model={ENTITY.GET_ENTITY_MODEL(handle):X8} weapon={weapon:X8} entity={entity} clip={clip} total={total} mode={mode} moving={moving} source=make_ped_reload");
                     return;
                 }
 

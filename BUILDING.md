@@ -123,11 +123,12 @@ Guests choose models in the in-game **Character** tab while on foot in free roam
 Some gang NPC models lack the player's reload animation group. With
 `[Coop] GuestReloadFix=Yes` (the default), press your normal Reload control
 (R on the default keyboard mapping) on foot with a single gun drawn.
-After 2 seconds with the same gun and ammo count, co-op requests the game's
-reload task once if the character isn't already reloading. Repeated taps
-share the pending request. If the clip still stalls, the existing instant
-refill can run after 4 seconds, provided the guest has enough ammo for a full
-clip. A partial reserve uses only the native retry. Older launchers automatically
+The game handles the press first. If nothing starts within 150 ms, co-op
+asks the game to reload once using `_MAKE_PED_RELOAD`. Repeated taps share
+the pending request. Walking and running requests stay native even when
+you stop moving. Co-op leaves the animation and inventory to the game.
+Only a stationary request can use the existing fallback after 4 seconds,
+provided the guest has enough ammo for a full clip. A partial reserve uses only the native retry. Older launchers automatically
 populated `GuestNativeReloadModels`; those entries no longer disable recovery.
 Use `GuestNativeOnlyReloadModels` to explicitly allow only the native retry for
 selected guest model IDs.
