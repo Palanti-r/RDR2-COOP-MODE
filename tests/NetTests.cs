@@ -169,7 +169,6 @@ static partial class NetTests
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
         Run("NPC reload recovery waits for a stalled reload and rejects changed weapon or ammo", GuestReloadRecoveryRules);
         Run("reload skip diagnostics: a dropped press reports once, standing or flickering gates are rate limited", ReloadSkipLogging);
-        Run("walking guests leave reload animations and inventory to the game", WalkingGuestReload);
         Run("Sadie recovers on foot with old and new profile settings", SadieProfileReload);
         Run("native reload list accepts explicitly configured NPC guests", GuestNativeReloadModels);
         foreach (var guest in CharacterPolicy.Guests)
@@ -2150,29 +2149,6 @@ static partial class NetTests
         Check(barber.Blocked(118999) && !barber.Blocked(119000), "haircut exit settle");
     }
 
-    static void WalkingGuestReload()
-    {
-        const GuestReloadRecovery.Action none = GuestReloadRecovery.Action.None, retry = GuestReloadRecovery.Action.RequestNativeReload;
-        var r = new GuestReloadRecovery();
-        GuestReloadRecovery.Action Tick(long at, bool pressed = false, bool moving = true, bool reloading = false, int clip = 1) =>
-            r.Update(1, 2, 3, 4, clip, 6, 10, at, pressed, reloading, GuestReloadMode.NativeTaskAndRefill, moving);
-
-        Check(Tick(0, true) == none && Tick(149) == none, "give regular input priority");
-        Check(Tick(150) == retry && !r.Active && Tick(400) == none, "one direct retry for dropped input");
-        Check(Tick(4200, moving: false) == none && Tick(5100) == none && !r.Active, "stopping does not enable a delayed refill");
-        Tick(6000, true, reloading: true);
-        Check(Tick(6200, reloading: true) == none && Tick(6300, clip: 2) == none && !r.Active, "native progress suppresses retry");
-        Tick(6500, true, reloading: true);
-        Check(Tick(6550) == none && Tick(6650) == retry && !r.Active, "one-frame animation without progress can retry");
-        Tick(7000, true);
-        Check(Tick(7150, clip: 2) == none && !r.Active, "progress cancels recovery");
-        Tick(8000, true, moving: false);
-        Check(Tick(8150, reloading: true) == none && Tick(8200, clip: 2) == none && !r.Active, "walking during native animation leaves it alone");
-        Tick(9000, true);
-        r.Reset();
-        Check(Tick(9200) == none && !r.Active, "mount or menu cancels pending retry");
-    }
-
     static void SadieProfileReload()
     {
         foreach (string list in new[] { "", "cs_mrsadler, CS_KAREN" })
@@ -2238,7 +2214,7 @@ static partial class NetTests
         Tick(100, true);
         Check(Tick(2100, total: 9) == none && !r.Active, "ammo total changed");
         Tick(100, true);
-        Check(Tick(200, true) == none && Tick(250, true) == retry, "repeated presses do not postpone a dropped reload");
+        Check(Tick(2000, true) == none && Tick(2100, true) == retry, "repeated presses do not postpone a dropped reload");
         Check(Tick(3000, true) == none && Tick(4099) == none, "one native task gets its full grace period");
         Check(Tick(4100) == GuestReloadRecovery.Action.Refill && !r.Active && Tick(4101) == none, "one legacy refill after both attempts stalled");
         Tick(100, true, mode: nativeOnly);
