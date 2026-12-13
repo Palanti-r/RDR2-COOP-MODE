@@ -257,7 +257,12 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     package = ROOT / "dist" / package_name
     package.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=package.parent) as temporary:
-        pending = Path(temporary) / package.name
+        staging = Path(temporary)
+        run("dotnet", "run", "--project", "tools/GuestProfiles", "-c", "Release", "--", staging)
+        for file in ("metapeds.ymt", "install.xml"):
+            relative = "lml/RDR2CoopPlayableCharacters/" + file
+            additions[relative] = staging / relative
+        pending = staging / package.name
         write_package(
             base, pending,
             {PACKAGE_ROOT + name: path for name, path in replacements.items()},

@@ -120,18 +120,23 @@ public static class ReleaseUpdate
                     if (reader.ReadToEnd().Trim() != version) throw new InvalidDataException("Wrong release version.");
 
                 var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+                bool seedProfiles = PlayableNpcProfiles.MissingFrom(Target);
                 long remaining = 768L << 20;
                 foreach (var entry in zip.Entries)
                 {
                     if (entry.Name.Length == 0 || !entry.FullName.StartsWith(Prefix, StringComparison.Ordinal)) continue;
                     string name = entry.FullName.Substring(Prefix.Length);
-                    if (!Managed(name)) continue;
+                    if (!Managed(name) && !(seedProfiles && Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)) continue;
                     if ((remaining -= entry.Length) < 0 || entries.ContainsKey(name) || Directory.Exists(Target(name)))
                         throw new InvalidDataException("Invalid package entry: " + name);
                     entries.Add(name, entry);
                 }
                 foreach (var required in new[] { "RDR2Coop/RDR2Coop.dll", "RDR2Coop.asi", "RDR2-COOP.exe", "RDR2-COOP.exe.config" })
                     if (!entries.ContainsKey(required)) throw new InvalidDataException("Missing " + required);
+
+                if (seedProfiles && PlayableNpcProfiles.PackageFiles.Any(entries.ContainsKey)
+                    && !PlayableNpcProfiles.PackageFiles.All(entries.ContainsKey))
+                    throw new InvalidDataException("Incomplete guest profile package.");
 
                 string work = Target("RDR2Coop/backup/update-" + Guid.NewGuid().ToString("N"));
                 var changed = new List<string>();
@@ -162,6 +167,8 @@ public static class ReleaseUpdate
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
                         if (File.Exists(target))
                         {
+                            if (Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)
+                                throw new IOException("Guest profiles changed during update. Retry the update.");
                             string backup = RDR2CoopUninstall.SafePath(work, "previous/" + name);
                             Directory.CreateDirectory(Path.GetDirectoryName(backup));
                             File.Move(target, backup);

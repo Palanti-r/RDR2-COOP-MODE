@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - 'tools/CharacterPicker/**'
+      - 'tools/GuestProfiles/**'
       - 'src/Net/**'
       - 'src/Mod/**'
       - 'voice/**'

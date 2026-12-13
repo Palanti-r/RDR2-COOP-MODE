@@ -36,6 +36,15 @@ try {
     [void][CoopInstaller]::Install($packageDir, $fresh)
     Check ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$fresh/scripts/RDR2Coop.ini")) -eq $expectedIni) 'Fresh install did not write the embedded default INI.'
 
+    $profiles = 'lml/RDR2CoopPlayableCharacters'
+    foreach ($file in @('metapeds.ymt', 'install.xml')) {
+        $expected = (Get-FileHash -LiteralPath "$packageDir/$profiles/$file").Hash
+        Check ((Get-FileHash -LiteralPath "$fresh/$profiles/$file").Hash -eq $expected) "Missing or changed profile file: $file"
+    }
+    Put "$fresh/$profiles/metapeds.ymt" 'custom'
+    [void][CoopInstaller]::Install($packageDir, $fresh)
+    Check ([IO.File]::ReadAllText("$fresh/$profiles/metapeds.ymt") -eq 'custom') 'Repair overwrote custom profiles.'
+
     ExpectFailure { [CoopInstaller]::Install($packageDir, $game) } 'RDR2.exe'
     ExpectFailure { [RDR2CoopUninstall]::Remove($game, $true) } 'RDR2.exe'
     Put "$game/RDR2.exe"
@@ -61,15 +70,23 @@ try {
     $version = [IO.File]::ReadAllText("$packageDir/VERSION.txt").Trim()
     $dll = "$game/RDR2Coop/RDR2Coop.dll"
     $stamp = [IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi")
+    # Simulate upgrading a build that only embedded the table.
+    [IO.File]::Delete("$game/$profiles/install.xml")
+    [IO.File]::Delete("$game/$profiles/metapeds.ymt")
     Put $dll 'old version'
     [IO.File]::Delete("$game/RDR2Coop/Voice/RDR2CoopVoice.exe")
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, 'bad', $version) } 'checksum'
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, $sha, '0.0.0') } 'version'
     Check ([IO.File]::ReadAllText($dll) -eq 'old version') 'Failed verification changed files.'
-    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 2 files')) 'Wrong update count.'
+    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 4 files')) 'Wrong update count.'
+    foreach ($file in @('metapeds.ymt', 'install.xml')) {
+        Check ((Get-FileHash -LiteralPath "$game/$profiles/$file").Hash -eq (Get-FileHash -LiteralPath "$packageDir/$profiles/$file").Hash) "Update failed to add $file"
+    }
+    Put "$game/$profiles/metapeds.ymt" 'custom'
     Check ([IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi") -eq $stamp) 'Rewrote identical files.'
     Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Update changed settings.'
     Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 0 files')) 'Update was not idempotent.'
+    Check ([IO.File]::ReadAllText("$game/$profiles/metapeds.ymt") -eq 'custom') 'Update overwrote custom profiles.'
     $backup = Get-ChildItem -LiteralPath "$game/RDR2Coop/backup" -Directory -Filter 'update-*' | Select-Object -First 1
     Check ([IO.File]::ReadAllText((Join-Path $backup.FullName 'previous/RDR2Coop/RDR2Coop.dll')) -eq 'old version') 'Missing rollback copy.'
     [IO.File]::Delete("$game/scripts/RDR2Coop.ini")

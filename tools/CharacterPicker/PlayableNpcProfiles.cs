@@ -12,12 +12,20 @@ static class PlayableNpcProfiles
 {
     const string DataFile = "metapeds.ymt";
     const string ModFolder = "RDR2CoopPlayableCharacters";
+    internal static readonly string[] PackageFiles = {
+        "lml/" + ModFolder + "/" + DataFile, "lml/" + ModFolder + "/install.xml"
+    };
+
+    // Preserve a customized or partially installed pair for the explicit profile installer.
+    internal static bool MissingFrom(Func<string, string> resolve) =>
+        PackageFiles.All(name => !File.Exists(resolve(name)));
+
     const string GamePath = "update:/x64/packs/base/data/" + DataFile;
 
     const string BuiltInTable = "CoopPlayableCharacters.ymt";
     public static bool HasBuiltInTable => typeof(PlayableNpcProfiles).Assembly.GetManifestResourceInfo(BuiltInTable) != null;
 
-    static XDocument ReadBuiltInTable()
+    internal static XDocument ReadBuiltInTable()
     {
         using (var stream = typeof(PlayableNpcProfiles).Assembly.GetManifestResourceStream(BuiltInTable))
         {
@@ -52,7 +60,7 @@ static class PlayableNpcProfiles
         }
     }
 
-    static (string path, string[] models) InstallProfiles(string gameDirectory, XDocument table, string model)
+    internal static (string path, string[] models) InstallProfiles(string gameDirectory, XDocument table, string model)
     {
         ValidateFullTable(table);
         string lml = Path.Combine(gameDirectory, "lml");
