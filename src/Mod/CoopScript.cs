@@ -826,7 +826,7 @@ namespace RDR2Coop.Mod
                 ? _guestReloadEnabled ? "reload_off model=" + _guestCharacter : "fix_disabled"
                 : _guestModelTransition.Active ? "model_transition"
                 : ENTITY.GET_ENTITY_MODEL(me.Handle) != MISC.GET_HASH_KEY(_guestCharacter) ? "model_mismatch"
-                : SwapBlockReason(me);
+                : GuestBlockReason(me, preview: false, allowMounted: true);
             _guestReload.Tick(me, now, reloadMode, reloadBlock, _guestCharacter);
             byte myId = _link.MyId;
             var myPos = ToNet(me.Position);
@@ -1906,11 +1906,11 @@ namespace RDR2Coop.Mod
             return ped != null && ped.Exists() && CharacterPolicy.HostReady(ENTITY.GET_ENTITY_MODEL(ped.Handle));
         }
 
-        bool CanSwapGuestCharacter(Ped ped, bool preview = false) => SwapBlockReason(ped, preview) == null;
+        bool CanSwapGuestCharacter(Ped ped, bool preview = false) => GuestBlockReason(ped, preview, allowMounted: false) == null;
 
         // The same checks in the same order with the first failure named for the
         // guest reload diagnostics (guest_reload_skip lines in the log).
-        string SwapBlockReason(Ped ped, bool preview = false)
+        string GuestBlockReason(Ped ped, bool preview, bool allowMounted)
         {
             if (_link.State != LinkState.Connected) return "disconnected";
             if (_link.IAmHost) return "host_role";
@@ -1932,7 +1932,7 @@ namespace RDR2Coop.Mod
             if (!PLAYER.IS_PLAYER_CONTROL_ON(Game.Player.Handle)) return "no_player_control";
             if (ped == null || !ped.Exists()) return "ped_missing";
             if (ped.IsDead) return "ped_dead";
-            if (PED.IS_PED_ON_MOUNT(ped.Handle)) return "on_mount";
+            if (!allowMounted && PED.IS_PED_ON_MOUNT(ped.Handle)) return "on_mount";
             if (PED.IS_PED_IN_ANY_VEHICLE(ped.Handle, true)) return "in_vehicle";
             if (PED.IS_PED_SWIMMING(ped.Handle)) return "swimming";
             if (PED.IS_PED_RAGDOLL(ped.Handle)) return "ragdoll";

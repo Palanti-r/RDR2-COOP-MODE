@@ -122,10 +122,13 @@ Guests choose models in the in-game **Character** tab while on foot in free roam
 
 Some gang NPC models lack the player's reload animation group. With
 `[Coop] GuestReloadFix=Yes` (the default), press your normal Reload control
-(R on the default keyboard mapping) on foot with a single gun drawn.
+(R on the default keyboard mapping) on foot or fully seated as the rider with a single gun drawn.
 After 2 seconds with the same gun and ammo count, co-op requests the game's
 reload task once if the character isn't already reloading. Repeated taps
-share the pending request. If the clip still stalls, the existing instant
+share the pending request. On horseback only the native retry is available.
+Changing horses, mounting or dismounting cancels any pending request. The
+request and retry logs include the mount handle (zero on foot).
+On foot, if the clip still stalls, the existing instant
 refill can run after 4 seconds, provided the guest has enough ammo for a full
 clip. A partial reserve uses only the native retry. Older launchers automatically
 populated `GuestNativeReloadModels`; those entries no longer disable recovery.
@@ -134,7 +137,7 @@ selected guest model IDs.
 
 A round entering the clip, a weapon or ammo change, shooting or leaving safe
 free roam cancels the pending attempt. Arthur, both John presets, dual-wield and
-mounted reloads use the game's own controls. Look for `guest_reload_skip`,
+passenger reloads use the game's own controls. Look for `guest_reload_skip`,
 `guest_reload_request`, `guest_reload_retry` or `guest_reload_recovery` in
 `RDR2Coop.log` when testing; a skip line names the gate that dropped your
 Reload press. The reload task
