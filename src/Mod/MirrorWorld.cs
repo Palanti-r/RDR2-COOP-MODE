@@ -380,9 +380,10 @@ namespace RDR2Coop.Mod
             {
                 if (mv != null) RemoveVehicle(v.Id);
                 if (!STREAMING.IS_MODEL_A_VEHICLE(v.Model)) { _missingModels.Add(v.Model); return; }
-                if (!ModelReady(v.Model, now)) return;
                 var at = CoopScript.ToGame(v.Position);
-                if ((v.Flags & VehicleFlags.Boat) == 0) at = OnGround(at);   // our ground, not the owner's height (a wagon appeared 42 m up, 30 Oct)
+                bool land = (v.Flags & VehicleFlags.Boat) == 0;
+                if (land && !TryGround(ref at)) return;
+                if (!ModelReady(v.Model, now)) return;
                 int veh = VEHICLE.CREATE_VEHICLE(v.Model, at, v.Rotation.Z, false, false, false, false);
                 STREAMING.SET_MODEL_AS_NO_LONGER_NEEDED(v.Model);
                 if (veh == 0)
@@ -393,6 +394,7 @@ namespace RDR2Coop.Mod
                 ENTITY.SET_ENTITY_AS_MISSION_ENTITY(veh, true, true);
                 ENTITY.SET_ENTITY_INVINCIBLE(veh, true);   // the owner's game decides what breaks
                 ENTITY.SET_ENTITY_LOAD_COLLISION_FLAG(veh, true);
+                if (land) VEHICLE.SET_VEHICLE_ON_GROUND_PROPERLY(veh, false);
                 if ((v.Flags & VehicleFlags.Draft) != 0)
                 {
                     VEHICLE._SET_DRAFT_VEHICLE_ANIMALS_CAN_DETACH(veh, false);
@@ -435,11 +437,17 @@ namespace RDR2Coop.Mod
             bool snap = now - mv.LastSnapMs > 1000 && (gap > VehicleSnapDistance || (mv.FarSinceMs >= 0 && now - mv.FarSinceMs > 1000));
             if (snap || upset)
             {
-                if (onGround) target = OnGround(target);
+                if (onGround && !TryGround(ref target)) return;
                 ENTITY.SET_ENTITY_COORDS_NO_OFFSET(mv.Veh, target, false, false, false);
                 if (onGround) ENTITY.SET_ENTITY_ROTATION(mv.Veh, 0f, 0f, v.Rotation.Z, 2, true);
                 else ENTITY.SET_ENTITY_ROTATION(mv.Veh, v.Rotation.X, v.Rotation.Y, v.Rotation.Z, 2, true);
-                ENTITY.SET_ENTITY_VELOCITY(mv.Veh, CoopScript.ToGame(v.Velocity));
+                var speed = CoopScript.ToGame(v.Velocity);
+                if (onGround)
+                {
+                    VEHICLE.SET_VEHICLE_ON_GROUND_PROPERLY(mv.Veh, false);
+                    speed.Z = 0f; // never replay an airborne impulse after grounding
+                }
+                ENTITY.SET_ENTITY_VELOCITY(mv.Veh, speed);
                 mv.LastDriveMs = 0;
                 mv.LastSnapMs = now;
                 mv.FarSinceMs = -1;
@@ -569,6 +577,21 @@ namespace RDR2Coop.Mod
             }
             ENTITY._SET_ENTITY_COORDS_AND_HEADING(ped, at, heading, false, false, false);
             TASK.TASK_START_SCENARIO_IN_PLACE_HASH(ped, scenario, -1, true, 0, heading, false);
+        }
+
+        // A streamed-out road has no reliable Z. Retry next tick instead of
+        // dropping the vehicle from the other world's height.
+        internal static unsafe bool TryGround(ref Vector3 at)
+        {
+            float z = 0f;
+            if (MISC.GET_GROUND_Z_FOR_3D_COORD(at.X, at.Y, at.Z + 5f, &z, false)
+                && !float.IsNaN(z) && !float.IsInfinity(z))
+            {
+                at.Z = z;
+                return true;
+            }
+            STREAMING.REQUEST_COLLISION_AT_COORD(at);
+            return false;
         }
 
         // The ground under a point (searching from a little above it), else the point.

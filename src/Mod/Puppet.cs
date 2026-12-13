@@ -25,6 +25,7 @@ namespace RDR2Coop.Mod
         long _nextBlipCheckMs;
         long _lastTaskMs;
         bool _standing, _horseStanding;
+        readonly FollowProgress _progress = new FollowProgress();
         // Our player sitting behind this stand-in (ride double): the game threw them off within a second or two when
         // the horse itself was given orders (29 Oct, both ways round). [Testing] RideDoubleSteer picks how the horse
         // is moved then: "rider" orders the stand-in in the saddle (as the game does with a gang member and a passenger),
@@ -46,12 +47,12 @@ namespace RDR2Coop.Mod
         public static Puppet Spawn(uint model, uint fallbackModel, Vector3 at, float heading, string name)
         {
             uint requested = model;   // compared next tick: the fallback must not look like a change
-            int ped = Peds.Spawn(model, at, heading);
+            int ped = Peds.Spawn(model, at, heading, wait: false);
             if (ped == 0 && fallbackModel != 0 && model != fallbackModel)
             {
                 CoopScript.Log($"model {model:X8} not available, using {fallbackModel:X8}");
                 model = fallbackModel;
-                ped = Peds.Spawn(model, at, heading);
+                ped = Peds.Spawn(model, at, heading, wait: false);
             }
             if (ped == 0) return null;
 
@@ -163,7 +164,7 @@ namespace RDR2Coop.Mod
         }
 
         // vehicle: the local vehicle (real or copy) they sit in, 0 = none.
-        public void Follow(PlayerState s, long now, int vehicle)
+        public void Follow(PlayerState s, long now, int vehicle, long ageMs)
         {
             if (!Exists || Cutscenes.Scripted.Contains(_ped)) return;   // playing the host in a cutscene here
             if (now < _helpUntil && vehicle == 0 && !s.Mounted && (s.Flags & (StateFlags.Downed | StateFlags.Dead)) == 0)
@@ -214,6 +215,16 @@ namespace RDR2Coop.Mod
                 return; // resume steering/aiming immediately once the hold ends
             }
             else if (_aim.OnFoot(_ped, s, now, ref _lastTaskMs)) return;   // aiming: its order walks it (a move that started plays out first)
+            if (_progress.Stuck(CoopScript.ToNet(Position), s, now, ageMs))
+            {
+                var target = CoopScript.ToGame(s.Position);
+                if (MirrorWorld.TryGround(ref target) && System.Math.Abs(target.Z - s.Position.Z) < 1.5f)
+                {
+                    ENTITY._SET_ENTITY_COORDS_AND_HEADING(_ped, CoopScript.ToGame(s.Position), s.Heading, false, false, false);
+                    _lastTaskMs = 0;
+                    CoopScript.Log("sync: corrected blocked on-foot stand-in");
+                }
+            }
             _lastTaskMs = Peds.Steer(_ped, s.Position, s.Velocity, s.Heading, false, _lastTaskMs, ref _standing, now);
         }
 
@@ -231,7 +242,7 @@ namespace RDR2Coop.Mod
             if (!Peds.Exists(_horse) || _horseModel != s.MountModel || !WaitingHorses.CanCarry(_horse, s.MountPosition))
             {
                 DeleteHorse();
-                _horse = Peds.Spawn(s.MountModel, CoopScript.ToGame(s.MountPosition), s.MountHeading);
+                _horse = Peds.Spawn(s.MountModel, CoopScript.ToGame(s.MountPosition), s.MountHeading, wait: false);
                 if (_horse == 0) return;
                 _horseModel = s.MountModel;
                 ENTITY.SET_ENTITY_INVINCIBLE(_horse, true);

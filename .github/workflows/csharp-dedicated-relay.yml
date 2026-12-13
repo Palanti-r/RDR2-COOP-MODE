@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'server-csharp/**'
+      - 'voice/**'
       - 'server-csharp-tests/**'
       - 'server/relay.py'
       - 'server/test_relay.py'
@@ -16,6 +17,7 @@ on:
       - master
     paths:
       - 'server-csharp/**'
+      - 'voice/**'
       - 'server-csharp-tests/**'
       - 'server/relay.py'
       - 'server/test_relay.py'

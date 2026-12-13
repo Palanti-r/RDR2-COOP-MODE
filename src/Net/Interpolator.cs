@@ -22,7 +22,7 @@ namespace RDR2Coop.Net
         uint _lastSeq;
         readonly bool _adaptive;
         double _intervalMs, _jitterMs;
-        long _playbackMs = long.MinValue;
+        long _playbackMs = long.MinValue, _sampleMs;
         // Correct small prediction errors over a bounded window, without
         // smoothing across a model/seat/death transition or a large teleport.
         public const int ReconcileMs = 180;
@@ -93,8 +93,18 @@ namespace RDR2Coop.Net
         {
             if (_count == 0) throw new InvalidOperationException("no snapshots yet");
             long t = nowMs - EffectiveDelayMs;
-            // Increasing the buffer must never rewind a visible character.
-            if (_adaptive) { t = Math.Max(t, _playbackMs); _playbackMs = t; }
+            // Grow the jitter buffer gradually. Clamping to the last playback time
+            // froze moving players for the whole delay increase after a late packet.
+            if (_adaptive)
+            {
+                if (_playbackMs != long.MinValue)
+                {
+                    long elapsed = Math.Max(0, nowMs - _sampleMs);
+                    t = Math.Max(t, _playbackMs + elapsed * 3 / 4);
+                }
+                _sampleMs = nowMs;
+                _playbackMs = t;
+            }
 
             var last = At(_count - 1);
             var raw = SampleAt(t);
