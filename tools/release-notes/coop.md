@@ -4,6 +4,7 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Added an opt-in, session-only **Visuals > Minimap recovery** experiment for a blank outdoor gameplay radar that still works in the satchel. Uses frame-scoped HUD reveal and exterior radar calls, logs native visibility state, and pauses outside safe free roam. Existing map settings and marker sync are unchanged.
 - Teammate markers use the native radar-aware friendly style, both for nearby players and distant position markers. Full-map labels and radar-edge tracking are retained.
 - The local voice indicator now sits at the bottom-right of the gameplay HUD, with no background panel. The microphone and status label remain visible.
 

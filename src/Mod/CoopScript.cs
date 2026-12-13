@@ -115,6 +115,7 @@ namespace RDR2Coop.Mod
         int _clockHour = 13;
         readonly MissionParty _party = new MissionParty();
         readonly DownState _down = new DownState();
+        readonly RadarRecovery _radarRecovery = new RadarRecovery();
         readonly LiveDebug _liveDebug = new LiveDebug();
         readonly RideDouble _ride = new RideDouble();   // sitting behind a partner on their horse
         readonly TableGames _tables = new TableGames();   // poker, blackjack...: co-op stands back while we play
@@ -319,6 +320,9 @@ namespace RDR2Coop.Mod
             ServerBrowser.Extras.Add(new MenuExtra(() => "Host mission HUD: " + (Visuals.MissionTasks ? "ON" : "OFF"),
                 () => { Visuals.MissionTasks = !Visuals.MissionTasks; SaveVisualSettings(); },
                 MenuExtra.Visuals, () => "Show the host's current mission and cached objective text on your guest HUD. Enter to switch."));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Minimap recovery: " + (_radarRecovery.Enabled ? "ON" : "OFF"),
+                () => { _radarRecovery.Toggle(); Say("Co-op minimap recovery: " + (_radarRecovery.Enabled ? "ON" : "OFF")); },
+                MenuExtra.Visuals, () => "Experimental local HUD repair if the map works in the satchel but is blank in free roam. Set the game's radar to Regular first. Enter to toggle."));
             Sync.Load(ini);
             Extras.Load(ini);
             Games.Load(ini);
@@ -781,6 +785,15 @@ namespace RDR2Coop.Mod
             // Never replace a custom guest's story globals with Arthur's story state.
             _hostWorld.Tick(_link, now, false, HostCharacterReady());
             NoSlowMo.Tick();
+            if (_radarRecovery.Enabled)
+            {
+                var radarPed = Game.Player.Character;
+                bool safeRadar = LiveDebugSafe(radarPed) && !HostWorld.Swapping && !Cutscenes.Playing
+                    && !_guestModelTransition.Active && !AppearanceActivityBlocked(now)
+                    && !_browser.IsOpen && !PickList.IsOpen && !Chat.Typing
+                    && CAM.IS_GAMEPLAY_CAM_RENDERING() && !DLC.GET_IS_LOADING_SCREEN_ACTIVE();
+                _radarRecovery.Tick(safeRadar, safeRadar ? radarPed.Handle : 0);
+            }
             TickLiveDebug(now);
 #if !NET48
             EnrageGuest.Tick(_link.State == LinkState.Connected && !_link.IAmHost && _link.Roster.Count > 1, now);
