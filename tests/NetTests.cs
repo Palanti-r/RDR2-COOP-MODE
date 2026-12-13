@@ -181,8 +181,8 @@ static partial class NetTests
         string lmlZip = Environment.GetEnvironmentVariable("RDR2COOP_LML_BETA11_ZIP");
         if (!string.IsNullOrEmpty(lmlZip))
             Run("official Beta 11 installs from ZIP or folder and preserves existing mods", () => CheckOfficialLml(lmlZip));
-        Run("installing Sadie upgrades both MetaPed spellings and respects custom animation groups", CheckSadieReloadUpgrade);
-        Run("a player weapon animation override applies only to the chosen guest", CheckSelectedReloadOverride);
+        Run("installing a guest upgrades its weapon animation field to the player group in both MetaPed spellings", CheckReloadGroupUpgrade);
+        Run("a bulk install gives every profiled guest the player reload group", CheckReloadGroupAppliesToEveryGuest);
         Run("bath guard: keep model changes out of bath and exit fade", GuestBathGuardRules);
         Run("live debug: expiring local requests and independent status", LiveDebugRequests);
         Run("character companion resources: verified import, conflicts, rollback and repeat install", CharacterCompanionTests.Run);
