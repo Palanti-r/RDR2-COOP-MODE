@@ -6,7 +6,7 @@
 
 An unofficial Red Dead Redemption 2 **Story Mode** co-op mod for a host and up to three friends. The host plays Arthur and leads the story. Guests play on their own saves and can select supported characters in-game. Do not use the mod in Red Dead Online.
 
-[Stable Windows downloads](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) · [Development builds](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) · [Player guide](GUIDE.md)
+[Stable Windows downloads](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) · [Development builds](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) · [Player guide](GUIDE.md) · [Architecture](ARCHITECTURE.md)
 
 ## Play on Windows
 
