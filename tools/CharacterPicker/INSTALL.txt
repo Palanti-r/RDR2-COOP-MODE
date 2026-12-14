@@ -36,8 +36,8 @@ Copy into the game folder (manual installation)
    Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
 4. Open RDR2-COOP.exe in the game folder, choose Host or Guest
    and save. For playable NPC profiles, use Install character mods in the
-   picker with LML Beta 11 (separate prerequisite unless embedded in a
-   personal build). This is optional and not part of core setup.
+   picker; the ZIP embeds Lenny's Mod Loader Beta 11 and installs it
+   automatically. This is optional and not part of core setup.
 5. Start Story Mode, load a save and press F10 twice.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
    forwarding if UPnP is unavailable (default 27460).
@@ -69,9 +69,9 @@ longer changes character models.
 Install the built-in playable characters
 ----------------------------------------
 Close RDR2 and click Install character mods in the picker. Choose the
-folder containing RDR2.exe if asked. If Lenny's Mod Loader is missing, use the
-Beta 11 ZIP or its unpacked folder when prompted. A personal picker with
-the loader embedded installs it for you.
+folder containing RDR2.exe if asked. The standard picker embeds Lenny's
+Mod Loader Beta 11 and installs it for you; only older builds ask for the
+Beta 11 ZIP or its unpacked folder.
 
 Leave All built-in guests selected and click Install. The picker writes
 the complete population table and its install.xml mapping to

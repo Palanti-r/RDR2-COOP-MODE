@@ -32,7 +32,7 @@ To include just your own ASI loader, use `python3 tools/CharacterPicker/build-pa
 
 Both Windows builds embed the repository's [complete model table](Data/metapeds.ymt) in `RDR2-COOP.exe`. The table contains 23 playable NPC guest profiles, including Sadie Adler. The installer offers 22 NPCs. Reverend Swanson is excluded after a reported gameplay failure, and Micah Bell uses stock NPC settings. In the game's **Character → [character name] → Clothes / cycle outfits** submenu you can preview the outfits each guest model exposes.
 
-To also embed Lenny's Mod Loader in a personal picker, put the original `lml_rdr_beta_11.zip` in a folder and run `python3 tools/CharacterPicker/build-package.py --character-mods-dir <folder>`. Optionally include `ScriptHookRDR2_1.0.1491.17.zip` for manual extraction of its bin files when compatible with your game. The personal output is `dist/RDR2-COOP-Local.zip`. On a PC with co-op installed, you can run that package's picker EXE on its own.
+Every standard ZIP embeds Lenny's Mod Loader from the repository's pinned copy in `third_party/lml/`. To embed a different LML archive in a personal picker instead, put the original `lml_rdr_beta_11.zip` in a folder and run `python3 tools/CharacterPicker/build-package.py --character-mods-dir <folder>`. Optionally include `ScriptHookRDR2_1.0.1491.17.zip` for manual extraction of its bin files when compatible with your game. The personal output is `dist/RDR2-COOP-Local.zip`. On a PC with co-op installed, you can run that package's picker EXE on its own.
 
 ## Room registries
 
@@ -76,12 +76,12 @@ Join as a guest in Story Mode, stand on foot in safe free roam, press **F10 twic
 
 ### Install the built-in guest profiles
 
-The Windows ZIP includes the complete 22-guest replacement in `RDR2-Coop/lml/RDR2CoopPlayableCharacters/`. Copy the contents of `RDR2-Coop` beside `RDR2.exe` for a fresh manual install. The new launcher installer and updater also add the pair when both files are missing. LML Beta 11 must be installed to load them. Back up custom replacements before copying files manually.
+The Windows ZIP includes the complete 22-guest replacement in `RDR2-Coop/lml/RDR2CoopPlayableCharacters/`. Copy the contents of `RDR2-Coop` beside `RDR2.exe` for a fresh manual install. The new launcher installer and updater also add the pair when both files are missing. The ZIP also embeds Lenny's Mod Loader Beta 11, which the launcher installs automatically with the profiles. Back up custom replacements before copying files manually.
 
 Use the launcher to install LML or merge profiles into an existing installation.
 
 1. Close RDR2. Open **Install character mods** in the picker. Choose the folder containing `RDR2.exe` if prompted.
-2. If the picker asks for Lenny's Mod Loader, use its Beta 11 ZIP or unpacked folder. A personal build with the loader embedded installs it automatically.
+2. Standard builds embed the loader and install it automatically. If the picker asks for Lenny's Mod Loader (older builds), use its Beta 11 ZIP or unpacked folder.
 3. Leave **All built-in guests** selected and click **Install**. The picker installs the complete population table and its LML manifest under `lml/RDR2CoopPlayableCharacters/`. On an existing installation, it merges the selected guest rows and saves a backup before changing the table.
 4. Restart RDR2, join as a guest in Story Mode and choose your character from **F10 → F10 → Character**. If several mods replace `metapeds.ymt`, give the co-op replacement priority in LML.
 

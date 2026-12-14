@@ -10,6 +10,7 @@ on:
       - 'tools/GuestProfiles/**'
       - 'src/Net/**'
       - 'src/Mod/**'
+      - 'third_party/**'
       - 'voice/**'
       - 'voice-tests/**'
       - 'RDR2Coop.ini'

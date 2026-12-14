@@ -40,8 +40,8 @@ IN GAME
   The host leads the story as Arthur. Guests can choose supported models in
   F10 twice > Character when on foot in safe free roam. The ZIP includes all
   22 NPC guest profiles in lml/RDR2CoopPlayableCharacters. Fresh installs
-  copy them automatically. Install Lenny's Mod Loader Beta 11 separately
-  to activate them, then restart RDR2. Outfit,
+  copy them automatically. The ZIP also embeds Lenny's Mod Loader Beta 11,
+  which installs automatically with the profiles. Then restart RDR2. Outfit,
   haircut, bathing and cutscene compatibility varies by model and mission.
 
   Guests can see the host's cached objective text when available. This is

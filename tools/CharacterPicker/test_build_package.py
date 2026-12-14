@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -56,6 +57,39 @@ class PersonalLoaderTests(unittest.TestCase):
     def test_conflicting_inputs(self):
         with self.assertRaises(SystemExit):
             builder.build_package(scripthook_dir=Path("unused"), dinput8=Path("unused.dll"))
+
+
+class BuiltInLmlTests(unittest.TestCase):
+    def test_pins_match_lml_installer(self):
+        source = Path(__file__).with_name("LmlInstaller.cs").read_text(encoding="utf-8")
+        pins = dict(
+            (name, (int(size), checksum))
+            for name, size, checksum in re.findall(
+                r'\("([^"]+)",\s*(\d+),\s*"([0-9a-f]{64})"\)', source))
+        self.assertEqual(set(pins), set(builder.LML_BETA11_FILES))
+        for name, (size, checksum) in builder.LML_BETA11_FILES.items():
+            self.assertEqual((size, checksum), pins[name], f"{name} pins drifted from LmlInstaller.cs")
+
+    def test_archive_uses_author_layout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive = builder.built_in_lml_archive(temp, source=builder.ROOT / "third_party" / "lml")
+            self.assertEqual(archive, Path(temp) / "CoopLmlBeta11.zip")
+            with ZipFile(archive) as package:
+                self.assertEqual(set(package.namelist()), {"ModLoader/" + name for name in builder.LML_BETA11_FILES})
+                for name in builder.LML_BETA11_FILES:
+                    self.assertEqual(package.read("ModLoader/" + name),
+                                     (builder.ROOT / "third_party" / "lml" / name).read_bytes())
+
+    def test_rejects_missing_or_corrupt_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "src"
+            source.mkdir()
+            with self.assertRaises(SystemExit):
+                builder.built_in_lml_archive(temp, source=source)
+            for name, (size, _) in builder.LML_BETA11_FILES.items():
+                (source / name).write_bytes(b"\0" * size)
+            with self.assertRaises(SystemExit):
+                builder.built_in_lml_archive(temp, source=source)
 
 
 if __name__ == "__main__":
