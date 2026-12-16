@@ -191,6 +191,37 @@ def personal_character_inputs(directory):
     return loader, setup_files
 
 
+# Keep in sync with the pins in tools/CharacterPicker/LmlInstaller.cs;
+# test_build_package.py fails when the two copies drift apart.
+LML_BETA11_FILES = {
+    "lml.ini": (108, "d1932b7eb430177ea3f00c7ad61f8cd817cff954da2a5516a153d0838a6197dd"),
+    "ModManager.Core.dll": (253440, "af7414144c9fe726bee4b8031024758cf92b25917deed41c7d76fa1a056a4a65"),
+    "ModManager.NativeInterop.dll": (5120, "9ba96b8d9df870e94ff6acb5c9a18403f4d09fd014d5d5e54d0674c2738efd0f"),
+    "NLog.dll": (803840, "a1e0d80c512ce3bff6295b886c14b5ce72c21a7aa87168a49f7ed8324a309591"),
+    "vfs.asi": (879104, "b54021d4f86b2136ef371a8ec0a8c05e98717605f27caf9c06f5893070cca918")
+}
+
+
+def built_in_lml_archive(output_dir, source=None):
+    """Zip the repository's pinned LML Beta 11 copy for the picker's built-in archive.
+
+    The entries use the author's ModLoader/ layout, which is what
+    LmlInstaller.OpenEntry expects from the embedded CoopLmlBeta11.zip.
+    """
+    source = Path(source) if source is not None else ROOT / "third_party" / "lml"
+    archive = Path(output_dir) / "CoopLmlBeta11.zip"
+    with ZipFile(archive, "w", ZIP_DEFLATED) as package:
+        for name, (size, checksum) in LML_BETA11_FILES.items():
+            path = source / name
+            if not path.is_file():
+                raise SystemExit(f"Missing built-in LML file: {path}")
+            if path.stat().st_size != size:
+                raise SystemExit(f"{path}: expected {size} bytes, found {path.stat().st_size}")
+            verify_sha256(path, checksum)
+            package.write(path, "ModLoader/" + name)
+    return archive
+
+
 def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     picker_config = "Release"
     picker_args = []
@@ -220,6 +251,11 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     with tempfile.TemporaryDirectory() as temporary:
         manifest = Path(temporary) / "runtime-files.txt"
         manifest.write_text("\n".join(runtime_files) + "\n", encoding="utf-8")
+        if not character_mods_dir:
+            # The standard package embeds the repository's pinned LML copy, so the
+            # launcher installs the loader together with the character profiles.
+            picker_config = "Personal"
+            picker_args.append(f"-p:PersonalLmlArchive={built_in_lml_archive(temporary)}")
         run("dotnet", "build", "tools/CharacterPicker/RDR2-COOP.csproj", "-c", picker_config,
             f"-p:CoopRuntimeManifest={manifest}", *picker_args)
     picker = TOOL / "bin" / picker_config / "net48"

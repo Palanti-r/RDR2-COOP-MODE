@@ -90,7 +90,7 @@ From the repository root with Python 3 and the .NET 9 SDK:
 python3 tools/CharacterPicker/build-package.py
 ```
 
-The builder uses a checksum-pinned upstream Windows package as its loader/runtime base, rebuilds both fork mod DLLs and the launcher, and adds the packaged player/install documentation. The standard output is `dist/RDR2-COOP.zip`; CI publishes it under **Artifacts** before any release publishing step. Both old standalone setup executables are excluded. The extracted launcher installs missing files; use a manual update when binaries differ. For an optional personal package and external prerequisites, see the [settings app guide](tools/CharacterPicker/README.md#build-the-zip-locally).
+The builder uses a checksum-pinned upstream Windows package as its loader/runtime base, rebuilds both fork mod DLLs and the launcher, and adds the packaged player/install documentation. The standard build also embeds the repository's pinned Lenny's Mod Loader Beta 11 copy from `third_party/lml/` as `CoopLmlBeta11.zip`, so the launcher installs the loader together with the character profiles. The standard output is `dist/RDR2-COOP.zip`; CI publishes it under **Artifacts** before any release publishing step. Both old standalone setup executables are excluded. The extracted launcher installs missing files; use a manual update when binaries differ. For an optional personal package and external prerequisites, see the [settings app guide](tools/CharacterPicker/README.md#build-the-zip-locally).
 
 ### Voice in the Windows ZIP
 

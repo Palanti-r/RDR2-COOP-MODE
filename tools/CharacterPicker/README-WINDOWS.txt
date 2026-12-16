@@ -44,8 +44,9 @@ Manual installation
    Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
 4. Open RDR2-COOP.exe in the game folder, choose Host or Guest
    and save. Connection > Test connection checks UDP and protocol, not the
-   room password. The profiles require Lenny's Mod Loader Beta 11.
-   Install the loader separately if vfs.asi is missing beside RDR2.exe.
+   room password. The profiles require Lenny's Mod Loader Beta 11, which
+   this ZIP embeds and installs automatically with the profiles; if
+   vfs.asi is missing beside RDR2.exe, run Install character mods once.
    Restart the game after installing the loader or profiles.
 5. Start Story Mode, load a save and press F10 twice.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
