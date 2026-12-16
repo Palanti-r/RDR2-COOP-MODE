@@ -526,6 +526,6 @@ Source code: GPL-3.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE) for third-p
 notices. Red Dead Redemption 2 and its artwork belong to their respective
 owners. This unofficial fork is not affiliated with Rockstar Games.
 
-### Blank gameplay minimap (experimental recovery)
+### Blank gameplay radar
 
-If roads and terrain are missing from the small radar but return in the native satchel (B), first set the game's Settings > Display > Radar to Regular. Open F10 twice > Visuals > Minimap recovery and turn it ON. Close the menu and test outside in free roam. The option is local, off by default, and resets when the game restarts. It pauses in missions, interiors, cutscenes, menus and other blocked gameplay states; it may temporarily reveal other native HUD information. Turn it OFF if it does not help. Check the co-op log for `minimap recovery:` messages. If the issue persists, temporarily disable other radar/HUD mods and test with `[Gameplay] NoSlowMotion=No` to isolate the cause. This workaround is not yet verified in-game.
+If the small radar shows no terrain and only the compass letters, while the satchel map (B) and the full map render normally, open the game's Settings > Display > Radar and set it to Regular. This is a game-side setting; the co-op mod does not change it.
