@@ -59,6 +59,54 @@ static partial class NetTests
         Check(Protocol.Read(first, first.Length + 1) == null && Protocol.Read(new byte[2], 7) == null, "invalid declared lengths");
     }
 
+    static void SenderTimingRules()
+    {
+        // A 10 m/s rider sends at 50 Hz. The clocks have unrelated origins.
+        PlayerState Rider(int n)
+        {
+            var s = At(unchecked(uint.MaxValue - 3 + (uint)n), n * 0.2f, flags: StateFlags.Mounted);
+            s.TimeMs = unchecked(int.MaxValue - 70 + n * 20);
+            s.Velocity = new Vec3(10, 0, 0);
+            s.MountPosition = s.Position;
+            return s;
+        }
+
+        var stream = new Interpolator(90, 100, adaptive: true);
+        int[] jitter = { 0, 8, -9, 12, -8, 6, -6, -3 };
+        int next = 0, samples = 0;
+        double error = 0;
+        for (int now = 1000; now < 11000; now += 10)
+        {
+            while (1000 + next * 20 + jitter[next % jitter.Length] <= now)
+            {
+                int n = next++;
+                if (n % 17 == 5 || n % 17 == 6) continue;
+                long arrival = 1000 + n * 20 + jitter[n % jitter.Length];
+                Check(stream.Push(Rider(n), arrival), "sender timer and sequence wrap");
+                Check(!stream.Push(Rider(n - 1), arrival + 1000), "obsolete packets cannot reset timing");
+            }
+            if (now < 1200) continue;
+            var state = stream.Sample(now);
+            Near(state.MountPosition.X, state.Position.X, "mount and rider stay together");
+            error += Math.Abs(state.Position.X - (now - 1090) * 0.01);
+            samples++;
+        }
+        Check(error / samples < 0.01, "mean position error under one centimeter on this trace");
+
+        stream.Clear();
+        stream.Push(Rider(0), 1000);
+        stream.Push(Rider(1), 1040);
+        stream.Push(Rider(2), 1040);
+        Check(Math.Abs(stream.Sample(1120).Position.X - 0.3f) < 0.03f, "coalesced packets keep distinct movement times");
+        stream.Push(Rider(50), 2000);
+        Near(stream.Sample(2000).Position.X, 10, "recovery skips stale movement after a long outage");
+        Check(stream.EffectiveDelayMs == 90, "outage resets jitter estimate");
+        var reset = Rider(51);
+        reset.TimeMs = 123;
+        stream.Push(reset, 2020);
+        Near(stream.Sample(2100).Position.X, 10.1f, "clock reset falls back to local spacing");
+    }
+
     static void SnapshotHistoryRules()
     {
         var interp = new Interpolator(0);

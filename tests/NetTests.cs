@@ -161,6 +161,7 @@ static partial class NetTests
         Run("fractional snapshot cadence and no catch-up bursts", SnapshotCadenceRules);
         Run("blocked walkers recover only after sustained fresh updates", FollowProgressRules);
         Run("UDP receive timestamps, bounded batches and event ordering", DatagramInboxRules);
+        Run("remote movement follows sender timing through jitter, bursts and loss", SenderTimingRules);
         Run("snapshot history, wraparound and movement between packets", SnapshotHistoryRules);
         Run("bounded relay login windows", RelayLoginWindows);
         Run("socket relay buffer ownership and forwarding allocations", RelayBufferOwnership);

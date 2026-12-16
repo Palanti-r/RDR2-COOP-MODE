@@ -9,7 +9,7 @@ namespace RDR2Coop.Net
     {
         struct Entry
         {
-            public long ArrivedMs;
+            public long TimelineMs;
             public PlayerState State;
         }
 
@@ -22,6 +22,9 @@ namespace RDR2Coop.Net
         uint _lastSeq;
         readonly bool _adaptive;
         double _intervalMs, _jitterMs;
+        const int MaxTimingGapMs = 500;
+        long _lastArrivalMs;
+        double _timelineMs;
         long _playbackMs = long.MinValue, _sampleMs;
         // Correct small prediction errors over a bounded window, without
         // smoothing across a model/seat/death transition or a large teleport.
@@ -64,29 +67,54 @@ namespace RDR2Coop.Net
         public bool Push(PlayerState s, long arrivedMs)
         {
             if (HasData && !Protocol.NewerSnapshot(s.Seq, _lastSeq)) return false;
-            if (HasData)
+            // After a prolonged outage do not interpolate through stale positions.
+            // Reject stale sequences before resetting any timing state.
+            if (_adaptive && HasData && arrivedMs - _lastArrivalMs > MaxTimingGapMs) Clear();
+            if (!HasData) _timelineMs = arrivedMs;
+            else
             {
-                long previous = At(_count - 1).ArrivedMs;
-                long gap = arrivedMs - previous;
-                if (_adaptive && gap > 0 && gap <= 500)
+                ref var previous = ref At(_count - 1);
+                // Keep socket time separate from the reconstructed movement timeline.
+                arrivedMs = Math.Max(_lastArrivalMs, arrivedMs);
+                long gap = arrivedMs - _lastArrivalMs;
+                int sent = unchecked(s.TimeMs - previous.State.TimeMs);
+                if (_adaptive && sent > 0 && sent <= MaxTimingGapMs)
                 {
-                    if (_intervalMs == 0) _intervalMs = gap;
-                    else
-                    {
-                        _jitterMs += 0.125 * (Math.Abs(gap - _intervalMs) - _jitterMs);
-                        _intervalMs += 0.125 * (gap - _intervalMs);
-                    }
+                    // Relative timestamps survive clock offsets and signed timer wrap.
+                    // Follow clock drift slowly, bounding the effect of a bad timestamp.
+                    double predicted = _timelineMs + sent;
+                    double error = arrivedMs - predicted;
+                    double limit = Math.Min(50, _delayMs / 2.0);
+                    double mapped = predicted + error / 16;
+                    _timelineMs = Math.Max(previous.TimelineMs,
+                        Math.Max(arrivedMs - limit, Math.Min(arrivedMs + limit, mapped)));
+
+                    // Lost snapshots increase the covered time, not the sender's cadence.
+                    uint steps = unchecked(s.Seq - _lastSeq);
+                    ObserveInterval(sent / (double)steps, Math.Abs(error));
                 }
-                // Socket times can be equal, or mapped backwards after a game-clock adjustment.
-                arrivedMs = Math.Max(previous, arrivedMs);
+                else
+                {
+                    // Fixed playback, legacy timestamps and clock jumps use socket spacing.
+                    _timelineMs = Math.Max(previous.TimelineMs, arrivedMs);
+                    if (_adaptive && gap > 0)
+                        ObserveInterval(gap, _intervalMs == 0 ? 0 : Math.Abs(gap - _intervalMs));
+                }
             }
+            _lastArrivalMs = arrivedMs;
             _lastSeq = s.Seq;
             if (_count == _buffer.Length)
                 _first = (_first + 1) % _buffer.Length;
             else
                 _count++;
-            At(_count - 1) = new Entry { ArrivedMs = arrivedMs, State = s };
+            At(_count - 1) = new Entry { TimelineMs = (long)Math.Round(_timelineMs), State = s };
             return true;
+        }
+
+        void ObserveInterval(double interval, double jitter)
+        {
+            _intervalMs = _intervalMs == 0 ? interval : _intervalMs + (interval - _intervalMs) / 8;
+            _jitterMs += (jitter - _jitterMs) / 8;
         }
 
         public PlayerState Sample(long nowMs)
@@ -100,7 +128,10 @@ namespace RDR2Coop.Net
                 if (_playbackMs != long.MinValue)
                 {
                     long elapsed = Math.Max(0, nowMs - _sampleMs);
-                    t = Math.Max(t, _playbackMs + elapsed * 3 / 4);
+                    // Limit catch-up too, so a shrinking buffer cannot skip a movement frame.
+                    long normal = _playbackMs + elapsed;
+                    long adjustment = (elapsed + 3) / 4;
+                    t = Math.Max(normal - adjustment, Math.Min(normal + adjustment, t));
                 }
                 _sampleMs = nowMs;
                 _playbackMs = t;
@@ -134,7 +165,7 @@ namespace RDR2Coop.Net
             if (UsesMount(raw)) raw.MountPosition = raw.MountPosition + _mountCorrection * remaining;
             _lastOutput = raw;
             _hasOutput = true;
-            _predicted = t > last.ArrivedMs;
+            _predicted = t > last.TimelineMs;
             _predictionSource = last;
             return raw;
         }
@@ -150,17 +181,17 @@ namespace RDR2Coop.Net
         PlayerState SampleAt(long t)
         {
             ref var last = ref At(_count - 1);
-            if (t == last.ArrivedMs) return last.State;
-            if (t <= At(0).ArrivedMs) return At(0).State;
+            if (t == last.TimelineMs) return last.State;
+            if (t <= At(0).TimelineMs) return At(0).State;
 
-            for (int i = _count - 1; t < last.ArrivedMs && i > 0; i--)
+            for (int i = _count - 1; t < last.TimelineMs && i > 0; i--)
             {
                 ref var a = ref At(i - 1);
                 ref var b = ref At(i);
-                if (t >= a.ArrivedMs && t <= b.ArrivedMs)
+                if (t >= a.TimelineMs && t <= b.TimelineMs)
                 {
-                    float span = Math.Max(1, b.ArrivedMs - a.ArrivedMs);
-                    return Blend(a.State, b.State, (t - a.ArrivedMs) / span);
+                    float span = Math.Max(1, b.TimelineMs - a.TimelineMs);
+                    return Blend(a.State, b.State, (t - a.TimelineMs) / span);
                 }
             }
 
@@ -171,7 +202,7 @@ namespace RDR2Coop.Net
 
         PlayerState Extrapolate(Entry last, long t)
         {
-            long elapsed = Math.Max(0, t - last.ArrivedMs);
+            long elapsed = Math.Max(0, t - last.TimelineMs);
             float ahead = Math.Min(elapsed, _maxExtrapolateMs) / 1000f;
             var s = last.State;
             if ((s.Flags & Stationary) != 0) ahead = 0;
