@@ -2723,6 +2723,8 @@ static partial class NetTests
         Check(NameTag.Scale(0) == 0.40f && NameTag.Scale(5000) == 0.24f, "size clamped near and far");
         Near(NameTag.Scale(NameTag.Range), 0.24f, "smallest at the range", 0.001f);
         Check(NameTag.Scale(10) > NameTag.Scale(20) && NameTag.Scale(20) > NameTag.Scale(30), "smaller further away");
+        Check(NameTag.WithDistance("Bob", 42f) == "Bob   42 m", "distance on the label, like the party list");
+        Check(NameTag.WithDistance("[HOST] Ann", 2345f) == "[HOST] Ann   2.3 km", "kilometres past one");
     }
 
     // ---- interpolation ----
@@ -2861,6 +2863,7 @@ static partial class NetTests
             // FriendlyFire ships on: a hit on a partner needs it on in BOTH games, so shipping
             // No here would silently switch off damage players already have.
             Check(ini.Get("Gameplay", "FriendlyFire", "x") == "Yes", "friendly fire ships on");
+            Check(ini.Get("Visuals", "NameDistance", "x") == "Yes", "distance on labels ships on");
             Check(ini.Get("Keys", "PushToTalk", "") == "T" && ini.Get("Keys", "Chat", "") == "U", "voice and chat use separate keys");
             Check(ini.Get("Voice", "Port", 0) == 64738 && ini.Get("Voice", "ServerMode", "") == "Local", "voice follows the local host on its own port");
             Check(ini.Get("Keys", "Ping", "") == "" && ini.Get("Convenience", "Ping", "") == "", "retired gameplay ping settings absent");

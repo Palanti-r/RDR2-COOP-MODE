@@ -262,6 +262,9 @@ namespace RDR2Coop.Mod
             ServerBrowser.Extras.Add(new MenuExtra(() => _voice.Label, _voice.Toggle, help: () => _voice.Help, live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Friendly fire: " + (Sync.FriendlyFire ? "ON" : "OFF"),
                 ToggleFriendlyFire, help: () => "Enter to switch. You and a partner can hurt each other when both have this on.", live: true));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Distance on labels: " + (Visuals.NameDistance ? "ON" : "OFF"),
+                () => { Visuals.NameDistance = !Visuals.NameDistance; SaveVisualSettings(); },
+                help: () => "Show each partner's distance on their name, like the party list (42 m). Enter to switch.", live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Native Trainer / God Mode",
                 OpenNativeTrainer, MenuExtra.PlayTogether,
                 () => "Local test tools: toggle native invincibility, heal your player or disable debug actions. No direct hotkey. Requires a safe external loopback test room."));
@@ -1701,6 +1704,7 @@ namespace RDR2Coop.Mod
             {
                 Ini.Set(_iniPath, "Visuals", new Dictionary<string, string> {
                     { "Names", Visuals.Names ? "Yes" : "No" },
+                    { "NameDistance", Visuals.NameDistance ? "Yes" : "No" },
                     { "NamesThroughWalls", Visuals.NamesThroughWalls ? "Yes" : "No" },
                     { "NameRange", Visuals.NameRange.ToString(System.Globalization.CultureInfo.InvariantCulture) },
                     { "GameFont", Visuals.GameFont ? "True" : "False" },

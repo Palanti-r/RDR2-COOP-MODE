@@ -59,6 +59,7 @@ namespace RDR2Coop.Mod
                 string name = NameTag.Clean(nameOf(id));
                 if (name.Length == 0) continue;
                 name = PlayerIdentity.Label(name, id == hostId);
+                if (Visuals.NameDistance) name = NameTag.WithDistance(name, distance);
                 var rgb = PlayerIdentity.ColorOf(id);
                 var colour = Color.FromArgb(245, rgb.r, rgb.g, rgb.b);
                 float micSize = Math.Max(15f, 51f * scale);

@@ -351,6 +351,7 @@ Use **F10 → Visuals** for live controls, or edit the corresponding INI keys:
 ```ini
 [Visuals]
 Names=Yes
+NameDistance=Yes
 NamesThroughWalls=Yes
 NameRange=150
 GameFont=True
@@ -359,6 +360,10 @@ MissionTasks=Yes
 [Keys]
 NameHighlight=F4
 ```
+
+With `NameDistance=Yes` each partner's name also carries their distance from
+you, formatted like the party list (`Bob   42 m`, `Ann   1.5 km`). Toggle it
+live with **F10 → Session → Distance on labels**; the switch saves to the INI.
 
 Through-wall highlights display only teammate nicknames, not bodies or NPC
 outlines. The default range is 150 m, with 50/100/150/200/300 m presets in the
