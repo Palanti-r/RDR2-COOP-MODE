@@ -96,8 +96,7 @@ release the key to play it. Other players see emotes while connected.
 If the menu doesn't open
 ------------------------
 Open Diagnostics, choose the folder containing RDR2.exe, and click
-Refresh diagnostics. Enable debug logging and restart RDR2 to record
-menu shortcuts and character messages. Try the shortcut in Story Mode,
+Refresh diagnostics. Try the menu shortcut in Story Mode,
 then check Recent logs in the picker.
 
 If you can't connect
@@ -109,7 +108,7 @@ is running; it does not prove external reachability.
 
 Open Diagnostics, click Refresh diagnostics, and open Network log for
 recent results. Copy network log copies the redacted connection log.
-For more detail, click Enable detailed network logging, restart RDR2,
+For more detail, set Network > Network Debug to Yes, save, restart RDR2,
 and repeat the connection attempt. Refresh the log in the picker.
 
 To keep using the fork's guest character picker, install updates from this

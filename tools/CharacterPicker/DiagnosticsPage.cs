@@ -1,20 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using RDR2Coop.Net;
 
 sealed class DiagnosticsPage : FrontierPage
 {
     readonly TextBox _folder = new TextBox { Dock = DockStyle.Fill, ReadOnly = true, AccessibleName = "Game folder" };
     readonly Label _summary = new Label { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(3, 6, 3, 6) };
     readonly Button _refresh = new Button { Text = "Refresh diagnostics", AutoSize = true, Enabled = false };
-    readonly Button _debug = new Button { Text = "Enable debug logging", AutoSize = true, Enabled = false };
     readonly Button _copy = new Button { Text = "Copy report", AutoSize = true, Enabled = false };
-    readonly Button _networkDebug = new Button { Text = "Enable detailed network logging", AutoSize = true, Enabled = false };
     readonly Button _copyNetwork = new Button { Text = "Copy network log", AutoSize = true, Enabled = false };
     readonly DataGridView _files = new DataGridView
     {
@@ -38,7 +34,7 @@ sealed class DiagnosticsPage : FrontierPage
         Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, WordWrap = false,
         ScrollBars = ScrollBars.Both, AccessibleName = "Recent RDR2 Co-op network log",
     };
-    string _gameDirectory, _iniPath, _reportText;
+    string _gameDirectory, _reportText;
     int _refreshId;
 
     public string GameDirectory => _gameDirectory;
@@ -61,15 +57,11 @@ sealed class DiagnosticsPage : FrontierPage
             }
         };
         _refresh.Click += async (_, __) => await RefreshReport();
-        _debug.Click += (_, __) => ToggleDebug(_debug, "DebugMode", "debug logging",
-            "Restart RDR2, try the menu shortcut, then check the recent logs here.");
         _copy.Click += (_, __) => CopyText(_reportText, "Report copied.");
-        _networkDebug.Click += (_, __) => ToggleDebug(_networkDebug, "NetworkDebug", "detailed network logging",
-            "Restart RDR2, try the connection again, then refresh the network log here.");
         _copyNetwork.Click += (_, __) => CopyText(_networkLog.Text, "Network log copied.");
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
-        toolbar.Controls.AddRange(new Control[] { _refresh, _debug, _copy });
+        toolbar.Controls.AddRange(new Control[] { _refresh, _copy });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Result", FillWeight = 19, MinimumWidth = 70 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "File or check", FillWeight = 47 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", FillWeight = 44 });
@@ -80,7 +72,7 @@ sealed class DiagnosticsPage : FrontierPage
         logs.Controls.Add(_logs);
         var network = new TabPage("Network log");
         var networkTools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        networkTools.Controls.AddRange(new Control[] { _networkDebug, _copyNetwork });
+        networkTools.Controls.Add(_copyNetwork);
         network.Controls.Add(_networkLog);
         network.Controls.Add(networkTools);
         details.TabPages.Add(files);
@@ -99,11 +91,10 @@ sealed class DiagnosticsPage : FrontierPage
         _summary.Text = "Choose the game folder to check essential installed files and read local logs.";
     }
 
-    public void SetTarget(string gameDirectory, string iniPath)
+    public void SetTarget(string gameDirectory)
     {
         _refreshId++;
         _gameDirectory = gameDirectory;
-        _iniPath = iniPath;
         _folder.Text = gameDirectory;
         _files.Rows.Clear();
         _logs.Clear();
@@ -112,14 +103,7 @@ sealed class DiagnosticsPage : FrontierPage
         _copy.Enabled = false;
         _copyNetwork.Enabled = false;
         _refresh.Enabled = true;
-        _debug.Enabled = _networkDebug.Enabled = iniPath != null;
         _summary.Text = "Refresh essential installation checks and local logs.";
-        if (_debug.Enabled) SetDebugLabels();
-        else
-        {
-            _debug.Text = "Enable debug logging";
-            _networkDebug.Text = "Enable detailed network logging";
-        }
     }
 
     public async Task RefreshReport()
@@ -141,7 +125,6 @@ sealed class DiagnosticsPage : FrontierPage
             });
             if (request != _refreshId || IsDisposed) return;
             ShowReport(result.Report, result.Logs, result.NetworkLog);
-            if (_debug.Enabled) SetDebugLabels();
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
         {
@@ -174,41 +157,6 @@ sealed class DiagnosticsPage : FrontierPage
         _reportText = reportText.ToString();
         _copy.Enabled = true;
         _copyNetwork.Enabled = networkLog != null;
-    }
-
-    static bool DebugEnabled(Ini ini, string key) => ini.Get("Testing", key, "No").Equals("Yes", StringComparison.OrdinalIgnoreCase);
-
-    static string DebugLabel(bool enabled, string name) => (enabled ? "Disable " : "Enable ") + name;
-
-    void SetDebugLabels()
-    {
-        try
-        {
-            var ini = Ini.Load(_iniPath);
-            _debug.Text = DebugLabel(DebugEnabled(ini, "DebugMode"), "debug logging");
-            _networkDebug.Text = DebugLabel(DebugEnabled(ini, "NetworkDebug"), "detailed network logging");
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-        {
-            _summary.Text = "Could not read debug settings. " + ex.Message;
-        }
-    }
-
-    void ToggleDebug(Button button, string key, string name, string enabledMessage)
-    {
-        if (_iniPath == null) return;
-        try
-        {
-            if (!File.Exists(_iniPath)) throw new FileNotFoundException("The installed RDR2Coop.ini is missing.");
-            bool enabled = !DebugEnabled(Ini.Load(_iniPath), key);
-            Ini.Set(_iniPath, "Testing", new Dictionary<string, string> { [key] = enabled ? "Yes" : "No" });
-            button.Text = DebugLabel(enabled, name);
-            _summary.Text = enabled ? enabledMessage : "The setting is off. Restart RDR2 to apply.";
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-        {
-            _summary.Text = "Could not change " + name + ". " + ex.Message;
-        }
     }
 
     void CopyText(string text, string confirmation)

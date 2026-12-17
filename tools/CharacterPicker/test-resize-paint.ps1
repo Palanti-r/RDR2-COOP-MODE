@@ -62,6 +62,19 @@ try {
         $help = $tabs.GetType().GetField('_help', $fields).GetValue($tabs)
         $pages = @($tabs.GetType().GetField('_buttons', $fields).GetValue($tabs).Keys)
         if ($pages.Count -lt 12) { throw "Expected all launcher tabs, found $($pages.Count)" }
+        $settings = $pickerType.GetField('_settings', $fields).GetValue($picker)
+        $networkRows = 0
+        foreach ($page in $settings) {
+            $options = $page.GetType().GetField('_settings', $fields).GetValue($page)
+            foreach ($option in $options) {
+                if ($option.Key -eq 'DebugMode') { throw 'Retired Debug Mode is still visible.' }
+                if ($option.Key -eq 'NetworkDebug') {
+                    if ($page.Text -ne 'Network' -or $option.Section -ne 'Net') { throw 'Network Debug is misplaced.' }
+                    $networkRows++
+                }
+            }
+        }
+        if ($networkRows -ne 1) { throw "Expected one Network Debug control, found $networkRows." }
         $picker.Show()
         foreach ($width in @(960, 1440, 1000)) {
             $picker.ClientSize = [Drawing.Size]::new($width, 720)

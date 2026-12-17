@@ -12,25 +12,22 @@ namespace RDR2Coop.Mod
         public static bool Stance = true;     // crouching, jumping, climbing, swimming, falling
         public static bool Carrying = true;   // bodies, hogtied people, pelts and carcasses they carry
         public static bool MissionTasks = true;
-        public static bool NamesThroughWalls = true;
-        public static int NameRange = (int)NameTag.HighlightRange;
         public static bool Names = true;      // their name over their head
         public static bool NameDistance = true; // the distance on their name, like the party list ("42 m")
+        public static bool NamesThroughWalls = true;
+        public static int NameRange = (int)NameTag.HighlightRange;
         public static bool Wear = true;       // wet, dirty or bloody clothes
         public static bool Emotes = true;     // emotes, sitting and other actions
-        public static bool GameFont = true;   // the co-op menu in the game's own fonts (No: the plain font; a translation mod can blank them)
 
         public static void Load(Ini ini)
         {
             Aiming = On(ini, "Aiming"); Horses = On(ini, "Horses"); Stance = On(ini, "Stance");
-            Carrying = On(ini, "Carrying"); Names = On(ini, "Names"); Wear = On(ini, "Wear"); Emotes = On(ini, "Emotes");
+            Carrying = On(ini, "Carrying"); Wear = On(ini, "Wear"); Emotes = On(ini, "Emotes");
             MissionTasks = On(ini, "MissionTasks");
-            NamesThroughWalls = On(ini, "NamesThroughWalls");
+            Names = On(ini, "Names");
             NameDistance = On(ini, "NameDistance");
+            NamesThroughWalls = On(ini, "NamesThroughWalls");
             NameRange = Math.Max(10, Math.Min(300, ini.Get("Visuals", "NameRange", (int)NameTag.HighlightRange)));
-            // True/False like enRage's own GameFont (players copy that line); No and 0 count as False too.
-            var font = ini.Get("Visuals", "GameFont", "True").Trim().ToLowerInvariant();
-            GameFont = !(font.StartsWith("f") || font.StartsWith("n") || font == "0");
         }
 
         static bool On(Ini ini, string key) => !ini.Get("Visuals", key, "Yes").StartsWith("n", StringComparison.OrdinalIgnoreCase);

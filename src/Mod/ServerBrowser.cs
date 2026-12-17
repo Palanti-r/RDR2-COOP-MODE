@@ -109,7 +109,7 @@ namespace RDR2Coop.Mod
             try
             {
                 Frame(H, false);
-                Ui.TextAt("Debug Logging", X0 + Pad, Y0 + 65f, 0.48f, Cream, Ui.TitleFont);
+                Ui.TextAt("Network log", X0 + Pad, Y0 + 65f, 0.48f, Cream, Ui.TitleFont);
                 Ui.TextAt(_debugStatus(), X0 + Pad, Y0 + 108f, 0.32f, Text, Ui.BodyFont);
                 int end = Math.Max(0, _debugLines.Length - _debugOffset);
                 int start = Math.Max(0, end - 10);
@@ -423,10 +423,9 @@ namespace RDR2Coop.Mod
         static float Cap(string key, float x, float y)
         {
             float s = key.Length == 1 ? 0.34f : 0.26f;   // a single letter reads better a little bigger
-            float em = Visuals.GameFont ? BodyEm : BodyEm * 1.25f;   // the plain font's capitals are wider (ENTER ran off its cap)
-            float w = Math.Max(26f, 12f + Width(key, s, em));
+            float w = Math.Max(26f, 12f + Width(key, s, BodyEm));
             Ui.Box(x, y, w, 24f, KeyCap);
-            Ui.TextAt(key, x + (w - Width(key, s, em)) / 2f, y + (key.Length == 1 ? 0f : 2f), s, KeyText, Ui.TitleFont);
+            Ui.TextAt(key, x + (w - Width(key, s, BodyEm)) / 2f, y + (key.Length == 1 ? 0f : 2f), s, KeyText, Ui.TitleFont);
             return w;
         }
 
@@ -514,8 +513,7 @@ namespace RDR2Coop.Mod
                 // Move key hints left instead of placing ping over the selected row or the hints.
                 int ping = _relayPingMs?.Invoke() ?? -1;
                 string label = ping >= 0 ? $"Ping: {ping} ms" : "Ping: N/A";
-                float em = Visuals.GameFont ? BodyEm : BodyEm * 1.25f;
-                float width = Width(label, 0.30f, em);
+                float width = Width(label, 0.30f, BodyEm);
                 Ui.TextAt(label, fx - width, fy + 2f, 0.30f, ping >= 0 ? Cream : Dim, Ui.BodyFont);
                 fx -= Math.Max(170f, width + 26f);
             }

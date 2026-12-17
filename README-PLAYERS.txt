@@ -63,7 +63,7 @@ NETWORK DEFAULTS AND LOGS
   survive an update. These are pacing targets; real rates depend on FPS and
   connection quality. Published older builds may have different defaults.
 
-  Open F10 twice > More > Debug Logging for relay ping and recent events.
+  Open F10 twice > More > Network log for relay ping and recent events.
   Press Enter on the debug page to save a report beside the game. The Windows
   Diagnostics tab shows installation status and local connection logs.
   When reporting a problem, include build, host/guest role, LAN or relay,

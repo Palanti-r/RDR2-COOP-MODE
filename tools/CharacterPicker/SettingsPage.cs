@@ -52,13 +52,18 @@ sealed class SettingsPage : FrontierPage
         Controls.Add(_description);
     }
 
+    string CurrentValue(Setting setting) =>
+        setting.Section == "Net" && setting.Key == "NetworkDebug"
+            ? (_ini.NetworkDebug ? "Yes" : "No")
+            : _ini.Get(setting.Section, setting.Key, setting.Default);
+
     public void LoadSettings(Ini ini)
     {
         _ini = ini;
         _grid.Rows.Clear();
         foreach (var setting in _settings)
         {
-            string value = ini.Get(setting.Section, setting.Key, setting.Default);
+            string value = CurrentValue(setting);
             if (setting.Section == "Keys" && setting.Key == "Chat" &&
                 value.Equals(ini.Get("Keys", "PushToTalk", "T"), StringComparison.OrdinalIgnoreCase) &&
                 !value.Equals("None", StringComparison.OrdinalIgnoreCase))
@@ -84,7 +89,7 @@ sealed class SettingsPage : FrontierPage
         {
             var setting = (Setting)row.Tag;
             string value = Convert.ToString(row.Cells[1].Value).Trim();
-            if (value == _ini.Get(setting.Section, setting.Key, setting.Default)) continue;
+            if (value == CurrentValue(setting)) continue;
             if (value.IndexOfAny(new[] { '\r', '\n' }) >= 0)
                 throw new ArgumentException(setting.Label + " must fit on one line.");
             if (!sections.TryGetValue(setting.Section, out var section))
