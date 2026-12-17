@@ -37,6 +37,7 @@ namespace RDR2Coop.Mod
 
         public bool IsMember => _mode == Mode.Member;
         public bool Near { get; private set; }   // a member within reach of the host (not asked to come over first)
+        public bool HasGuest(byte id) => IsHosting && _members.Contains(id);
         public bool IsHosting => _mode == Mode.Hosting;
         public string Status => _mode == Mode.Hosting ? $"mission party on ({_members.Count} with you)"
                               : _mode == Mode.Member ? (_prompt.Asking ? "asked to go to the host (Y/N)" : "in the host's mission party")
@@ -87,7 +88,9 @@ namespace RDR2Coop.Mod
         // Host: someone joined the server while a party runs: ask them too.
         public void OnRoster(ServerLink link)
         {
-            if (_mode == Mode.Hosting) link.SendParty(new PartyMsg { Kind = PartyKind.Invite, PartyId = _partyId });
+            if (_mode != Mode.Hosting) return;
+            _members.RemoveWhere(id => !link.Roster.Exists(player => player.Id == id));
+            link.SendParty(new PartyMsg { Kind = PartyKind.Invite, PartyId = _partyId });
         }
 
         public void OnMessage(byte from, PartyMsg m, ServerLink link)

@@ -21,7 +21,7 @@ using Screen = RDR2.UI.Screen;
 
 namespace RDR2Coop.Mod
 {
-    public class CoopScript : Script
+    public partial class CoopScript : Script
     {
         sealed class Remote
         {
@@ -257,6 +257,10 @@ namespace RDR2Coop.Mod
                                          () => _link != null && _link.State == LinkState.Connected ? _link.Roster : null,
                                          () => _link?.HostId ?? 0, () => _link?.MyId ?? 0, _voice, NeedsHelp);
             AddCharacterPresets();
+            _showObservers = SceneObserverRules.Enabled(ini);
+            ServerBrowser.Extras.Add(new MenuExtra(
+                () => _link != null && _link.IAmHost && Cutscenes.On ? "Cutscene observers: " + (_showObservers ? "ON" : "OFF") : null,
+                ToggleObservers, help: () => "Experimental. Show nearby mission party guests in stationary outdoor scenes on your screen.", live: true));
             if (_debugMode)
                 DebugLog($"Status key: {_statusKey}. Menu shortcut: {(_browserKey == Keys.None ? _statusKey + " twice within 3 seconds" : _browserKey.ToString())}.");
             ServerBrowser.Extras.Add(new MenuExtra(() => _voice.Label, _voice.Toggle, help: () => _voice.Help, live: true));
@@ -551,6 +555,7 @@ namespace RDR2Coop.Mod
             _voice?.Leave();
             _reviveAnimation.Clear();
             _helpUntil = 0;
+            ClearObservers();
             _cutscenes.Reset("session cleared");
             _guestDefaultOutfit.Clear();
             _guestOutfitSelection.Clear();
@@ -693,9 +698,11 @@ namespace RDR2Coop.Mod
         // does nothing at all): log the error, show it, and carry on instead.
         void OnTick(object sender, EventArgs e)
         {
+            _observersChecked = false;
             try { TickBody(); }
             // The loader's abort (the mod closing) goes on to the loader, which stops the script: not an error (30 Oct).
             catch (Exception ex) when (ex.GetType().Name != "ScriptAbortedException") { TickFailed(ex); }
+            finally { if (!_observersChecked && _observerScene != 0) ClearObservers(); }
         }
 
         string _lastError = "";
@@ -1113,11 +1120,14 @@ namespace RDR2Coop.Mod
             Trace("tick: cutscenes");
             if (_link.IAmHost) _cutscenes.HostTick(_link, _owned, _missionProbe.Running ?? MissionProbe.TestMission, _party.IsHosting, now);
             else _cutscenes.GuestTick(_party.IsMember && _party.Near, bubble ? BubbleMirror(_link.HostId) : _mirror, id => _remotes.TryGetValue(id, out var cr) && cr.Puppet != null && cr.Puppet.Exists ? cr.Puppet.Handle : 0, _link.HostId, MISC.GET_HASH_KEY(_guestCharacter), now);
+            if (_showObservers && _link.IAmHost && Cutscenes.On && _party.IsHosting && MissionProbe.InMissionScene
+                && !TableGames.Busy && !me.IsDead && !_down.IsDown && !HostWorld.Swapping)
+                TickObservers(me.Handle, now);
             Trace("tick: enRage link");
             _enrage.Tick(_link, _down.IsDown, now);
             if (bubble) { if (_linked.Contains(_link.HostId) && !TableGames.Busy) _enrage.DrawNames(_link.HostId, BubbleMirror(_link.HostId).HandleOf); }
             else if (owner != myId && !TableGames.Busy) _enrage.DrawNames(owner, _mirror.HandleOf);
-            if (!TableGames.Busy && !Cutscenes.Playing) NameTags.Draw(
+            if (!TableGames.Busy && !Cutscenes.Playing && _observers.Count == 0) NameTags.Draw(
                 _link.Roster.Where(p => p.Id != _link.MyId).Select(p => p.Id), puppets,
                 id => _remotes.TryGetValue(id, out var tag) && tag.HasLast && NameTag.Fresh(now - tag.HeardMs, tag.Last.Flags)
                     ? (PlayerState?)tag.Last : null, _link.NameOf, _link.HostId, me.Position, _voice);   // off the card game's view and cutscenes
@@ -1593,6 +1603,7 @@ namespace RDR2Coop.Mod
         {
             _voice?.Leave();
             _reviveAnimation.Clear();
+            ClearObservers();
             _cutscenes.Reset("mod unloaded");
             CancelGuestModelTransition("mod_unloaded");
             ReleaseGuestModelLease("mod_unloaded");

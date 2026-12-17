@@ -57,6 +57,7 @@ namespace RDR2Coop.Mod
             _lastMount = PED._GET_LAST_MOUNT(meH);   // any horse we got off (stolen, hired): the followers' stand-in horse waits for it too
             var skip = new HashSet<int> { meH, myMount, PickList.WardrobeActor };
             foreach (var p in everyone) { skip.Add(p.Handle); skip.Add(p.HorseHandle); }   // a player who isn't following us (paused, say) is no NPC either
+            skip.UnionWith(CoopScript.ObserverActors); // temporary host-only background actors
             skip.UnionWith(WaitingHorses.All);   // partners' waiting horses, wherever those partners are now
             Carrying.Skip(skip);   // carried things travel on the stand-ins instead
 

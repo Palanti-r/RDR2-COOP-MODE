@@ -278,6 +278,24 @@ protagonist. The original cast remains the fallback if the clone is unavailable.
 Not every scene exposes a usable role, and model-specific animations, facial
 performance and native wardrobe compatibility need in-game testing.
 
+### Cutscene observers (experimental, host only)
+
+With **Gameplay → Cutscenes** enabled, the connected host can press **F10 twice →
+Session → Cutscene observers**. This saves `CutsceneObservers=Yes` under
+`[Gameplay]` in `RDR2Coop.ini`. The default is off.
+
+Start a mission party and stay within 30 metres of each other on foot. During
+a stationary outdoor story scene the host may see up to three guests standing
+behind the protagonist. These are temporary copies of the guests' current
+models. They have no dialogue or story roles. Guest replay stays unchanged.
+
+The mod looks for clear ground during the opening three seconds and skips
+models already spotted in the nearby cast. A camera angle can leave an observer
+outside the frame. Check `scripts/RDR2Coop.log` for `cutscene observers:` and
+the individual guest's `visible` entry. After the scene ends or is skipped,
+check that each guest appears only once and can move normally. To disable the
+feature, turn the same setting off.
+
 ### Bandanas
 
 On foot in safe free roam, guests can open **F10 twice → Character → their
