@@ -30,6 +30,7 @@ csc -nologo -warnaserror+ -target:library -langversion:7.3 -optimize+ -unsafe -n
   -r:$REF/System.Xml.dll -r:$REF/System.Runtime.Serialization.dll -r:$REF/System.Windows.Forms.dll -r:$REF/System.Drawing.dll -r:$REF/System.IO.Compression.dll -r:"$API" \
   -out:dist/shdn/scripts/RDR2Coop.dll build/BuildInfo.cs src/Net/*.cs src/Mod/*.cs
 csc -nologo -warnaserror+ -target:exe -langversion:7.3 \
+  tools/CharacterPicker/RemoteRelay.cs \
   src/Mod/BuiltInServer.cs src/Mod/VoiceProcess.cs tools/CharacterPicker/ConnectionProfiles.cs \
   -resource:tools/CharacterPicker/Data/metapeds.ymt,CoopPlayableCharacters.ymt \
   -r:System.Numerics.dll -r:System.Xml.Linq.dll -r:System.IO.Compression.dll -out:build/NetTests.exe src/Net/*.cs tests/*.cs tools/CharacterPicker/PlayableNpcProfiles.cs tools/CharacterPicker/LmlInstaller.cs tools/CharacterPicker/CharacterCompanionInstaller.cs tools/Common.cs
