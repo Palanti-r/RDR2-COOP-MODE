@@ -61,7 +61,7 @@ sealed partial class CharacterPicker : Form
 
         var browse = new FrontierButton { Text = "&Browse…", Size = new Size(122, 38), Anchor = AnchorStyles.Right };
         browse.Click += (_, __) => Browse();
-        _connection.SaveForServer = SaveSettings;
+        _connection.SaveForServer = SaveAndReadSettings;
         FormClosing += (_, e) =>
         {
             if (_connection.LocalRunning && e.CloseReason == CloseReason.UserClosing &&
@@ -325,7 +325,12 @@ sealed partial class CharacterPicker : Form
                 _status.Text = "Playable profiles installed. Restart RDR2 to use them.";
     }
 
-    Ini SaveSettings()
+    void SaveSettings()
+    {
+        SaveAndReadSettings();
+    }
+
+    Ini SaveAndReadSettings()
     {
         if (_iniPath == null) return null;
         try

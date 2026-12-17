@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace RDR2Coop.Mod
 {
-    sealed class VoiceProcess : IDisposable
+    sealed partial class VoiceProcess : IDisposable
     {
         volatile bool stopping;
         volatile int lastHeld;
@@ -25,12 +25,6 @@ namespace RDR2Coop.Mod
             Note("fault " + code);
         }
         readonly ConcurrentDictionary<byte, int?> players = new ConcurrentDictionary<byte, int?>();
-
-        public bool? Speaking(byte id)
-        {
-            if (!players.TryGetValue(id, out int? last)) return null;
-            return last.HasValue && unchecked(Environment.TickCount - last.Value) < 280;
-        }
 
         void ReadStatus(string line)
         {
