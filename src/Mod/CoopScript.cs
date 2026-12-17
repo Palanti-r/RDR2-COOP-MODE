@@ -64,7 +64,6 @@ namespace RDR2Coop.Mod
         bool _nameHighlightHeld;
         Keys _browserKey;          // None: the status key pressed twice opens the browser
         long _lastStatusKeyMs = -3000;
-        bool _debugMode;
         string _iniPath, _name = "", _password = "";
 #if NET48
         const string LoaderBuild = "net48";
@@ -194,9 +193,7 @@ namespace RDR2Coop.Mod
             var ini = Ini.Load(iniPath);
             _iniPath = iniPath;
             _voice = new VoiceChat(ini, iniPath, ParseKey(ini.Get("Keys", "PushToTalk", "T"), Keys.T));
-            _debugMode = ini.Get("Testing", "DebugMode", "No").Equals("Yes", StringComparison.OrdinalIgnoreCase);
-            _networkDebug = ini.Get("Testing", "NetworkDebug", "No").Equals("Yes", StringComparison.OrdinalIgnoreCase);
-            DebugLog("Debug mode enabled. Settings file: " + iniPath);
+            _networkDebug = ini.NetworkDebug;
             string name = ini.Get("Coop", "Name", Environment.UserName);
             string server = ini.Get("Coop", "Server", "127.0.0.1");
             int port = ini.Get("Coop", "Port", ServerLink.DefaultPort);
@@ -257,15 +254,13 @@ namespace RDR2Coop.Mod
                                          () => _link != null && _link.State == LinkState.Connected ? _link.Roster : null,
                                          () => _link?.HostId ?? 0, () => _link?.MyId ?? 0, _voice, NeedsHelp);
             AddCharacterPresets();
-            if (_debugMode)
-                DebugLog($"Status key: {_statusKey}. Menu shortcut: {(_browserKey == Keys.None ? _statusKey + " twice within 3 seconds" : _browserKey.ToString())}.");
             ServerBrowser.Extras.Add(new MenuExtra(() => _voice.Label, _voice.Toggle, help: () => _voice.Help, live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Friendly fire: " + (Sync.FriendlyFire ? "ON" : "OFF"),
                 ToggleFriendlyFire, help: () => "Enter to switch. You and a partner can hurt each other when both have this on.", live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Native Trainer / God Mode",
                 OpenNativeTrainer, MenuExtra.PlayTogether,
                 () => "Local test tools: toggle native invincibility, heal your player or disable debug actions. No direct hotkey. Requires a safe external loopback test room."));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Debug Logging",
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Network log",
                 () => _browser.OpenDebug(_networkLog, () => _link == null ? "Not connected" :
                     $"Connection: {_link.State} | Role: {(_link.IAmHost ? "Host" : "Guest")} | Ping (relay): {(_link.PingMs < 0 ? "N/A" : _link.PingMs + " ms")} | Verbose: {_networkDebug}"),
                 MenuExtra.More, () => "View network events and save a local diagnostic report."));
@@ -1433,8 +1428,6 @@ namespace RDR2Coop.Mod
         void OnKeyDown(object sender, KeyEventArgs e)
         {
             TableGames.Answering = true;   // what our keys answer shows even at a card table
-            bool menuKey = _debugMode && (e.KeyCode == Keys.F10 || e.KeyCode == _statusKey || e.KeyCode == _browserKey);
-            if (menuKey) DebugLog($"Received {e.KeyCode}. Co-op connection: {_link?.State.ToString() ?? "not initialized"}.");
             if (_link == null)
             {
                 // Start failed: the status key says why.
@@ -1447,17 +1440,15 @@ namespace RDR2Coop.Mod
                 && !_heldFeatureKeys.Add(e.KeyCode)) return;
             if (_chat.OnKey(e.KeyCode, _link, _browser.IsOpen || PickList.IsOpen, _clock.ElapsedMilliseconds))
             {
-                if (menuKey) DebugLog("The chat handled the key.");
                 return;
             }
             if (PickList.IsOpen)
             {
-                if (menuKey) DebugLog("A co-op dialog is waiting for input.");
                 PickList.OnKey(e.KeyCode);
                 return;
             }
-            if (_browser.IsOpen && (e.KeyCode == _browserKey || e.KeyCode == _statusKey)) { ToggleBrowser(); return; }
-            if (_browserKey != Keys.None && e.KeyCode == _browserKey) { ToggleBrowser(); return; }
+            if (_browser.IsOpen && (e.KeyCode == _browserKey || e.KeyCode == _statusKey)) { _browser.Toggle(); return; }
+            if (_browserKey != Keys.None && e.KeyCode == _browserKey) { _browser.Toggle(); return; }
             if (_browser.OnKey(e.KeyCode)) return;
             if (_hostWorld != null && _hostWorld.OnKey(e.KeyCode)) return;   // bring back the last session's checkpoint?
             if (TableGames.Busy && (e.KeyCode == Keys.Y || e.KeyCode == Keys.N)) return;   // the questions they answer wait too
@@ -1509,12 +1500,11 @@ namespace RDR2Coop.Mod
                 if (_browserKey == Keys.None && now - _lastStatusKeyMs < 3000)
                 {
                     _lastStatusKeyMs = -3000;
-                    ToggleBrowser();
+                    _browser.Toggle();
                     return;
                 }
                 _lastStatusKeyMs = now;
                 _partyList.Show(now);
-                if (menuKey) DebugLog("Showing co-op status.");
                 string players = string.Join(", ", _link.Roster.Select(p => p.Name + (p.Role == PlayerRole.Host ? " (host)" : "")
                                                                             + _tables.Doing(p.Id, _link.MyId, _clock.ElapsedMilliseconds)));
                 string area = _owner == 0 ? "-" : _owner == _link.MyId ? "your game" : _link.NameOf(_owner) + "'s game";
@@ -1718,17 +1708,6 @@ namespace RDR2Coop.Mod
             }
         }
 
-        void ToggleBrowser()
-        {
-            _browser.Toggle();
-            DebugLog(_browser.IsOpen ? "Co-op menu opened." : "Co-op menu closed.");
-        }
-
-        void DebugLog(string text)
-        {
-            if (_debugMode) Log("debug: " + text);
-        }
-
         bool GuestListLocked => _link != null && _link.State == LinkState.Connected && _link.IAmHost;
 
         static bool HasGuestModel(uint model) => STREAMING.IS_MODEL_A_PED(model) && new Model(model).IsInCdImage;
@@ -1738,7 +1717,7 @@ namespace RDR2Coop.Mod
             ServerBrowser.Extras.Add(new MenuExtra(
                 () => "Appearance diagnostics (60 seconds)",
                 StartAppearanceTrace, MenuExtra.Character,
-                () => "Record model, outfit components, story globals, bath and barber state for 60 seconds. Export from More / Debug Logging."));
+                () => "Record model, outfit components, story globals, bath and barber state for 60 seconds. Export from More / Network log."));
             ServerBrowser.Extras.Add(new MenuExtra(
                 () => GuestListLocked ? "Arthur Morgan (host locked)" : null,
                 () => Say("Arthur Morgan is reserved for the story host."),
@@ -1871,12 +1850,6 @@ namespace RDR2Coop.Mod
             Say("Selected: " + name + ". Applies in guest free roam.");
         }
 
-        void ReportGuestCharacter(string text)
-        {
-            DebugLog(text + " [model=" + _guestCharacter + "]");
-            Say(text);
-        }
-
         void ReadGuestCharacter(long now)
         {
             if (now < _nextGuestCharacterReadMs) return;
@@ -1901,7 +1874,6 @@ namespace RDR2Coop.Mod
             _guestOutfitSelection.KeepOnly(selectedModel);
             _guestDefaultOutfit.Request(selectedModel, _guestOutfitSelection.PresetFor(selectedModel));
             _nextGuestCharacterAttemptMs = 0;
-            DebugLog("Guest character requested: " + selected + ". Waiting for guest free roam.");
         }
 
         static bool HostCharacterReady()
@@ -2172,18 +2144,18 @@ namespace RDR2Coop.Mod
                         _lookSender.Resend();
                         _guestOutfitRecovery.Reset();
                         _networkLog.Write($"component=mod event=guest_default_outfit model={model:X8} preset={preset} presets={presets} clean={clean} components_before={before} components_after={PED._GET_NUM_COMPONENTS_IN_PED(ped.Handle)} requested={equipped}");
-                        if (!equipped) ReportGuestCharacter("Default outfit unavailable.");
+                        if (!equipped) Say("Default outfit unavailable.");
                     }
                     catch (Exception ex)
                     {
                         _networkLog.Write($"component=mod event=guest_default_outfit_failed model={model:X8} error={ex.GetType().Name}");
-                        ReportGuestCharacter("Could not apply default outfit. See network log.");
+                        Say("Could not apply default outfit. See network log.");
                     }
                 }
                 else if (decision == GuestDefaultOutfit.Decision.Unavailable)
                 {
                     _networkLog.Write($"component=mod event=guest_default_outfit_unavailable model={model:X8} presets={presets}");
-                    ReportGuestCharacter("Default outfit unavailable. Open your character page / Clothes.");
+                    Say("Default outfit unavailable. Open your character page / Clothes.");
                 }
                 return;
             }
@@ -2238,7 +2210,7 @@ namespace RDR2Coop.Mod
                 if (result != GuestModelTransition.Result.Applied)
                 {
                     CancelGuestModelTransition(result == GuestModelTransition.Result.Timeout ? "timeout" : "external_model_change");
-                    ReportGuestCharacter("Could not switch to " + CharacterPolicy.DisplayName(_guestCharacter));
+                    Say("Could not switch to " + CharacterPolicy.DisplayName(_guestCharacter));
                     _nextGuestCharacterAttemptMs = now + 5000;
                     return true;
                 }
@@ -2255,7 +2227,7 @@ namespace RDR2Coop.Mod
                 _lookSender.Resend();
                 _networkLog.Write($"component=mod event=guest_model_guard_active original={_guestModelLease.Original:X8} expected={model:X8} story_model={*saved:X8} desired_model={*desired:X8}");
                 _networkLog.Write($"component=mod event=guest_model_applied model={model:X8} method=vanilla");
-                ReportGuestCharacter("Playing as " + CharacterPolicy.DisplayName(_guestCharacter));
+                Say("Playing as " + CharacterPolicy.DisplayName(_guestCharacter));
                 return true;
             }
 
@@ -2265,7 +2237,7 @@ namespace RDR2Coop.Mod
                 _networkLog.Write($"component=mod event=guest_model_reverted requested={model:X8} actual={actual:X8} story_model={(saved == null ? 0u : *saved):X8} desired_model={(desired == null ? 0u : *desired):X8}");
             if (!STREAMING.IS_MODEL_A_PED(model) || !new Model(model).IsInCdImage)
             {
-                ReportGuestCharacter("Character unavailable: " + CharacterPolicy.DisplayName(_guestCharacter));
+                Say("Character unavailable: " + CharacterPolicy.DisplayName(_guestCharacter));
                 return false;
             }
             if (saved == null || desired == null || MissionProbe.GInt(35) != ped.Handle ||

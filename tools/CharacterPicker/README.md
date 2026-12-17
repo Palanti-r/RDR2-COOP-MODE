@@ -118,7 +118,7 @@ The default direct shortcut is **F1**. To change it, set **Key bindings → Emot
 If the co-op menu gives no response, open **Diagnostics** and choose the folder containing `RDR2.exe`. This works even when the INI is missing.
 
 1. Click **Refresh diagnostics**. **Installation** checks essential installed loader and ScriptHook files and core runtime files, without a version-specific list of every bundled .NET DLL. It also detects an older legacy install that can take precedence over the standard loader.
-2. Click **Enable debug logging**, then restart RDR2 and load Story Mode. Try the menu shortcut again. The mod records whether it received the key and opened the menu in `scripts/RDR2Coop.log`.
+2. Load Story Mode and try the menu shortcut again.
 3. Return to the picker, click **Refresh diagnostics**, and open **Recent logs**. You can use **Copy report** to copy the checks and recent log lines for troubleshooting.
 
 - If the app opens with empty settings, use **Browse** and check that the path points to the game's INI. The repository's sample INI is a separate file.
@@ -129,7 +129,7 @@ If the co-op menu gives no response, open **Diagnostics** and choose the folder 
 
 In **Diagnostics**, click **Refresh diagnostics** and open **Network log**. The mod records join attempts, refusals, reconnects, room discovery, and host startup and UPnP results in `scripts/RDR2Coop.Network.log`. **Copy network log** copies the latest entries from that file. It records status codes and counts and omits IP addresses, player names, room names, passwords, and chat. This log is stored locally.
 
-For retry details and packet and byte counts, click **Enable detailed network logging**, restart RDR2, repeat the connection attempt, and refresh the log. This sets `NetworkDebug=Yes` under `[Testing]` in the installed INI. The mod keeps the last rotated log as `RDR2Coop.Network.log.previous` in the same folder.
+For retry details and packet and byte counts, set **Network → Network Debug** to **Yes**, save settings, restart RDR2, repeat the connection attempt, and refresh the log. This sets `NetworkDebug=Yes` under `[Net]` in the installed INI. The mod keeps the last rotated log as `RDR2Coop.Network.log.previous` in the same folder.
 
 ## God Mode / Debug (fork development)
 

@@ -4,6 +4,7 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
+- Removed Debug Mode for menu shortcuts and character selection. Detailed logging is now under Network → Network Debug. Read or copy the log under Diagnostics → Network log.
 - The co-op menus and HUD always use native RDR2 fonts. The Visuals tab no longer offers a font switch, and older GameFont settings are ignored.
 - Teammate name tags can show each partner's distance from you (e.g. "Bob   42 m"), formatted like the party list. Find **Distance on labels** next to **Friend nicknames** under **F10 → Visuals**. Your existing `NameDistance` setting is preserved.
 - Teammate markers use the native radar-aware friendly style, both for nearby players and distant position markers. Full-map labels and radar-edge tracking are retained.
