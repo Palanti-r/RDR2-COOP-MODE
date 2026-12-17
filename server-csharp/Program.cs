@@ -27,7 +27,7 @@ static class Program
     {
         if (args.Length == 1 && (args[0] == "--help" || args[0] == "-h"))
         {
-            Console.WriteLine("RDR2Coop.Server --password-file FILE [--port 27460] [--bind 0.0.0.0] [--name NAME] [--public --list-server URL] [--status-file FILE] [--mumble [--mumble-port 64738]]");
+            Console.WriteLine("RDR2Coop.Server --password-file FILE [--port 27460] [--max-login-attempts 10] [--login-window 300] [--login-ban-duration 900] [--bind 0.0.0.0] [--name NAME] [--public --list-server URL] [--status-file FILE] [--mumble [--mumble-port 64738]]");
             Console.WriteLine("Alternatively use --password PASSWORD (local testing only).");
             return 0;
         }
@@ -43,7 +43,7 @@ static class Program
         { ctx.Cancel = true; stop.Cancel(); });
         try
         {
-            using var host = new RelayHost(config.Port, config.Password, Log, config.Name, bindAddress: config.Bind);
+            using var host = new RelayHost(config.Port, config.Password, Log, config.Name, bindAddress: config.Bind, loginLimits: config.LoginLimits);
             Console.WriteLine($"relay on udp/{host.Port}, protocol {Protocol.Version}");
             using var registry = config.Public ? new RoomRegistry(config.ListServer) : null;
             Task voice = config.Mumble ? Task.Run(() => RunVoice(config, stop.Token)) : Task.CompletedTask;

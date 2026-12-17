@@ -281,6 +281,47 @@ class RelayTest(unittest.TestCase):
         _, end = R.read_string(open_ans, 10)
         self.assertEqual(open_ans[end:], b"\x00")
 
+    def test_login_cooldown(self):
+        ip = "10.0.0.3"
+        active, other = (ip, 1), (ip, 2)
+        self.join("A", active)
+        pending = self.r.handle(hello("B"), other)[0][0][7:]
+        for duration in (900, 3600):
+            for i in range(1, 11):
+                reply = self.join("Guest", (ip, 100 + i), password="bad")[0][0]
+                self.assertEqual(reply[4], R.REJECT)
+                if i < 5:
+                    self.assertIn(b"wrong password", reply)
+                if i == 5 and duration == 900:
+                    self.assertIn(b"Retry in 5s", self.r.handle(auth(pending), other)[0][0])
+                if 5 <= i < 10:
+                    self.assertIn(b"Retry in 5s", reply)
+                    self.clock.t += 5
+            self.clock.t += .25
+            self.assertIn(f"Retry in {duration}s".encode(), self.r.handle(hello("B"), other)[0][0])
+            answer = self.r.handle(R.QUERY + bytes(R.QUERY_SIZE - 4), other)[0][0]
+            self.assertEqual(struct.unpack("<I", answer[-4:])[0], duration)
+            if duration == 900:
+                self.assertEqual(self.r.handle(hello("A"), active)[0][0][4], R.WELCOME)
+                self.join("C", ("10.0.0.4", 1))
+            self.clock.t += duration - .25
+            self.r.expire()
+        self.join("B", other)
+        self.assertNotIn(ip, self.r.login_history)
+
+    def test_login_window_and_reset(self):
+        self.r = R.Relay("pw", self.clock, lambda _: None, max_login_attempts=2, login_window=20, login_ban_duration=45)
+        addr = ("10.0.0.3", 1)
+        self.join("A", addr, password="bad")
+        self.clock.t += 20
+        self.assertIn(b"wrong password", self.join("A", addr, password="bad")[0][0])
+        self.join("B", (addr[0], 2))
+        self.assertIn(b"wrong password", self.join("A", addr, password="bad")[0][0])
+        self.assertIn(b"Retry in 45s", self.join("A", addr, password="bad")[0][0])
+        self.clock.t += 3645
+        self.r.expire()
+        self.assertFalse(self.r.login_history)
+
     def test_hello_flood_is_rate_limited(self):
         outs = [self.r.handle(hello("spam"), ("4.4.4.4", p)) for p in range(30)]
         self.assertEqual(sum(1 for o in outs if o), 20)

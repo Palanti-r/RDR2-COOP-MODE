@@ -21,6 +21,9 @@ the server IP, Port=27460 and the matching Password in RDR2Coop.ini.
 PreferHost=Yes for the player who prefers to host the story; first arrival
 becomes host. Use protocol 14 on clients and this relay. Clients using protocol 13 cannot join.
 
+See [password cooldowns](../server/README-SERVER.md#password-cooldowns) for
+`--max-login-attempts`, `--login-window` and `--login-ban-duration`.
+
 The CLI supports --port, --bind (IPv4 address), --name, --password-file
 (or --password for testing), --public, --list-server, --status-file.
 The room registry is optional and separate from UDP connectivity. The C# CLI does not accept Python's `--public-ip` flag. For the existing systemd deployment, see the [Python relay guide](../server/README-SERVER.md). Public rooms announce at startup and every

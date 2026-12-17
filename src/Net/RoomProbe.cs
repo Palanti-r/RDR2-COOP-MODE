@@ -17,7 +17,7 @@ namespace RDR2Coop.Net
     {
         internal sealed class Reply
         {
-            public int Version, Players, Max;
+            public int Version, Players, Max, RetrySeconds;
             public string Name;
             public bool HasPassword;
             public long ElapsedMs;
@@ -39,6 +39,7 @@ namespace RDR2Coop.Net
             {
                 Version = BitConverter.ToInt32(data, 4), Players = data[8], Max = data[9],
                 Name = Encoding.UTF8.GetString(data, 11, data[10]),
+                RetrySeconds = data.Length == end + 5 ? BitConverter.ToInt32(data, end + 1) : 0,
                 HasPassword = data.Length == end || data[end] != 0
             };
         }

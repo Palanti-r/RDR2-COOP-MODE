@@ -243,6 +243,7 @@ namespace RDR2Coop.Net
         static string RejectionCode(string reason)
         {
             if (reason == null) return "other";
+            if (reason.StartsWith("Login paused", StringComparison.OrdinalIgnoreCase)) return "login_cooldown";
             if (reason.StartsWith("wrong password", StringComparison.OrdinalIgnoreCase)) return "wrong_password";
             if (reason.StartsWith("version mismatch", StringComparison.OrdinalIgnoreCase)) return "version_mismatch";
             if (reason.StartsWith("server full", StringComparison.OrdinalIgnoreCase)) return "server_full";
