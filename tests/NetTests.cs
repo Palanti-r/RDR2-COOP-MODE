@@ -140,6 +140,8 @@ static partial class NetTests
         Run("hits: a gun's damage and the kill marker pass the owner's check, nothing else", HitDamageChecked);
         Run("mission recordings: first read, changes, busy slots muted, a growing stack, the size cap", MissionTapeRecords);
         Run("entity pick: key NPCs (mission cast, cutscene parts) first and from further away", KeyNpcsFirst);
+        Run("host observers: opt-in, guest eligibility and stale states", ObserverEligibility);
+        Run("host observers: placement, rotation and unsafe ground", ObserverPlacement);
         Run("cutscene notice: round trip, the host as @, odd lines and names dropped, end, catch-up rate", CutsceneNotice);
         Run("mission map: entries, ranges, roles and cutscene names parsed, odd entries dropped; the table has mudtown3", MissionMapParsed);
         Run("relay: a dropped host who prefers hosting gets the role back on rejoin, not on a first join", RelayPreferHostRejoin);
@@ -3512,6 +3514,53 @@ static partial class NetTests
         all.Add(new Candidate { Handle = 60, Position = new Vec3(400, 0, 0), Key = true });
         var picked = EntitySelector.Pick(all, new[] { new Vec3(0, 0, 0) }, 3);
         Check(picked.Count == 3 && picked[0] == 50 && picked[1] == 1 && picked[2] == 2, "key one at 200 m first, then the nearest; past 300 m left out: " + string.Join(",", picked));
+    }
+
+    static void ObserverEligibility()
+    {
+        Check(!SceneObserverRules.Enabled(Ini.Parse("")), "older configs default off");
+        Check(!SceneObserverRules.Enabled(Ini.Parse("[Gameplay]\nCutsceneObservers=No")), "disabled");
+        Check(SceneObserverRules.Enabled(Ini.Parse("[Gameplay]\nCutsceneObservers=yes")), "enabled");
+        var guest = At(1, 0, flags: StateFlags.ScreenFaded | StateFlags.InCutscene);
+        bool Allowed(long age = 0, float distance = 1, bool member = true, uint model = 7) =>
+            SceneObserverRules.Eligible(guest, age, distance, member, model);
+        Check(Allowed(2000, 30), "guest can be replaying a scene");
+        Check(!Allowed(-1) && !Allowed(2001), "invalid or stale state");
+        Check(!Allowed(distance: 31) && !Allowed(distance: float.NaN), "outside scene");
+        Check(!Allowed(member: false) && !Allowed(model: 8) && !Allowed(model: 0), "membership and model");
+        foreach (var flag in new[] { StateFlags.Mounted, StateFlags.Driving, StateFlags.Dead, StateFlags.Downed })
+        {
+            guest.Flags = flag;
+            Check(!Allowed(), "exclude " + flag);
+        }
+        guest.Flags = StateFlags.None;
+        guest.VehicleId = 1;
+        Check(!Allowed(), "vehicle");
+        guest.VehicleId = 0;
+        guest.RidingWith = 1;
+        Check(!Allowed(), "passenger");
+        guest.RidingWith = 0;
+        guest.Carrying = 1;
+        Check(!Allowed(), "carrying");
+    }
+
+    static void ObserverPlacement()
+    {
+        var host = new Vec3(10, 20, 3);
+        for (int i = 0; i < SceneObserverRules.Limit; i++)
+        {
+            var slot = SceneObserverRules.Position(host, 0, i);
+            Check(slot.Y < host.Y && slot.Z == host.Z, "behind host");
+            for (int j = 0; j < i; j++)
+                Check(Vec3.Distance(slot, SceneObserverRules.Position(host, 0, j)) > 1.8f, "distinct slots");
+        }
+        var rotated = SceneObserverRules.Position(host, 90, 0);
+        Near(rotated.X, 11.7f, "heading offset");
+        Near(rotated.Y, 18.5f, "side offset");
+        Check(SceneObserverRules.SafeSpot(rotated, rotated, false), "clear ground");
+        Check(!SceneObserverRules.SafeSpot(rotated, rotated, true), "occupied");
+        Check(!SceneObserverRules.SafeSpot(rotated, rotated + new Vec3(0, 0, 0.7f), false), "ledge");
+        Check(!SceneObserverRules.SafeSpot(rotated, rotated + new Vec3(1, 0, 0), false), "navmesh drift");
     }
 
     static void CutsceneNotice()
