@@ -23,6 +23,14 @@ Choose **Connection → Local server — launcher**, set the room password and U
 
 **Get public IP** contacts api.ipify.org only when clicked. **Copy address** copies the IPv4 address and game port. Share the password separately. Friends enter the address and port in separate Guest fields. For internet play allow UDP 27460 and, for managed voice, TCP 64738 by default. Local status cannot confirm external access. Have a friend test from another network, especially behind carrier-grade NAT.
 
+## Manage a Linux VPS from Windows
+
+1. Install the relay on the VPS with [the server setup script](server/setup-server.sh). This panel controls the existing `rdr2coop-relay.service` systemd unit. It does not install software or change firewall rules.
+2. In **Connection → Guest**, select **Manage a remote server (SSH)**. Enter the VPS IPv4 address or hostname, SSH port (usually 22) and Linux username. **Save SSH settings** remembers these fields and the authentication method for this Windows user.
+3. Choose **SSH key / agent** for a default OpenSSH key or a key loaded in your agent, or **Password** if your server allows it. Use a current Windows OpenSSH Client. The launcher skips SSH config files and opens a console per action. Verify the server fingerprint independently before accepting a new host key. Type any password or passphrase in OpenSSH only.
+4. **Check status** reads the service state. **Start**, **Stop** and **Restart** require confirmation and root or sudo permission. The timestamp shows the last check. SSH failures leave service status unknown. If the relay manages Mumble, stopping it also stops managed voice.
+5. **Use for game** copies only the VPS address. Enter the game UDP port and room password separately, then **Save settings**. Use **Test connection** to check UDP reachability. SSH status alone cannot tell whether players can reach the game.
+
 ## Voice chat
 
 Hold **T** to speak to everyone in the room, regardless of distance. Open **Session → Voice chat** in game to leave or rejoin.

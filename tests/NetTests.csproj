@@ -11,6 +11,7 @@
     <UseAppHost>false</UseAppHost>   <!-- no Linux apphost; run through dotnet -->
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../tools/CharacterPicker/RemoteRelay.cs" />
     <Compile Include="../src/Mod/BuiltInServer.cs;../src/Mod/VoiceProcess.cs;../tools/CharacterPicker/ConnectionProfiles.cs" />
     <Compile Include="../src/Net/*.cs;*.cs" />
     <Compile Include="../tools/CharacterPicker/PlayableNpcProfiles.cs;../tools/CharacterPicker/LmlInstaller.cs;../tools/CharacterPicker/CharacterCompanionInstaller.cs" />
