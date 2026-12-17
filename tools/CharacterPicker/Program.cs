@@ -61,6 +61,14 @@ sealed partial class CharacterPicker : Form
 
         var browse = new FrontierButton { Text = "&Browse…", Size = new Size(122, 38), Anchor = AnchorStyles.Right };
         browse.Click += (_, __) => Browse();
+        _connection.SaveForServer = SaveSettings;
+        FormClosing += (_, e) =>
+        {
+            if (_connection.LocalRunning && e.CloseReason == CloseReason.UserClosing &&
+                MessageBox.Show(this, "Closing stops the local server and disconnects all players. Continue?",
+                    "Local server", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                e.Cancel = true;
+        };
         _save.Click += (_, __) => SaveSettings();
 
         var header = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
@@ -162,8 +170,16 @@ sealed partial class CharacterPicker : Form
         }
     }
 
+    bool RequireStoppedServer()
+    {
+        if (!_connection.LocalRunning) return false;
+        MessageBox.Show(this, "Stop the local server in Connection first.");
+        return true;
+    }
+
     async void Browse()
     {
+        if (RequireStoppedServer()) return;
         using (var dialog = new OpenFileDialog { FileName = IniName, Filter = "RDR2 Co-op settings|RDR2Coop.ini", CheckFileExists = true })
         {
             if (_iniPath != null) dialog.InitialDirectory = Path.GetDirectoryName(_iniPath);
@@ -174,6 +190,7 @@ sealed partial class CharacterPicker : Form
 
     async void SelectGameFolder(string folder)
     {
+        if (RequireStoppedServer()) return;
         SetGameFolder(folder);
         if (_tabs.SelectedTab == _diagnostics) await _diagnostics.RefreshReport();
         else _tabs.SelectedTab = _diagnostics;
@@ -244,6 +261,7 @@ sealed partial class CharacterPicker : Form
 
     string ChooseGameDirectory(string game, string title)
     {
+        if (RequireStoppedServer()) return null;
         if (game == null || !File.Exists(Path.Combine(game, "RDR2.exe")))
         {
             using (var folder = new FolderBrowserDialog { Description = "Choose the folder containing RDR2.exe.", ShowNewFolderButton = false })
@@ -307,9 +325,9 @@ sealed partial class CharacterPicker : Form
                 _status.Text = "Playable profiles installed. Restart RDR2 to use them.";
     }
 
-    void SaveSettings()
+    Ini SaveSettings()
     {
-        if (_iniPath == null) return;
+        if (_iniPath == null) return null;
         try
         {
             var profile = _connection.Read();
@@ -322,10 +340,12 @@ sealed partial class CharacterPicker : Form
             _registries.LoadSettings(updated);
             foreach (var settings in _settings) settings.LoadSettings(updated);
             _status.Text = (profile.Hosting ? "Host" : "Guest") + " settings saved. Restart RDR2 to apply.";
+            return updated;
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
         {
             _status.Text = "Could not save settings. " + ex.Message;
+            return null;
         }
     }
 

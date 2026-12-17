@@ -17,6 +17,12 @@ An unofficial Red Dead Redemption 2 **Story Mode** co-op mod for a host and up t
 
 A LAN group can use the built-in relay. For guests outside the LAN, the host or dedicated relay must be reachable over **UDP 27460** by default. A public room listing advertises the endpoint; it does not open the port. [Connection and relay guide](GUIDE.md#dedicated-and-mock-servers)
 
+## Host from the launcher
+
+Choose **Connection → Local server — launcher**, set the room password and UDP port, then click **Save and start** before launching Story Mode. Leave the launcher open. RDR2 joins on loopback and the launcher handles the relay, optional managed voice, UPnP and public listing. The green dot checks local UDP replies every three seconds. **Stop server** or closing the launcher disconnects everyone. Choose **Host — in game** to return to hosting inside RDR2.
+
+**Get public IP** contacts api.ipify.org only when clicked. **Copy address** copies the IPv4 address and game port. Share the password separately. Friends enter the address and port in separate Guest fields. For internet play allow UDP 27460 and, for managed voice, TCP 64738 by default. Local status cannot confirm external access. Have a friend test from another network, especially behind carrier-grade NAT.
+
 ## Voice chat
 
 Hold **T** to speak to everyone in the room, regardless of distance. Open **Session → Voice chat** in game to leave or rejoin.

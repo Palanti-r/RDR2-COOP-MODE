@@ -41,7 +41,7 @@ try {
 
     async Task CheckRelease(Button button)
     {
-        if (updating) return;
+        if (updating || RequireStoppedServer()) return;
         string original = button.Text;
         string temp = Path.Combine(Path.GetTempPath(), "RDR2Coop-" + Guid.NewGuid().ToString("N") + ".zip");
         bool started = false;

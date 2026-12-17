@@ -1,0 +1,153 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using RDR2Coop.Mod;
+using RDR2Coop.Net;
+
+sealed partial class ConnectionPage
+{
+    readonly Timer _poll = new Timer { Interval = 3000 };
+    readonly Label _localStatus = new Label { AutoSize = true, Text = "● Stopped", MaximumSize = new Size(560, 0) };
+    readonly Label _localNote = new Label { AutoSize = true, MaximumSize = new Size(560, 0) };
+    readonly Button _localToggle = new FrontierButton { AutoSize = true, Text = "Save and start" };
+    readonly Button _lookup = new FrontierButton { AutoSize = true, Text = "Get public IP" };
+    readonly Button _copy = new FrontierButton { AutoSize = true, Text = "Copy address", Enabled = false };
+    readonly TextBox _endpoint = new TextBox { ReadOnly = true };
+    GroupBox _localGroup;
+    BuiltInServer _server;
+    bool _stopping;
+    public Func<Ini> SaveForServer;
+    public bool LocalRunning => _server != null;
+
+    void AddLocalServer(TableLayoutPanel fields)
+    {
+        var panel = CreateLayout();
+        AddWide(panel, _localStatus);
+        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        buttons.Controls.AddRange(new Control[] { _localToggle, _lookup, _copy });
+        AddWide(panel, buttons);
+        AddRow(panel, "Friends join", _endpoint);
+        AddWide(panel, _localNote);
+        AddNote(panel, "Start before Story Mode and keep this window open. Get public IP contacts api.ipify.org. Online checks this PC only. Forward the game UDP port for internet play.");
+        _localGroup = Group("Local server", panel);
+        AddWide(fields, _localGroup);
+        _localToggle.Click += async (_, __) => await ToggleLocal();
+        _poll.Tick += async (_, __) => await RefreshLocal();
+        _lookup.Click += async (_, __) => await LookupAddress();
+        _hostPort.TextChanged += (_, __) => _endpoint.Clear();
+        _endpoint.TextChanged += (_, __) => _copy.Enabled = _endpoint.TextLength > 0;
+        _copy.Click += (_, __) =>
+        {
+            try { Clipboard.SetText(_endpoint.Text); }
+            catch (Exception) { _endpoint.SelectAll(); _endpoint.Focus(); }
+        };
+        Disposed += (_, __) =>
+        {
+            _poll.Dispose();
+            if (!_stopping) _server?.Dispose();
+        };
+    }
+
+    async Task ToggleLocal()
+    {
+        _localToggle.Enabled = false;
+        _localNote.Text = "";
+        try
+        {
+            if (LocalRunning)
+            {
+                _poll.Stop();
+                _localStatus.Text = "● Stopping…";
+                _stopping = true;
+                await Task.Run(() => _server.Stop(true));
+                _server = null;
+                if (IsDisposed) return;
+                _localStatus.Text = "● Stopped";
+                _localStatus.ForeColor = Color.DimGray;
+                return;
+            }
+
+            var profile = Read();
+            int port = int.Parse(profile.HostPort);
+            int voice = _follow.Checked && _serveVoice.Checked ? int.Parse(VoicePort()) : 0;
+            if (voice == port) throw new ArgumentException("Choose a separate port for voice.");
+            var ini = SaveForServer();
+            if (ini == null) throw new InvalidOperationException("Check the settings and save again.");
+            var limits = new LoginLimits(ini.Get("Net", "MaxLoginAttempts", 10),
+                ini.Get("Net", "LoginWindow", 300), ini.Get("Net", "LoginBanDuration", 900));
+            string registry = profile.Public ? RoomRegistrySettings.Read(ini.Get("Coop", "ListServer", ""), out _).FirstOrDefault() : null;
+            _server = BuiltInServer.Start(port, profile.HostPassword, profile.UPnP, profile.RoomName,
+                registry, out string why, voicePort: voice, loginLimits: limits, gameDirectory: AppContext.BaseDirectory);
+            if (_server == null) throw new InvalidOperationException(why.Split(';')[0]);
+            _localStatus.Text = "● Starting…";
+            _poll.Start();
+        }
+        catch (Exception ex)
+        {
+            _localStatus.Text = "● " + ex.Message;
+            _localStatus.ForeColor = Color.Firebrick;
+        }
+        finally
+        {
+            _stopping = false;
+            if (!IsDisposed)
+            {
+                _mode.Enabled = _hostGroup.Enabled = _follow.Enabled = _voicePort.Enabled = !LocalRunning;
+                _serveVoice.Enabled = !LocalRunning && _follow.Checked;
+                _localToggle.Text = LocalRunning ? "Stop server" : "Save and start";
+                _localToggle.Enabled = true;
+            }
+        }
+        if (LocalRunning) await RefreshLocal();
+    }
+
+    async Task RefreshLocal()
+    {
+        var server = _server;
+        if (server == null) return;
+        try
+        {
+            var reply = await RoomProbe.CheckAsync("127.0.0.1", server.Port, 1000);
+            if (IsDisposed || server != _server || !_poll.Enabled) return;
+            _localStatus.Text = $"● Online   UDP {server.Port}   {reply.Players}/{reply.Max} players   Voice {server.VoiceState}";
+            _localStatus.ForeColor = Color.DarkGreen;
+            _localNote.Text = server.TakeNote() ?? _localNote.Text;
+        }
+        catch (Exception ex)
+        {
+            if (IsDisposed || server != _server || !_poll.Enabled) return;
+            _localStatus.Text = "● No local response. " + ex.Message;
+            _localStatus.ForeColor = Color.Firebrick;
+        }
+    }
+
+    async Task LookupAddress()
+    {
+        _lookup.Enabled = false;
+        _endpoint.Clear();
+        try
+        {
+            var ip = await Task.Run(() =>
+            {
+                var request = WebRequest.CreateHttp("https://api.ipify.org");
+                request.Timeout = request.ReadWriteTimeout = 5000;
+                request.AllowAutoRedirect = false;
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream()))
+                {
+                    if (!IPAddress.TryParse(reader.ReadLine(), out var parsed) || parsed.AddressFamily != AddressFamily.InterNetwork)
+                        throw new IOException("No IPv4 address returned.");
+                    return parsed;
+                }
+            });
+            if (!IsDisposed) _endpoint.Text = ip + ":" + Port(_hostPort.Text, "Host port");
+        }
+        catch (Exception ex) { if (!IsDisposed) _localNote.Text = "Address lookup failed. " + ex.Message; }
+        finally { if (!IsDisposed) _lookup.Enabled = true; }
+    }
+}
