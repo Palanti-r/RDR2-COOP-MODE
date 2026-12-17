@@ -12,6 +12,16 @@ using RDR2Coop.Net;
 
 namespace RDR2Coop.Mod
 {
+    // Only the in-game HUD consumes per-player speech activity.
+    sealed partial class VoiceProcess
+    {
+        public bool? Speaking(byte id)
+        {
+            if (!players.TryGetValue(id, out int? last)) return null;
+            return last.HasValue && unchecked(Environment.TickCount - last.Value) < 280;
+        }
+    }
+
     sealed class VoiceChat
     {
         readonly string iniPath, remoteAddress, remotePassword;
