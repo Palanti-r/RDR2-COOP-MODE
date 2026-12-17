@@ -1680,9 +1680,6 @@ namespace RDR2Coop.Mod
                 MenuExtra.Visuals, () => "Draw teammate nicknames through obstacles, without outlines. Enter to switch."));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Highlight range: " + Visuals.NameRange + " m",
                 CycleNameRange, MenuExtra.Visuals, () => "Enter to cycle 50, 100, 150, 200 and 300 metres. Applies when through-walls mode is on."));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Native RDR2 fonts: " + (Visuals.GameFont ? "ON" : "OFF"),
-                () => { Visuals.GameFont = !Visuals.GameFont; SaveVisualSettings(); },
-                MenuExtra.Visuals, () => "Enter to switch between local RDR2 fonts and the plain fallback. Changes immediately."));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Host mission HUD: " + (Visuals.MissionTasks ? "ON" : "OFF"),
                 () => { Visuals.MissionTasks = !Visuals.MissionTasks; SaveVisualSettings(); },
                 MenuExtra.Visuals, () => "Show the host's current mission and cached objective text on your guest HUD. Enter to switch."));
@@ -1711,7 +1708,6 @@ namespace RDR2Coop.Mod
                     { "NameDistance", Visuals.NameDistance ? "Yes" : "No" },
                     { "NamesThroughWalls", Visuals.NamesThroughWalls ? "Yes" : "No" },
                     { "NameRange", Visuals.NameRange.ToString(System.Globalization.CultureInfo.InvariantCulture) },
-                    { "GameFont", Visuals.GameFont ? "True" : "False" },
                     { "MissionTasks", Visuals.MissionTasks ? "Yes" : "No" }
                 });
             }

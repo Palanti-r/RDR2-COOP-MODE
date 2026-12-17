@@ -132,7 +132,7 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 | Session | Host or manage the current session, mission party, emote wheel, satchel, money gifts and other session actions. |
 | Games | Find or refresh LAN and online rooms. |
 | More | Debug Logging, version/update options and existing diagnostic settings when available. |
-| Visuals | Friend nicknames, distance on labels, through-walls visibility, highlight range, native RDR2 fonts and host mission HUD. |
+| Visuals | Friend nicknames, distance on labels, through-walls visibility, highlight range and host mission HUD. |
 | Character | Select a supported guest character or restore the original story character. |
 
 Use **Q/E**, Left/Right or Tab to change tabs, Up/Down to select a row,
@@ -346,7 +346,7 @@ money. This UI change does not solve that protocol ambiguity.
 
 ### Visuals and mission objectives
 
-Use **F10 → Visuals** for live controls, or edit the corresponding INI keys:
+The co-op HUD and menus use native RDR2 fonts. Use **F10 → Visuals** for live controls, or edit the corresponding INI keys:
 
 ```ini
 [Visuals]
@@ -354,7 +354,6 @@ Names=Yes
 NameDistance=Yes
 NamesThroughWalls=Yes
 NameRange=150
-GameFont=True
 MissionTasks=Yes
 
 [Keys]

@@ -18,7 +18,6 @@ namespace RDR2Coop.Mod
         public static int NameRange = (int)NameTag.HighlightRange;
         public static bool Wear = true;       // wet, dirty or bloody clothes
         public static bool Emotes = true;     // emotes, sitting and other actions
-        public static bool GameFont = true;   // the co-op menu in the game's own fonts (No: the plain font; a translation mod can blank them)
 
         public static void Load(Ini ini)
         {
@@ -29,9 +28,6 @@ namespace RDR2Coop.Mod
             NameDistance = On(ini, "NameDistance");
             NamesThroughWalls = On(ini, "NamesThroughWalls");
             NameRange = Math.Max(10, Math.Min(300, ini.Get("Visuals", "NameRange", (int)NameTag.HighlightRange)));
-            // True/False like enRage's own GameFont (players copy that line); No and 0 count as False too.
-            var font = ini.Get("Visuals", "GameFont", "True").Trim().ToLowerInvariant();
-            GameFont = !(font.StartsWith("f") || font.StartsWith("n") || font == "0");
         }
 
         static bool On(Ini ini, string key) => !ini.Get("Visuals", key, "Yes").StartsWith("n", StringComparison.OrdinalIgnoreCase);

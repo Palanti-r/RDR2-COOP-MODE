@@ -148,7 +148,7 @@ sealed partial class CharacterPicker : Form
         {
             case "Connection": return "Choose Host or Guest, then set your player name, room name, port and password. Test a UDP connection here; save settings and restart RDR2 to apply.";
             case "Room registries": return "Add or remove registry URLs and pick the primary one. The Games browser searches every registry plus LAN. Remove all URLs for LAN-only play.";
-            case "Visuals": return "What you see of your partners: aim, horses, stance, carrying, names, wear, emotes and the shared HUD font.";
+            case "Visuals": return "What you see of your partners: aim, horses, stance, carrying, name tags, wear, emotes and mission objectives.";
             case "God Mode / Debug": return "Save a network log or test god mode and healing. The gameplay tools require a local relay with no remote players.";
             case "Diagnostics": return "Check the installed files, read recent local logs and toggle debug logging for the selected game folder.";
             case "Network": return "Tune send and world update rates, smoothing and vehicle following. Lower the rates if CPU or network load is high.";

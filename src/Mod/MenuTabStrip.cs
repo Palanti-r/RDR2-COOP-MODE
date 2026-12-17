@@ -7,6 +7,7 @@ namespace RDR2Coop.Mod
     // No input handling here: the caller owns its current tab and key bindings.
     static class MenuTabStrip
     {
+        const float KeyEm = 22f, TabEm = 19f;
         const float Gap = 30f, KeyGap = 14f, Scale = 0.40f;
         static readonly Color Cream = Color.FromArgb(255, 237, 233, 223),
             Dim = Color.FromArgb(255, 148, 143, 134),
@@ -16,8 +17,6 @@ namespace RDR2Coop.Mod
 
         static float Width(string text, float scale, float em) => text.Length * scale * em;
         static float KeyScale(string key) => key.Length == 1 ? 0.34f : 0.26f;
-        static float KeyEm => Visuals.GameFont ? 22f : 27.5f;
-        static float TabEm => Visuals.GameFont ? 19f : 23.75f;
         static float CapWidth(string key) => Math.Max(26f, 12f + Width(key, KeyScale(key), KeyEm));
 
         static void Cap(string key, float x, float y)
