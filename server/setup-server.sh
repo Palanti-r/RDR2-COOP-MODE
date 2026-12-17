@@ -1,7 +1,8 @@
 #!/bin/sh
 # Sets up the RDR2 co-op relay as a background service on a Linux machine with
 # systemd (a home PC, a Raspberry Pi, a cheap VPS).
-#   sudo ./setup-server.sh              install (asks a couple of questions)
+#   sudo ./setup-server.sh              install or reconfigure (asks about voice)
+#   sudo ./setup-server.sh --mumble     enable managed voice without the voice prompt
 #   sudo ./setup-server.sh --update     put a newer relay.py in place, restart
 #   sudo ./setup-server.sh --uninstall  remove it again
 # Not on Linux/systemd? Just run:  python3 relay.py --password-file password.txt
@@ -44,10 +45,7 @@ firewall_close() {
 
 voice_args=""
 case "${1:-}" in
-  --mumble)
-    command -v mumble-server >/dev/null || die "Install Mumble Server 1.5 on PATH first."
-    command -v openssl >/dev/null || die "Install openssl first."
-    voice_args=" --mumble";;
+  --mumble) voice_args=" --mumble";;
   --uninstall)
     port=$(current_port)
     systemctl disable --now rdr2coop-relay 2>/dev/null || true
@@ -74,7 +72,24 @@ port=$(ask "UDP port players connect to" "${cur:-27460}")
 case "$port" in *[!0-9]*|"") die "Not a port number: $port";; esac
 [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "Use a port from 1024 to 65535"
 
+if [ -z "$voice_args" ]; then
+  default=n
+  if grep -Eq '^ExecStart=.*[[:space:]]--mumble([[:space:]]|$)' "$UNIT" 2>/dev/null; then
+    default=y
+  fi
+  while :; do
+    answer=$(ask "Start Mumble voice chat with the relay (port 64738)? y/n" "$default")
+    case "$answer" in
+      [yY]|[yY][eE][sS]) voice_args=" --mumble"; break;;
+      [nN]|[nN][oO]) break;;
+      *) echo "Please enter yes or no." >&2;;
+    esac
+  done
+fi
+
 if [ -n "$voice_args" ]; then
+  command -v mumble-server >/dev/null || die "Install Mumble Server 1.5 on PATH first."
+  command -v openssl >/dev/null || die "Install openssl first."
   [ "$port" -ne 64738 ] || die "Use a different game port from Mumble."
   echo "Voice enabled. Allow TCP 64738 through the VPS firewall."
 fi
