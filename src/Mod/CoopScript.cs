@@ -258,8 +258,6 @@ namespace RDR2Coop.Mod
             ServerBrowser.Extras.Add(new MenuExtra(
                 () => _link != null && _link.IAmHost && Cutscenes.On ? "Cutscene observers: " + (_showObservers ? "ON" : "OFF") : null,
                 ToggleObservers, help: () => "Experimental. Show nearby mission party guests in stationary outdoor scenes on your screen.", live: true));
-            if (_debugMode)
-                DebugLog($"Status key: {_statusKey}. Menu shortcut: {(_browserKey == Keys.None ? _statusKey + " twice within 3 seconds" : _browserKey.ToString())}.");
             ServerBrowser.Extras.Add(new MenuExtra(() => _voice.Label, _voice.Toggle, help: () => _voice.Help, live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Friendly fire: " + (Sync.FriendlyFire ? "ON" : "OFF"),
                 ToggleFriendlyFire, help: () => "Enter to switch. You and a partner can hurt each other when both have this on.", live: true));
