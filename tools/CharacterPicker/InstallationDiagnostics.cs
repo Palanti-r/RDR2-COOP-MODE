@@ -97,6 +97,13 @@ static class InstallationDiagnostics
             : (legacy ? InstallationLoader.Legacy : InstallationLoader.None);
 
         Require(directory, "ScriptHookRDR2.dll", findings);
+        if (standard)
+        {
+            foreach (string file in LmlInstaller.Files.Select(f => f.name).Concat(PlayableNpcProfiles.PackageFiles))
+                if (!HasContents(Under(directory, file)))
+                    findings.Add(new InstallationFinding(InstallationSeverity.Warning, file,
+                        "Guest profile support is incomplete. Close RDR2 and use Repair guest profiles."));
+        }
         if (!HasContents(Under(directory, "dinput8.dll")))
         {
             if (HasContents(Under(directory, "version.dll")))

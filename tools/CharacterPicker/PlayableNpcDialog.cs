@@ -16,7 +16,7 @@ sealed class PlayableNpcDialog : Form
     public PlayableNpcDialog(string gameDirectory)
     {
         _gameDirectory = gameDirectory;
-        Text = "Install character mods";
+        Text = "Repair guest profiles";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = ShowInTaskbar = false;

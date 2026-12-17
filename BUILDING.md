@@ -90,7 +90,7 @@ From the repository root with Python 3 and the .NET 9 SDK:
 python3 tools/CharacterPicker/build-package.py
 ```
 
-The builder uses a checksum-pinned upstream Windows package as its loader/runtime base, rebuilds both fork mod DLLs and the launcher, and adds the packaged player/install documentation. The standard build also embeds the repository's pinned Lenny's Mod Loader Beta 11 copy from `third_party/lml/` as `CoopLmlBeta11.zip`, so the launcher installs the loader together with the character profiles. The standard output is `dist/RDR2-COOP.zip`; CI publishes it under **Artifacts** before any release publishing step. Both old standalone setup executables are excluded. The extracted launcher installs missing files; use a manual update when binaries differ. For an optional personal package and external prerequisites, see the [settings app guide](tools/CharacterPicker/README.md#build-the-zip-locally).
+The builder uses a checksum-pinned upstream Windows package as its loader/runtime base, rebuilds both fork mod DLLs and the launcher, and adds the packaged player/install documentation. The builder verifies the five LML Beta 11 files from `third_party/lml/` and places them beside the launcher. It also embeds a copy for profile repair. Confirm redistribution permission before distributing a build. The standard output is `dist/RDR2-COOP.zip`; CI publishes it under **Artifacts** before any release publishing step. Both old standalone setup executables are excluded. The extracted launcher installs missing files; use a manual update when binaries differ. For an optional personal package and external prerequisites, see the [settings app guide](tools/CharacterPicker/README.md#build-the-zip-locally).
 
 ### Voice in the Windows ZIP
 
@@ -144,11 +144,7 @@ Reload press. The reload task
 requires the game to have a compatible animation for that model.
 [RedM report on reloading after a model swap](https://forum.cfx.re/t/redm-guns-not-reloading/2338748/3)
 
-The Windows picker installs built-in guest weapon and health settings through
-**Install character mods**. Every installed guest gets the player weapon
-animation group, which the game needs for walking reloads on NPC models. It
-writes one complete LML population override and merges selected guest rows on
-later installs.
+The Windows ZIP includes the complete guest profile replacement and the LML loader. Use **Diagnostics → Repair guest profiles** for selective merges.
 [Installation instructions](tools/CharacterPicker/README.md#install-the-built-in-guest-profiles)
 
 ### Select a guest character manually

@@ -18,6 +18,26 @@ static class LmlInstaller
         ("vfs.asi", 879104, "b54021d4f86b2136ef371a8ec0a8c05e98717605f27caf9c06f5893070cca918")
     };
 
+    // A complete third-party installation wins. Never mix a partial installation
+    // of another version with our DLLs or replace an existing configuration.
+    internal static string[] MissingFiles(Func<string, string> resolve)
+    {
+        var missing = Files.Where(f => !File.Exists(resolve(f.name))).Select(f => f.name).ToArray();
+        if (missing.Length != 0)
+            foreach (var file in Files)
+                if (file.name != "lml.ini" && !missing.Contains(file.name))
+                    VerifyFile(file.name, resolve(file.name));
+        return missing;
+    }
+
+    internal static void VerifyFile(string name, string path)
+    {
+        var file = Files.Single(f => f.name == name);
+        using (var input = File.OpenRead(path))
+            if (input.Length != file.size || Hash(input) != file.hash)
+                throw new InvalidDataException("Different or damaged LML file: " + name + ". Back up and resolve the partial installation first.");
+    }
+
     public static bool IsInstalled(string game) =>
         Files.All(file =>
         {

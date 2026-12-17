@@ -75,8 +75,6 @@ sealed partial class CharacterPicker : Form
         grid.Controls.Add(_status, 0, 4);
         var install = new FrontierButton { Text = "Install co-op…", AutoSize = true, Height = 42 };
         install.Click += (_, __) => InstallCoop();
-        var installMods = new FrontierButton { Text = "Install character mods…", AutoSize = true, Height = 42 };
-        installMods.Click += (_, __) => InstallCharacterMods(null);
         var uninstall = new FrontierButton { Text = "Uninstall co-op…", AutoSize = true, Height = 42 };
         uninstall.Click += (_, __) =>
         {
@@ -84,7 +82,7 @@ sealed partial class CharacterPicker : Form
             if (target != null && UninstallDialog.ConfirmAndStart(this, target)) Close();
         };
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
-        actions.Controls.AddRange(new Control[] { install, uninstall, installMods, _save });
+        actions.Controls.AddRange(new Control[] { install, uninstall, _save });
         grid.Controls.Add(actions, 1, 4);
         Controls.Add(grid);
 
@@ -93,7 +91,7 @@ sealed partial class CharacterPicker : Form
         _settings = supported.GroupBy(setting => setting.Section).Select(group =>
             new SettingsPage(TabTitle(group.Key), group)).ToArray();
 
-        _diagnostics = new DiagnosticsPage(SelectGameFolder);
+        _diagnostics = new DiagnosticsPage(SelectGameFolder, InstallCharacterMods);
         foreach (var page in new FrontierPage[] { _connection, _registries, _debugPage, _diagnostics })
             page.HelpText = TabHelp(page.Text);
         foreach (var page in _settings) page.HelpText = TabHelp(page.Text);
@@ -299,7 +297,7 @@ sealed partial class CharacterPicker : Form
 
     void InstallCharacterMods(string game)
     {
-        game = ChooseGameDirectory(game ?? _diagnostics.GameDirectory, "Install character mods");
+        game = ChooseGameDirectory(game ?? _diagnostics.GameDirectory, "Repair guest profiles");
         if (game == null) return;
         if (!string.Equals(game, _diagnostics.GameDirectory, StringComparison.OrdinalIgnoreCase)) SetGameFolder(game);
         using (var dialog = new PlayableNpcDialog(game))

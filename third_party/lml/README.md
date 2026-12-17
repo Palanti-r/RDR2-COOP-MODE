@@ -2,9 +2,8 @@
 
 The five files in this directory are the complete LML Beta 11 runtime
 (`ModLoader/` layout) from the author's public download. The standard Windows
-ZIP embeds them as `CoopLmlBeta11.zip`, so the settings app can install the
-loader together with the `RDR2CoopPlayableCharacters` profiles instead of
-requiring a separate download.
+ZIP places these files beside the game executable and embeds a second
+copy for the launcher's guest profile repair tool.
 
 The builder checks each file's pinned SHA-256 value against
 `tools/CharacterPicker/LmlInstaller.cs` and `tools/CharacterPicker/build-package.py`,

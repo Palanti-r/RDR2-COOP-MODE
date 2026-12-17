@@ -36,6 +36,23 @@ try {
     [void][CoopInstaller]::Install($packageDir, $fresh)
     Check ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$fresh/scripts/RDR2Coop.ini")) -eq $expectedIni) 'Fresh install did not write the embedded default INI.'
 
+    $loaderFiles = @('lml.ini', 'ModManager.Core.dll', 'ModManager.NativeInterop.dll', 'NLog.dll', 'vfs.asi')
+    foreach ($file in $loaderFiles) {
+        $expected = (Get-FileHash -LiteralPath "$packageDir/$file").Hash
+        Check ((Get-FileHash -LiteralPath "$fresh/$file").Hash -eq $expected) "LML file missing or changed: $file"
+    }
+    Put "$fresh/lml.ini" 'my LML preferences'
+    Put "$fresh/NLog.dll" 'different version'
+    [void][CoopInstaller]::Install($packageDir, $fresh)
+    Check ([IO.File]::ReadAllText("$fresh/NLog.dll") -eq 'different version') 'Repair overwrote a shared DLL.'
+    [IO.File]::Delete("$fresh/vfs.asi")
+    ExpectFailure { [CoopInstaller]::Install($packageDir, $fresh) } 'NLog.dll'
+    Check (![IO.File]::Exists("$fresh/vfs.asi")) 'Mixed incompatible LML files.'
+    [IO.File]::Delete("$fresh/NLog.dll")
+    [void][CoopInstaller]::Install($packageDir, $fresh)
+    Check ([IO.File]::ReadAllText("$fresh/lml.ini") -eq 'my LML preferences') 'Repair overwrote LML preferences.'
+    Check ([IO.File]::Exists("$fresh/vfs.asi")) 'Repair did not restore LML.'
+
     $profiles = 'lml/RDR2CoopPlayableCharacters'
     foreach ($file in @('metapeds.ymt', 'install.xml')) {
         $expected = (Get-FileHash -LiteralPath "$packageDir/$profiles/$file").Hash
@@ -70,7 +87,8 @@ try {
     $version = [IO.File]::ReadAllText("$packageDir/VERSION.txt").Trim()
     $dll = "$game/RDR2Coop/RDR2Coop.dll"
     $stamp = [IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi")
-    # Simulate upgrading a build that only embedded the table.
+    # Simulate upgrading a build that only embedded the table and loader.
+    foreach ($file in $loaderFiles) { [IO.File]::Delete("$game/$file") }
     [IO.File]::Delete("$game/$profiles/install.xml")
     [IO.File]::Delete("$game/$profiles/metapeds.ymt")
     Put $dll 'old version'
@@ -78,15 +96,20 @@ try {
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, 'bad', $version) } 'checksum'
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, $sha, '0.0.0') } 'version'
     Check ([IO.File]::ReadAllText($dll) -eq 'old version') 'Failed verification changed files.'
-    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 4 files')) 'Wrong update count.'
+    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 9 files')) 'Wrong update count.'
     foreach ($file in @('metapeds.ymt', 'install.xml')) {
         Check ((Get-FileHash -LiteralPath "$game/$profiles/$file").Hash -eq (Get-FileHash -LiteralPath "$packageDir/$profiles/$file").Hash) "Update failed to add $file"
     }
+    foreach ($file in $loaderFiles) {
+        Check ((Get-FileHash -LiteralPath "$game/$file").Hash -eq (Get-FileHash -LiteralPath "$packageDir/$file").Hash) "Update failed to add $file"
+    }
+    Put "$game/lml.ini" 'custom LML'
     Put "$game/$profiles/metapeds.ymt" 'custom'
     Check ([IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi") -eq $stamp) 'Rewrote identical files.'
     Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Update changed settings.'
     Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 0 files')) 'Update was not idempotent.'
     Check ([IO.File]::ReadAllText("$game/$profiles/metapeds.ymt") -eq 'custom') 'Update overwrote custom profiles.'
+    Check ([IO.File]::ReadAllText("$game/lml.ini") -eq 'custom LML') 'Update changed LML preferences.'
     $backup = Get-ChildItem -LiteralPath "$game/RDR2Coop/backup" -Directory -Filter 'update-*' | Select-Object -First 1
     Check ([IO.File]::ReadAllText((Join-Path $backup.FullName 'previous/RDR2Coop/RDR2Coop.dll')) -eq 'old version') 'Missing rollback copy.'
     [IO.File]::Delete("$game/scripts/RDR2Coop.ini")
@@ -134,13 +157,15 @@ try {
             Check (!(Test-Path -LiteralPath (Join-Path $game $relative))) "Uninstall left runtime file $relative"
         }
     }
-    foreach ($name in $keep + @('dinput8.dll', 'ScriptHookRDR2.dll')) {
+    foreach ($name in $keep + $loaderFiles + @('dinput8.dll', 'ScriptHookRDR2.dll')) {
         Check ([IO.File]::Exists((Join-Path $game $name))) "Default uninstall removed $name"
     }
 
     Copy-Item -LiteralPath "$packageDir/$picker" -Destination $game
     Put "$game/ScriptHookRDR2.dll" 'different version'
     $result = [RDR2CoopUninstall]::Remove($game, $true)
+    Check (![IO.File]::Exists("$game/vfs.asi")) 'Matching shared LML loader was left behind.'
+    Check ([IO.File]::ReadAllText("$game/lml.ini") -eq 'custom LML') 'Removed custom LML settings.'
     Check (![IO.File]::Exists("$game/dinput8.dll")) 'Matching shared loader was left behind.'
     Check ([IO.File]::ReadAllText("$game/ScriptHookRDR2.dll") -eq 'different version') 'Removed a different loader.'
     Check ($result.Contains('ScriptHookRDR2.dll')) 'Did not report the different loader.'

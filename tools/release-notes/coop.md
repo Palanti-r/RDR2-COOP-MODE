@@ -70,7 +70,7 @@ the server's relay.py together with the mod.
 - Install or uninstall co-op from the launcher and test UDP connectivity in Connection and review local logs in Diagnostics. The ZIP includes ScriptHook and the ASI loader.
 - Player movement preserves UDP arrival timing. Late packets cannot roll back accepted state, and overlapping world updates can complete when fragments arrive out of order. The relay uses less memory per forwarded update. The default targets are 120 Hz for players and 40 Hz for the world, with 35 ms smoothing and a 75 ms AI retask interval. Your existing settings take precedence.
 - Search multiple room registries alongside LAN games, hide duplicate rooms, and choose the primary registry for public hosting.
-- Guests can browse each supported character's native outfits using Q/E or Left/Right. The host keeps the story wardrobe. Use **Install character mods** for the optional playable NPC profiles.
+- Guests can browse each supported character's native outfits using Q/E or Left/Right. The host keeps the story wardrobe. Fresh installs include LML and the guest profiles. Back up existing mods before copying the ZIP contents.
 - The satchel has category tabs. Hold F1 for emotes, use F2 for the satchel, F3 for money transfers, F5 for the party list and F12 for the scoreboard. F6 is unassigned after removal of gameplay location pings. Latency and teammate markers remain available.
 - Diagnostics now focus on installation and runtime checks. Diagnostic logs stay local and mission recordings are opt-in.
 

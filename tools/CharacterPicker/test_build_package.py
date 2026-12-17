@@ -70,6 +70,13 @@ class BuiltInLmlTests(unittest.TestCase):
         for name, (size, checksum) in builder.LML_BETA11_FILES.items():
             self.assertEqual((size, checksum), pins[name], f"{name} pins drifted from LmlInstaller.cs")
 
+    def test_lml_runtime_uses_game_root_names(self):
+        files = builder.lml_runtime_files()
+        self.assertEqual(set(files), {"vfs.asi", "lml.ini", "NLog.dll",
+                                      "ModManager.Core.dll", "ModManager.NativeInterop.dll"})
+        for name, path in files.items():
+            self.assertEqual(path, builder.ROOT / "third_party" / "lml" / name)
+
     def test_archive_uses_author_layout(self):
         with tempfile.TemporaryDirectory() as temp:
             archive = builder.built_in_lml_archive(temp, source=builder.ROOT / "third_party" / "lml")

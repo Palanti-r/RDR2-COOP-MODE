@@ -120,13 +120,15 @@ public static class ReleaseUpdate
                     if (reader.ReadToEnd().Trim() != version) throw new InvalidDataException("Wrong release version.");
 
                 var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+                var missingLoader = zip.Entries.Any(e => e.FullName == Prefix + "vfs.asi")
+                    ? LmlInstaller.MissingFiles(Target) : Array.Empty<string>();
                 bool seedProfiles = PlayableNpcProfiles.MissingFrom(Target);
                 long remaining = 768L << 20;
                 foreach (var entry in zip.Entries)
                 {
                     if (entry.Name.Length == 0 || !entry.FullName.StartsWith(Prefix, StringComparison.Ordinal)) continue;
                     string name = entry.FullName.Substring(Prefix.Length);
-                    if (!Managed(name) && !(seedProfiles && Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)) continue;
+                    if (!Managed(name) && !missingLoader.Contains(name) && !(seedProfiles && Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)) continue;
                     if ((remaining -= entry.Length) < 0 || entries.ContainsKey(name) || Directory.Exists(Target(name)))
                         throw new InvalidDataException("Invalid package entry: " + name);
                     entries.Add(name, entry);
@@ -134,6 +136,7 @@ public static class ReleaseUpdate
                 foreach (var required in new[] { "RDR2Coop/RDR2Coop.dll", "RDR2Coop.asi", "RDR2-COOP.exe", "RDR2-COOP.exe.config" })
                     if (!entries.ContainsKey(required)) throw new InvalidDataException("Missing " + required);
 
+                if (!missingLoader.All(entries.ContainsKey)) throw new InvalidDataException("Incomplete LML package.");
                 if (seedProfiles && PlayableNpcProfiles.PackageFiles.Any(entries.ContainsKey)
                     && !PlayableNpcProfiles.PackageFiles.All(entries.ContainsKey))
                     throw new InvalidDataException("Incomplete guest profile package.");
@@ -146,6 +149,8 @@ public static class ReleaseUpdate
                     foreach (var item in entries)
                     {
                         string target = Target(item.Key);
+                        if (missingLoader.Contains(item.Key) && File.Exists(target))
+                            throw new IOException("LML installation changed during update. Retry the update.");
                         if (File.Exists(target))
                         {
                             using (var old = File.OpenRead(target))
@@ -156,6 +161,7 @@ public static class ReleaseUpdate
                         Directory.CreateDirectory(Path.GetDirectoryName(staged));
                         using (var output = new FileStream(staged, FileMode.CreateNew))
                         using (var source = item.Value.Open()) source.CopyTo(output);
+                        if (missingLoader.Contains(item.Key)) LmlInstaller.VerifyFile(item.Key, staged);
                         changed.Add(item.Key);
                     }
                     var running = Process.GetProcessesByName("RDR2");
@@ -167,8 +173,8 @@ public static class ReleaseUpdate
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
                         if (File.Exists(target))
                         {
-                            if (Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)
-                                throw new IOException("Guest profiles changed during update. Retry the update.");
+                            if (missingLoader.Contains(name) || Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)
+                                throw new IOException("Shared files changed during update. Retry the update.");
                             string backup = RDR2CoopUninstall.SafePath(work, "previous/" + name);
                             Directory.CreateDirectory(Path.GetDirectoryName(backup));
                             File.Move(target, backup);

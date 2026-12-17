@@ -202,22 +202,29 @@ LML_BETA11_FILES = {
 }
 
 
+def lml_runtime_files(source=None):
+    source = Path(source) if source is not None else ROOT / "third_party" / "lml"
+    files = {}
+    for name, (size, checksum) in LML_BETA11_FILES.items():
+        path = source / name
+        if not path.is_file():
+            raise SystemExit(f"Missing built-in LML file: {path}")
+        if path.stat().st_size != size:
+            raise SystemExit(f"{path}: expected {size} bytes, found {path.stat().st_size}")
+        verify_sha256(path, checksum)
+        files[name] = path
+    return files
+
+
 def built_in_lml_archive(output_dir, source=None):
     """Zip the repository's pinned LML Beta 11 copy for the picker's built-in archive.
 
     The entries use the author's ModLoader/ layout, which is what
     LmlInstaller.OpenEntry expects from the embedded CoopLmlBeta11.zip.
     """
-    source = Path(source) if source is not None else ROOT / "third_party" / "lml"
     archive = Path(output_dir) / "CoopLmlBeta11.zip"
     with ZipFile(archive, "w", ZIP_DEFLATED) as package:
-        for name, (size, checksum) in LML_BETA11_FILES.items():
-            path = source / name
-            if not path.is_file():
-                raise SystemExit(f"Missing built-in LML file: {path}")
-            if path.stat().st_size != size:
-                raise SystemExit(f"{path}: expected {size} bytes, found {path.stat().st_size}")
-            verify_sha256(path, checksum)
+        for name, path in lml_runtime_files(source).items():
             package.write(path, "ModLoader/" + name)
     return archive
 
@@ -234,6 +241,8 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         raise SystemExit("Use either --scripthook-dir or --dinput8, not both.")
     local_files = (local_dinput8(dinput8) if dinput8 else
                    local_scripthook_files(scripthook_dir or ROOT / "third_party" / "scripthook"))
+    # Loose files beside RDR2.exe activate the profiles on first launch.
+    local_files.update(lml_runtime_files())
     base = prepare_base()
     prepare_legacy_reference(base)
     voice = voice_files()

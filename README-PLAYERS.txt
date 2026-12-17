@@ -8,8 +8,9 @@ INSTALL OR UPDATE ON WINDOWS
   fixes may be available only under Artifacts on a successful Windows build.
   Close RDR2, back up your saves and extract the whole ZIP outside the game.
 
-  Fresh install: open RDR2-COOP.exe in the extracted RDR2-Coop
-  folder, click Install co-op, and choose the folder containing RDR2.exe.
+  Fresh install: copy everything inside RDR2-Coop beside RDR2.exe.
+  Already have mods? Use Install co-op from the extracted launcher to
+  protect existing loaders and settings. Back up your game folder first.
   The launcher requires .NET Framework 4.8; the standard game loader brings
   its own .NET 9 runtime. Verify ScriptHookRDR2 supports your game build.
 
@@ -40,8 +41,8 @@ IN GAME
   The host leads the story as Arthur. Guests can choose supported models in
   F10 twice > Character when on foot in safe free roam. The ZIP includes all
   22 NPC guest profiles in lml/RDR2CoopPlayableCharacters. Fresh installs
-  copy them automatically. The ZIP also embeds Lenny's Mod Loader Beta 11,
-  which installs automatically with the profiles. Then restart RDR2. Outfit,
+  copy them together with Lenny's Mod Loader Beta 11. Check that vfs.asi
+  sits beside RDR2.exe. Outfit,
   haircut, bathing and cutscene compatibility varies by model and mission.
 
   Guests can see the host's cached objective text when available. This is

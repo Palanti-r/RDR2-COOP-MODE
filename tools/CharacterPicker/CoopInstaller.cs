@@ -55,8 +55,10 @@ public static class CoopInstaller
         var runtime = RDR2CoopUninstall.RuntimeFiles().ToArray();
         if (!runtime.Contains("RDR2Coop/RDR2Coop.dll", StringComparer.OrdinalIgnoreCase))
             throw new InvalidDataException("The package runtime manifest is incomplete.");
+        var missingLoader = LmlInstaller.MissingFiles(name => Safe(game, name));
         var files = new[] { "dinput8.dll", "ScriptHookRDR2.dll", "RDR2-COOP.exe", "RDR2-COOP.exe.config" }
             .Concat(runtime)
+            .Concat(missingLoader)
             .Concat(PlayableNpcProfiles.MissingFrom(name => Safe(game, name))
                 ? PlayableNpcProfiles.PackageFiles : Array.Empty<string>())
             .Concat(seedSettings ? new[] { DefaultSettings.RelativePath } : Array.Empty<string>())
@@ -69,6 +71,7 @@ public static class CoopInstaller
             bool embedded = relative == DefaultSettings.RelativePath;
             string from = embedded ? null : Safe(source, relative), to = Safe(game, relative);
             if (!embedded && !File.Exists(from)) throw new IOException("Package file missing: " + relative);
+            if (missingLoader.Contains(relative)) LmlInstaller.VerifyFile(relative, from);
             if (Directory.Exists(to)) throw new IOException("Expected a file at " + to);
             for (var dir = new DirectoryInfo(Path.GetDirectoryName(to)); dir != null && !string.Equals(dir.FullName.TrimEnd(Path.DirectorySeparatorChar), game.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase); dir = dir.Parent)
                 if (File.Exists(dir.FullName)) throw new IOException("Expected a directory at " + dir.FullName);
