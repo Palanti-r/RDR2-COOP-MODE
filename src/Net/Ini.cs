@@ -35,6 +35,10 @@ namespace RDR2Coop.Net
         public string Get(string section, string key, string fallback) =>
             _values.TryGetValue(section + "." + key, out var v) && v.Length > 0 ? v : fallback;
 
+        // Older installations store this under Testing. An explicit Net value wins.
+        public bool NetworkDebug => Get("Net", "NetworkDebug", Get("Testing", "NetworkDebug", "No"))
+            .Equals("Yes", StringComparison.OrdinalIgnoreCase);
+
         public int Get(string section, string key, int fallback) =>
             int.TryParse(Get(section, key, ""), out int v) ? v : fallback;
 

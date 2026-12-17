@@ -23,7 +23,7 @@ This guide describes the fork's current development branch. [Releases](https://g
 | Host mission HUD | Guests see the host's cached objective text when available, even outside the mission party. |
 | Map and radar | Distant teammate and other shared co-op markers can be visible on the radar edge. |
 | Remote movement | The development build smooths irregular packet arrivals and improves climb and mounted aim playback. |
-| Diagnostics | In-game Debug Logging with relay ping, recent network events and local export; Windows essential installation checks and local network logs; no automatic diagnostic uploads. |
+| Diagnostics | In-game Network log with relay ping, recent network events and local export; Windows essential installation checks and local network logs; no automatic diagnostic uploads. |
 | Games and communication | Chat, money gifts, poker, other table games and contests. |
 | Local test tools | Python mock relay with a stationary synthetic player and mock-host mode; restricted local God Mode / Debug controls, including **F10 > Session > Native Trainer / God Mode** (no dedicated hotkey). |
 
@@ -131,8 +131,8 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 | --- | --- |
 | Session | Host or manage the current session, mission party, emote wheel, satchel, money gifts and other session actions. |
 | Games | Find or refresh LAN and online rooms. |
-| More | Debug Logging, version/update options and existing diagnostic settings when available. |
-| Visuals | Friend nicknames, through-walls visibility, highlight range, native RDR2 fonts and host mission HUD. |
+| More | Network log, version/update options and existing diagnostic settings when available. |
+| Visuals | Friend nicknames, distance on labels, through-walls visibility, highlight range and host mission HUD. |
 | Character | Select a supported guest character or restore the original story character. |
 
 Use **Q/E**, Left/Right or Tab to change tabs, Up/Down to select a row,
@@ -364,7 +364,7 @@ money. This UI change does not solve that protocol ambiguity.
 
 ### Visuals and mission objectives
 
-Use **F10 → Visuals** for live controls, or edit the corresponding INI keys:
+The co-op HUD and menus use native RDR2 fonts. Use **F10 → Visuals** for live controls, or edit the corresponding INI keys:
 
 ```ini
 [Visuals]
@@ -372,7 +372,6 @@ Names=Yes
 NameDistance=Yes
 NamesThroughWalls=Yes
 NameRange=150
-GameFont=True
 MissionTasks=Yes
 
 [Keys]
@@ -381,7 +380,8 @@ NameHighlight=F4
 
 With `NameDistance=Yes` each partner's name also carries their distance from
 you, formatted like the party list (`Bob   42 m`, `Ann   1.5 km`). Toggle it
-live with **F10 → Session → Distance on labels**; the switch saves to the INI.
+live with **F10 → Visuals → Distance on labels**. The launcher and game share
+the saved INI setting.
 
 Through-wall highlights display only teammate nicknames, not bodies or NPC
 outlines. The default range is 150 m, with 50/100/150/200/300 m presets in the
@@ -478,7 +478,7 @@ bath compatibility on a switched Arthur save remains under investigation.
 
 Before reproducing, select **F10 → Character → Appearance diagnostics (60 seconds)**.
 Attempt to change clothes, take a bath or visit a barber, then export
-**More → Debug Logging**.
+**More → Network log**.
 The local report records actual/desired/story model hashes, clothing type
 (read-only when the known globals are verified), component count, camera,
 control, bath start/end and barber-shop/seat state. No story clothing globals
@@ -490,7 +490,7 @@ be verified in-game. Native haircut compatibility for a switched John or an
 NPC remains experimental. NPC hair is part of the model's outfit assets;
 there is no independent NPC hairstyle selector in this build.
 
-In game, open **F10 → More → Debug Logging** to see connection status, host/guest
+In game, open **F10 → More → Network log** to see connection status, host/guest
 role, relay ping (when available) and recent network events. Scroll with
 Up/Down; press Enter on the debug screen to save a report beside the game,
 named `RDR2Coop.Debug_<timestamp>.log`. The Windows app's Diagnostics page
@@ -505,9 +505,10 @@ Logs in the game's `scripts/` folder:
 | RDR2Coop.Core.log | Script host. |
 | RDR2Coop.Network.log | Local connection diagnostics. |
 
-For more connection detail, set `[Testing] NetworkDebug=Yes` and restart.
-If the menu does not open, enable `DebugMode=Yes` under `[Testing]` to record
-menu input. Inspect logs before sharing and never include passwords or private
+For retry details and traffic counts, set **Network → Network Debug** to **Yes**
+in the launcher, save and restart RDR2. The INI equivalent is `[Net] NetworkDebug=Yes`.
+Older installations can still read this setting from `[Testing]` until a value is saved under `[Net]`.
+Inspect logs before sharing and never include passwords or private
 connection settings. Report fork-specific issues at
 [GitHub Issues](https://github.com/Palanti-r/RDR2-COOP-MODE/issues).
 

@@ -48,16 +48,15 @@ namespace RDR2Coop.Mod
         public static void Text(string text, float x, float y, float scale, Color c, string font = null)
         {
             if (string.IsNullOrEmpty(text)) return;
-            font = Visuals.GameFont ? (font ?? BodyFont) : null;   // a translation mod replacing the game's fonts left every menu text blank (30 Oct)
             // ~ < > are the game's text markup: room and player names come from strangers.
             text = new string(text.Where(ch => ch != '~' && ch != '<' && ch != '>').ToArray());
-            if (font != null) text = "<FONT FACE='" + font + "'>" + text + "</FONT>";   // markup we add after the strip
+            text = "<FONT FACE='" + (font ?? BodyFont) + "'>" + text + "</FONT>";   // markup we add after the strip
             UIDEBUG._BG_SET_TEXT_SCALE(scale, scale);
             UIDEBUG._BG_SET_TEXT_COLOR(c.R, c.G, c.B, c.A);
             ulong s = Function.Call<ulong>(VarString, 10, new InputArgument((ulong)Pin("LITERAL_STRING").ToInt64()),
                                            new InputArgument((ulong)Pin(text).ToInt64()));
             // A literal string is drawn as it is; the game reads markup (<FONT>) only in a colour string made from it.
-            if (font != null) s = Function.Call<ulong>(VarString, 42, new InputArgument((ulong)Pin("COLOR_STRING").ToInt64()), 0, new InputArgument(s));
+            s = Function.Call<ulong>(VarString, 42, new InputArgument((ulong)Pin("COLOR_STRING").ToInt64()), 0, new InputArgument(s));
             Function.Call(BgDisplayText, new InputArgument(s), x, y);
         }
 

@@ -2073,12 +2073,16 @@ static partial class NetTests
 
     static void IniSet()
     {
+        Check(!Ini.Parse("").NetworkDebug, "network logging defaults to basic");
+        Check(Ini.Parse("[Testing]\nNetworkDebug=Yes").NetworkDebug, "legacy network logging survives upgrade");
+        Check(!Ini.Parse("[Net]\nNetworkDebug=No\n[Testing]\nNetworkDebug=Yes").NetworkDebug, "explicit network setting overrides legacy value");
+        Check(Ini.Parse("[Net]\nNetworkDebug=Yes").NetworkDebug, "network page enables verbose logging");
         string t = "[Coop]\r\nName=Arthur\r\n\r\n[Testing]\r\nTraceJoins=No\r\n";
-        string u = Ini.Apply(t, "Testing", new System.Collections.Generic.Dictionary<string, string> { { "DebugMode", "Yes" }, { "TraceJoins", "Yes" } });
-        Check(u.Contains("[Testing]\r\nDebugMode=Yes\r\nTraceJoins=Yes") && u.Contains("Name=Arthur"), "added under the section, existing key replaced: " + u.Replace("\r\n", "|"));
-        string v = Ini.Apply("[Coop]\r\nName=Arthur\r\n", "Testing", new System.Collections.Generic.Dictionary<string, string> { { "DebugMode", "No" } });
-        Check(v.EndsWith("[Testing]\r\nDebugMode=No\r\n") && v.StartsWith("[Coop]"), "a missing section is added at the end: " + v.Replace("\r\n", "|"));
-        Check(Ini.Parse(v).Get("Testing", "DebugMode", "") == "No", "and reads back");
+        string u = Ini.Apply(t, "Testing", new System.Collections.Generic.Dictionary<string, string> { { "PokerTrace", "Yes" }, { "TraceJoins", "Yes" } });
+        Check(u.Contains("[Testing]\r\nPokerTrace=Yes\r\nTraceJoins=Yes") && u.Contains("Name=Arthur"), "added under the section, existing key replaced: " + u.Replace("\r\n", "|"));
+        string v = Ini.Apply("[Coop]\r\nName=Arthur\r\n", "Testing", new System.Collections.Generic.Dictionary<string, string> { { "PokerTrace", "No" } });
+        Check(v.EndsWith("[Testing]\r\nPokerTrace=No\r\n") && v.StartsWith("[Coop]"), "a missing section is added at the end: " + v.Replace("\r\n", "|"));
+        Check(Ini.Parse(v).Get("Testing", "PokerTrace", "") == "No", "and reads back");
         string sharedKey = "[Convenience]\nChat=Yes\n\n[Keys]\n; Chat key\nchat = T\nChat=Y\n";
         string keyChanged = Ini.Apply(sharedKey, "keys", new System.Collections.Generic.Dictionary<string, string> { { "Chat", "F6" } });
         Check(keyChanged == "[Convenience]\nChat=Yes\n\n[Keys]\n; Chat key\nchat =F6\nChat=F6\n", "preserve other sections, comments, spelling, and line endings");
