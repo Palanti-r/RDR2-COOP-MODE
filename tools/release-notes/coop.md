@@ -4,7 +4,7 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
-- Teammate name tags can show each partner's distance from you (e.g. "Bob   42 m"), formatted like the party list. Toggle it with F10 → Session → Distance on labels; the setting saves as [Visuals] NameDistance.
+- Teammate name tags can show each partner's distance from you (e.g. "Bob   42 m"), formatted like the party list. Find **Distance on labels** next to **Friend nicknames** under **F10 → Visuals**. Your existing `NameDistance` setting is preserved.
 - Teammate markers use the native radar-aware friendly style, both for nearby players and distant position markers. Full-map labels and radar-edge tracking are retained.
 - The local voice indicator now sits at the bottom-right of the gameplay HUD, with no background panel. The microphone and status label remain visible.
 

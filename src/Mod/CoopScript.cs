@@ -262,9 +262,6 @@ namespace RDR2Coop.Mod
             ServerBrowser.Extras.Add(new MenuExtra(() => _voice.Label, _voice.Toggle, help: () => _voice.Help, live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Friendly fire: " + (Sync.FriendlyFire ? "ON" : "OFF"),
                 ToggleFriendlyFire, help: () => "Enter to switch. You and a partner can hurt each other when both have this on.", live: true));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Distance on labels: " + (Visuals.NameDistance ? "ON" : "OFF"),
-                () => { Visuals.NameDistance = !Visuals.NameDistance; SaveVisualSettings(); },
-                help: () => "Show each partner's distance on their name, like the party list (42 m). Enter to switch.", live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Native Trainer / God Mode",
                 OpenNativeTrainer, MenuExtra.PlayTogether,
                 () => "Local test tools: toggle native invincibility, heal your player or disable debug actions. No direct hotkey. Requires a safe external loopback test room."));
@@ -308,20 +305,7 @@ namespace RDR2Coop.Mod
                 ? new Vector3(tx, ty, tz) : new Vector3(-283f, 790f, 118f);
             _travelName = ini.Get("Testing", "TravelName", "Valentine");
             Visuals.Load(ini);
-            // The local visual preferences do not change the network or other players.
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Friend nicknames: " + (Visuals.Names ? "ON" : "OFF"),
-                ToggleNameHighlight, MenuExtra.Visuals, () => "Toggle teammate nicknames live. Shortcut: " + (_nameHighlightKey == Keys.None ? "disabled" : _nameHighlightKey.ToString()) + ". Enter to switch."));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Through walls: " + (Visuals.NamesThroughWalls ? "ON" : "OFF"),
-                () => { Visuals.NamesThroughWalls = !Visuals.NamesThroughWalls; SaveVisualSettings(); },
-                MenuExtra.Visuals, () => "Draw teammate nicknames through obstacles, without outlines. Enter to switch."));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Highlight range: " + Visuals.NameRange + " m",
-                CycleNameRange, MenuExtra.Visuals, () => "Enter to cycle 50, 100, 150, 200 and 300 metres. Applies when through-walls mode is on."));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Native RDR2 fonts: " + (Visuals.GameFont ? "ON" : "OFF"),
-                () => { Visuals.GameFont = !Visuals.GameFont; SaveVisualSettings(); },
-                MenuExtra.Visuals, () => "Enter to switch between local RDR2 fonts and the plain fallback. Changes immediately."));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Host mission HUD: " + (Visuals.MissionTasks ? "ON" : "OFF"),
-                () => { Visuals.MissionTasks = !Visuals.MissionTasks; SaveVisualSettings(); },
-                MenuExtra.Visuals, () => "Show the host's current mission and cached objective text on your guest HUD. Enter to switch."));
+            AddVisualSettings();
             Sync.Load(ini);
             Extras.Load(ini);
             Games.Load(ini);
@@ -1682,6 +1666,26 @@ namespace RDR2Coop.Mod
                 Log("friendly fire save failed: " + ex.Message);
                 Say("Co-op: friendly fire changed for now, but could not save settings.");
             }
+        }
+
+        void AddVisualSettings()
+        {
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Friend nicknames: " + (Visuals.Names ? "ON" : "OFF"),
+                ToggleNameHighlight, MenuExtra.Visuals, () => "Toggle teammate nicknames live. Shortcut: " + (_nameHighlightKey == Keys.None ? "disabled" : _nameHighlightKey.ToString()) + ". Enter to switch."));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Distance on labels: " + (Visuals.NameDistance ? "ON" : "OFF"),
+                () => { Visuals.NameDistance = !Visuals.NameDistance; SaveVisualSettings(); },
+                MenuExtra.Visuals, () => "Show distance next to each visible friend nickname. Enter to switch."));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Through walls: " + (Visuals.NamesThroughWalls ? "ON" : "OFF"),
+                () => { Visuals.NamesThroughWalls = !Visuals.NamesThroughWalls; SaveVisualSettings(); },
+                MenuExtra.Visuals, () => "Draw teammate nicknames through obstacles, without outlines. Enter to switch."));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Highlight range: " + Visuals.NameRange + " m",
+                CycleNameRange, MenuExtra.Visuals, () => "Enter to cycle 50, 100, 150, 200 and 300 metres. Applies when through-walls mode is on."));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Native RDR2 fonts: " + (Visuals.GameFont ? "ON" : "OFF"),
+                () => { Visuals.GameFont = !Visuals.GameFont; SaveVisualSettings(); },
+                MenuExtra.Visuals, () => "Enter to switch between local RDR2 fonts and the plain fallback. Changes immediately."));
+            ServerBrowser.Extras.Add(new MenuExtra(() => "Host mission HUD: " + (Visuals.MissionTasks ? "ON" : "OFF"),
+                () => { Visuals.MissionTasks = !Visuals.MissionTasks; SaveVisualSettings(); },
+                MenuExtra.Visuals, () => "Show the host's current mission and cached objective text on your guest HUD. Enter to switch."));
         }
 
         void ToggleNameHighlight()

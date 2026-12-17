@@ -132,7 +132,7 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 | Session | Host or manage the current session, mission party, emote wheel, satchel, money gifts and other session actions. |
 | Games | Find or refresh LAN and online rooms. |
 | More | Debug Logging, version/update options and existing diagnostic settings when available. |
-| Visuals | Friend nicknames, through-walls visibility, highlight range, native RDR2 fonts and host mission HUD. |
+| Visuals | Friend nicknames, distance on labels, through-walls visibility, highlight range, native RDR2 fonts and host mission HUD. |
 | Character | Select a supported guest character or restore the original story character. |
 
 Use **Q/E**, Left/Right or Tab to change tabs, Up/Down to select a row,
@@ -363,7 +363,8 @@ NameHighlight=F4
 
 With `NameDistance=Yes` each partner's name also carries their distance from
 you, formatted like the party list (`Bob   42 m`, `Ann   1.5 km`). Toggle it
-live with **F10 → Session → Distance on labels**; the switch saves to the INI.
+live with **F10 → Visuals → Distance on labels**. The launcher and game share
+the saved INI setting.
 
 Through-wall highlights display only teammate nicknames, not bodies or NPC
 outlines. The default range is 150 m, with 50/100/150/200/300 m presets in the
