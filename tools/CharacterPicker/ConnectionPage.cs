@@ -39,6 +39,7 @@ sealed partial class ConnectionPage : FrontierPage
         AddPasswordRow(guest, _guestPassword, _showGuestPassword, "guest");
         AddRow(guest, "", _guestPreferHost);
         AddNote(guest, "Leave the address blank to join from the in-game co-op menu.");
+        AddRemoteServer(guest);
         _guestGroup = Group("Guest connection", guest);
 
         var host = CreateLayout();

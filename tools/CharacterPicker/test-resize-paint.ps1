@@ -96,6 +96,23 @@ try {
         }
         if ($networkRows -ne 1) { throw "Expected one Network Debug control, found $networkRows." }
         $picker.Show()
+        $connection = $pickerType.GetField('_connection', $fields).GetValue($picker)
+        $tabs.SelectedTab = $connection
+        $mode = $connection.GetType().GetField('_mode', $fields).GetValue($connection)
+        $manage = $connection.GetType().GetField('_manage', $fields).GetValue($connection)
+        $remote = $connection.GetType().GetField('_remote', $fields).GetValue($connection)
+        $local = $connection.GetType().GetField('_localGroup', $fields).GetValue($connection)
+        $mode.SelectedIndex = 0
+        $manage.Checked = $true
+        [System.Windows.Forms.Application]::DoEvents()
+        if (!$remote.Visible -or $local.Visible) { throw 'Guest mode should expose SSH controls only.' }
+        $mode.SelectedIndex = 2
+        [System.Windows.Forms.Application]::DoEvents()
+        if ($remote.Visible -or !$local.Visible) { throw 'Launcher mode should expose local hosting only.' }
+        $mode.SelectedIndex = 1
+        if ($remote.Visible -or $local.Visible) { throw 'In-game hosting should hide both server panels.' }
+        $mode.SelectedIndex = 0
+        $manage.Checked = $false
         foreach ($width in @(960, 1440, 1000)) {
             $picker.ClientSize = [Drawing.Size]::new($width, 720)
             foreach ($page in $pages) {
