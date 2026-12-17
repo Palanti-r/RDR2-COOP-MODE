@@ -248,6 +248,18 @@ MANIFEST="$(pwd)/release/.stage/windows-runtime-files.txt"
 dotnet build tools/CharacterPicker/RDR2-COOP.csproj -c Release -nologo -v q --no-incremental "-p:CoopRuntimeManifest=$MANIFEST" > /dev/null
 cp third_party/scripthook/dinput8.dll third_party/scripthook/ScriptHookRDR2.dll "$WIN/"
 cp tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe.config "$WIN/"
+# Match the player ZIP layout used by build-package.py.
+mkdir -p release/.stage/guest-profiles
+dotnet run --project tools/GuestProfiles -c Release -- "$(pwd)/release/.stage/guest-profiles"
+cp -r release/.stage/guest-profiles/lml "$WIN/"
+python3 - "$WIN" <<'PYTHON'
+import runpy
+import shutil
+import sys
+files = runpy.run_path("tools/CharacterPicker/build-package.py")["lml_runtime_files"]()
+for path in files.values():
+    shutil.copyfile(path, sys.argv[1] + "/" + path.name)
+PYTHON
 # Nothing we build may carry the build machine's paths (a .pdb path names the home folder).
 for f in "$WIN/RDR2-COOP.exe" dist/RDR2Coop/RDR2Coop.dll dist/RDR2Coop/RDR2Coop.Core.dll dist/RDR2Coop/RDR2Coop.Api.dll dist/shdn/scripts/RDR2Coop.dll dist/RDR2Coop.asi; do
   if [ -f "$f" ] && { strings -n 6 "$f"; strings -n 6 -el "$f"; } | grep -q "$HOME"; then echo "privacy: $f contains $HOME (a debug path?), not releasing" >&2; exit 1; fi
