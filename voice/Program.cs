@@ -94,7 +94,7 @@ namespace CoopVoice
                     try
                     {
                         probe.Connect(room, "Check-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-                        probe.Receive(() => { }, _ => { }, stopAfterLogin: true);
+                        probe.Receive(() => { }, _ => false, stopAfterLogin: true);
                         return 0;
                     }
                     catch (System.Security.Authentication.AuthenticationException) { return 2; }

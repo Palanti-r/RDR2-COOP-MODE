@@ -9,6 +9,8 @@ using System.Security.Authentication;
 using System.Threading;
 using System.Threading.Tasks;
 
+VoiceMixTests.Run();
+
 var portProbe = new TcpListener(IPAddress.Loopback, 0);
 portProbe.Start();
 var room = new Room("127.0.0.1", ((IPEndPoint)portProbe.LocalEndpoint).Port, Guid.NewGuid().ToString(), false);
@@ -46,7 +48,15 @@ try
     var fromHost = new TaskCompletionSource<Audio>(TaskCreationOptions.RunContinuationsAsynchronously);
     Task Listen(Mumble client, TaskCompletionSource<Audio> received) => Task.Run(() =>
     {
-        try { client.Receive(() => ready.Signal(), packet => received.TrySetResult(packet)); }
+        using var playback = new Sound(client);
+        try
+        {
+            client.Receive(() => ready.Signal(), packet =>
+            {
+                received.TrySetResult(packet);
+                return playback.Play(packet);
+            });
+        }
         catch (Exception ex) { received.TrySetException(ex); }
     });
     var readers = new[] { Listen(first, fromGuest), Listen(second, fromHost) };

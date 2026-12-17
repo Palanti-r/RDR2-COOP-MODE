@@ -761,7 +761,7 @@ namespace RDR2Coop.Mod
                 if (room != null) SwitchTo(room, pw);
             }
             _chat.Tick(_link, now);
-            _voice.Tick(_browser.IsOpen || PickList.IsOpen);
+            _voice.Tick(_browser.IsOpen || PickList.IsOpen, _link?.Roster);
             PokerWatch.Tick(now);
             _cutsceneTest.Tick(now);
             _softsave.Tick(now);
