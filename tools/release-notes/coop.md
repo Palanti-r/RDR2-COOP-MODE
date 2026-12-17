@@ -10,7 +10,8 @@ the server's relay.py together with the mod.
 - Teammate markers use the native radar-aware friendly style, both for nearby players and distant position markers. Full-map labels and radar-edge tracking are retained.
 - The local voice indicator now sits at the bottom-right of the gameplay HUD, with no background panel. The microphone and status label remain visible.
 
-- Fresh Windows installs and repairs seed a missing game INI from the launcher's embedded defaults. Existing settings are preserved.
+- Download **RDR2-COOP-Players.zip** for fresh installs. Copy the contents of RDR2-Coop beside RDR2.exe. The launcher now opens without a separate config file. The ZIP includes LML, guest profiles and scripts/RDR2Coop.ini. Back up existing mods before copying.
+- Older launchers can update via the compatibility archive RDR2-COOP.zip. After upgrading from v1.0.2, run Check for updates again in the new launcher to restore missing guest files.
 - Supported NPC guests keep on-foot reload recovery after installing playable profiles. Older auto-filled lists do not disable the fallback. Arthur, both John presets and mounted reloads are unchanged.
 - The local voice indicator is now an upper-right ink-and-brass badge with clear status labels. Teammate indicators are unchanged.
 

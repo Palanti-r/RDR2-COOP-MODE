@@ -6,6 +6,10 @@ existing mods before copying any files.
 
 Updates from GitHub
 -------------------
+The new launcher downloads RDR2-COOP-Players.zip when available. Older
+launchers can still fetch RDR2-COOP.zip with the legacy startup file.
+After upgrading from v1.0.2, run Check for updates again in the new launcher
+to fill missing LML files and guest profiles.
 Close RDR2 and save settings. Click Check for updates in RDR2-COOP.exe.
 For v1.0.1, first extract the new package and run the new launcher from
 that folder. Select your game folder and confirm the update or repair.

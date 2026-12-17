@@ -27,6 +27,15 @@ try {
     $packageDir = Join-Path $root 'RDR2-Coop'
     [void][IO.Directory]::CreateDirectory($game)
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $packageDir $picker)))
+    $select = [ReleaseUpdate].GetMethod('PackageChecksum', [Reflection.BindingFlags]'Static,NonPublic')
+    $legacy = ('a' * 64) + '  RDR2-COOP.zip'
+    $clean = ('b' * 64) + '  RDR2-COOP-Players.zip'
+    $selection = [object[]]@($legacy, $null)
+    Check (($select.Invoke($null, $selection) -eq ('a' * 64)) -and $selection[1] -eq 'RDR2-COOP.zip') 'Legacy update selection failed.'
+    $selection = [object[]]@("$legacy`n$clean", $null)
+    Check (($select.Invoke($null, $selection) -eq ('b' * 64)) -and $selection[1] -eq 'RDR2-COOP-Players.zip') 'Player ZIP was not preferred.'
+    $selection = [object[]]@("$legacy`nbad  RDR2-COOP-Players.zip", $null)
+    ExpectFailure { $select.Invoke($null, $selection) } 'checksum'
     foreach ($type in @('CoopInstaller', 'PlayableNpcDialog', 'LmlInstallPanel')) {
         Check (!$assembly.GetType($type)) "Obsolete installer still present: $type"
     }
@@ -44,7 +53,7 @@ try {
     }
     Put "$game/scripts/RDR2Coop.ini" 'my settings'
     Check ([IO.File]::Exists("$game/RDR2Coop/RDR2Coop.dll")) 'Runtime not installed.'
-    Check ([IO.File]::Exists((Join-Path $packageDir "$picker.config"))) 'Renamed launcher config missing.'
+    Check (![IO.File]::Exists((Join-Path $packageDir "$picker.config"))) 'Unexpected legacy launcher config.'
     Check (!(Test-Path -LiteralPath (Join-Path $packageDir 'RDR2CoopCharacterPicker.exe'))) 'Old launcher unexpectedly shipped.'
     Check (!(Test-Path -LiteralPath (Join-Path $packageDir 'RDR2CoopCharacterPicker.exe.config'))) 'Old launcher config unexpectedly shipped.'
     Check ([IO.File]::Exists("$game/RDR2Coop/Voice/RDR2CoopVoice.exe")) 'Voice helper not installed.'
@@ -65,18 +74,21 @@ try {
     foreach ($file in $loaderFiles) { [IO.File]::Delete("$game/$file") }
     [IO.File]::Delete("$game/$profiles/install.xml")
     [IO.File]::Delete("$game/$profiles/metapeds.ymt")
+    Put "$game/$picker" 'old launcher'
     Put $dll 'old version'
     [IO.File]::Delete("$game/RDR2Coop/Voice/RDR2CoopVoice.exe")
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, 'bad', $version) } 'checksum'
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, $sha, '0.0.0') } 'version'
     Check ([IO.File]::ReadAllText($dll) -eq 'old version') 'Failed verification changed files.'
-    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 9 files')) 'Wrong update count.'
+    Check ([ReleaseUpdate]::Apply($game, $zip, $sha, $version).Contains('updated 10 files')) 'Wrong update count.'
     foreach ($file in @('metapeds.ymt', 'install.xml')) {
         Check ((Get-FileHash -LiteralPath "$game/$profiles/$file").Hash -eq (Get-FileHash -LiteralPath "$packageDir/$profiles/$file").Hash) "Update failed to add $file"
     }
     foreach ($file in $loaderFiles) {
         Check ((Get-FileHash -LiteralPath "$game/$file").Hash -eq (Get-FileHash -LiteralPath "$packageDir/$file").Hash) "Update failed to add $file"
     }
+    Check ((Get-FileHash -LiteralPath "$game/$picker").Hash -eq (Get-FileHash -LiteralPath "$packageDir/$picker").Hash) 'Launcher update failed.'
+    Check (![IO.File]::Exists("$game/$picker.config")) 'Update created a legacy launcher config.'
     Put "$game/lml.ini" 'custom LML'
     Put "$game/$profiles/metapeds.ymt" 'custom'
     Check ([IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi") -eq $stamp) 'Rewrote identical files.'

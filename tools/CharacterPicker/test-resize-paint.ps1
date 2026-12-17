@@ -8,6 +8,26 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ("coop-resize-" + [Guid]::NewGuid()
 
 try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $Package).Path, $root)
+    # Exercise CLR startup in a separate process, without PowerShell's runtime config.
+    $exe = Join-Path $root 'RDR2-Coop/RDR2-COOP.exe'
+    if (Test-Path -LiteralPath "$exe.config") { throw 'Unexpected launcher sidecar' }
+    $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+    try {
+        for ($i = 0; $i -lt 100; $i++) {
+            $process.Refresh()
+            if ($process.HasExited) { throw "Launcher exited during startup: $($process.ExitCode)" }
+            if ($process.MainWindowHandle -ne 0) { break }
+            Start-Sleep -Milliseconds 150
+        }
+        if ($process.MainWindowHandle -eq 0) { throw 'Launcher did not open a window' }
+        Write-Output 'Standalone launcher opened without an exe.config file.'
+    } finally {
+        if (!$process.HasExited) {
+            [void]$process.CloseMainWindow()
+            if (!$process.WaitForExit(5000)) { $process.Kill(); $process.WaitForExit() }
+        }
+        $process.Dispose()
+    }
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $root 'RDR2-Coop/RDR2-COOP.exe')))
     $getStyle = [System.Windows.Forms.Control].GetMethod('GetStyle', [Reflection.BindingFlags]'Instance,NonPublic')
     $ink = [Drawing.Color]::FromArgb(33, 24, 19)

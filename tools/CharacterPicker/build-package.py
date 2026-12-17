@@ -269,7 +269,6 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         "server/mock_server.py": ROOT / "server" / "mock_server.py",
         "server/test_mock_server.py": ROOT / "server" / "test_mock_server.py",
         "RDR2-COOP.exe": picker / "RDR2-COOP.exe",
-        "RDR2-COOP.exe.config": picker / "RDR2-COOP.exe.config",
         "README-SETTINGS.txt": TOOL / "INSTALL.txt",
         "LICENSE-FORK.txt": ROOT / "LICENSE",
         "NOTICE-FORK.txt": ROOT / "NOTICE",

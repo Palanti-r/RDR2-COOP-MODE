@@ -4,7 +4,8 @@ Unofficial Story Mode co-op for a host and up to three friends. Use separate
 backup saves. Do not use the mod in Red Dead Online.
 
 INSTALL OR UPDATE ON WINDOWS
-  Download RDR2-COOP.zip from the fork's GitHub Releases. Recent
+  Download RDR2-COOP-Players.zip from new releases. Use RDR2-COOP.zip
+  for older releases or GitHub Actions builds. Recent
   fixes may be available only under Artifacts on a successful Windows build.
   Close RDR2, back up your saves and extract the whole ZIP outside the game.
 

@@ -247,7 +247,7 @@ MANIFEST="$(pwd)/release/.stage/windows-runtime-files.txt"
 (cd "$WIN" && find RDR2Coop -type f | LC_ALL=C sort) > "$MANIFEST"
 dotnet build tools/CharacterPicker/RDR2-COOP.csproj -c Release -nologo -v q --no-incremental "-p:CoopRuntimeManifest=$MANIFEST" > /dev/null
 cp third_party/scripthook/dinput8.dll third_party/scripthook/ScriptHookRDR2.dll "$WIN/"
-cp tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe.config "$WIN/"
+cp tools/CharacterPicker/bin/Release/net48/RDR2-COOP.exe "$WIN/"
 # Match the player ZIP layout used by build-package.py.
 mkdir -p release/.stage/guest-profiles
 dotnet run --project tools/GuestProfiles -c Release -- "$(pwd)/release/.stage/guest-profiles"

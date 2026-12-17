@@ -16,7 +16,8 @@ public static class ReleaseUpdate
     const string Repo = "Palanti-r/RDR2-COOP-MODE";
     public const string Releases = "https://github.com/" + Repo + "/releases";
     const string Prefix = "RDR2-Coop/";
-    const string Package = "RDR2-COOP.zip";
+    const string PlayerPackage = "RDR2-COOP-Players.zip";
+    const string LegacyPackage = "RDR2-COOP.zip";
 
     [DataContract]
     sealed class Release
@@ -64,6 +65,22 @@ public static class ReleaseUpdate
         using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
     }
 
+    internal static string PackageChecksum(string sums, out string package)
+    {
+        // Prior releases published only the legacy archive. New releases keep
+        // that name for older launchers that require an .exe.config entry.
+        package = PlayerPackage;
+        Match Checksum(string file) => Regex.Match(sums, @"(?m)^([a-fA-F0-9]{64}) [ *]" + Regex.Escape(file) + @"\r?$");
+        var match = Checksum(package);
+        if (!match.Success && !sums.Contains(PlayerPackage))
+        {
+            package = LegacyPackage;
+            match = Checksum(package);
+        }
+        if (!match.Success) throw new InvalidDataException("The release is missing a ZIP checksum.");
+        return match.Groups[1].Value;
+    }
+
     internal static string Fetch(Version version, string destination)
     {
         string url = Releases + "/download/v" + version + "/";
@@ -71,21 +88,20 @@ public static class ReleaseUpdate
         using (var reader = new StreamReader(data))
         {
             Download(url + "SHA256SUMS.txt", data, 16384);
-            var match = Regex.Match(reader.ReadToEnd(), @"(?m)^([a-fA-F0-9]{64}) [ *]RDR2-COOP\.zip\r?$");
-            if (!match.Success) throw new InvalidDataException("The release is missing a ZIP checksum.");
+            string expected = PackageChecksum(reader.ReadToEnd(), out string package);
             using (var zip = new FileStream(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
-                Download(url + Package, zip, 256L << 20);
-                if (!Digest(zip).Equals(match.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+                Download(url + package, zip, 256L << 20);
+                if (!Digest(zip).Equals(expected, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("ZIP checksum mismatch. No files changed.");
             }
-            return match.Groups[1].Value;
+            return expected;
         }
     }
 
     static bool Managed(string name)
     {
-        if (name == "RDR2-COOP.exe" || name == "RDR2-COOP.exe.config" || name == "RDR2Coop.asi") return true;
+        if (name == "RDR2-COOP.exe" || name == "RDR2Coop.asi") return true;
         return name.StartsWith("RDR2Coop/", StringComparison.Ordinal)
             && !name.StartsWith("RDR2Coop/backup/", StringComparison.OrdinalIgnoreCase)
             && !name.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)
@@ -133,7 +149,7 @@ public static class ReleaseUpdate
                         throw new InvalidDataException("Invalid package entry: " + name);
                     entries.Add(name, entry);
                 }
-                foreach (var required in new[] { "RDR2Coop/RDR2Coop.dll", "RDR2Coop.asi", "RDR2-COOP.exe", "RDR2-COOP.exe.config" })
+                foreach (var required in new[] { "RDR2Coop/RDR2Coop.dll", "RDR2Coop.asi", "RDR2-COOP.exe" })
                     if (!entries.ContainsKey(required)) throw new InvalidDataException("Missing " + required);
 
                 if (!missingLoader.All(entries.ContainsKey)) throw new InvalidDataException("Incomplete LML package.");
