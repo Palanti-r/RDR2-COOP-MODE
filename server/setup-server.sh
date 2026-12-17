@@ -113,7 +113,13 @@ install -d -m 750 -o root -g "$USER_NAME" "$ETC"
 ( umask 027; printf '%s' "$password" > "$ETC/password" )
 chown root:"$USER_NAME" "$ETC/password"; chmod 640 "$ETC/password"
 if [ -n "$voice_args" ]; then
-  sed "s/@PORT@/$port/g; /^ExecStart=/s/$/$voice_args/; s/^MemoryMax=.*/MemoryMax=256M/; s/^TasksMax=.*/TasksMax=64/; s/^RestrictAddressFamilies=.*/RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK/" rdr2coop-relay.service > "$UNIT"
+  # Mumble requests a scheduling change when voice starts. Re-allow just this
+  # call after @resources so RestrictRealtime can deny realtime priority safely.
+  sed -e "s/@PORT@/$port/g" -e "/^ExecStart=/s/$/$voice_args/" \
+      -e 's/^MemoryMax=.*/MemoryMax=256M/' -e 's/^TasksMax=.*/TasksMax=64/' \
+      -e 's/^RestrictAddressFamilies=.*/RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK/' \
+      -e '/^SystemCallFilter=~@privileged @resources$/a\
+SystemCallFilter=sched_setscheduler' rdr2coop-relay.service > "$UNIT"
 else
   sed "s/@PORT@/$port/g" rdr2coop-relay.service > "$UNIT"
 fi

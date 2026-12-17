@@ -70,6 +70,14 @@ Use `sudo systemctl stop rdr2coop-relay` to stop
 both. Check logs with `journalctl -u rdr2coop-relay`. The update-only command
 preserves the existing unit.
 
+If Mumble exits when a player connects and the kernel reports `SIGSYS` for
+`sched_setscheduler` (syscall 144 on x86-64), rerun
+`sudo ./setup-server.sh --mumble` to regenerate the unit. This restarts the
+game relay, so wait until players disconnect. Back up any custom unit settings
+first. The managed voice unit allows this one call after the resource filter
+and keeps `RestrictRealtime=yes`. Game-only installations keep the original
+filter. Verify that TCP 64738 stays open after a player joins voice.
+
 Allow **TCP 64738** and **UDP 27460** through the VPS and provider firewalls.
 Use `--mumble-port 64739` to change the voice port, and set it on each client.
 Mumble also binds UDP on its port, so keep it distinct from the game port.
