@@ -89,6 +89,7 @@ sealed partial class ConnectionPage : FrontierPage
                 + ": " + address + ":" + port + ", " + reply.ElapsedMs + " ms, protocol " + reply.Version
                 + ", " + reply.Players + "/" + reply.Max + " players."
                 + (reply.Players == reply.Max ? " Room is full." : "")
+                + (reply.RetrySeconds > 0 ? " Login paused. Retry in " + reply.RetrySeconds + "s." : "")
                 + (reply.HasPassword ? " Password required (not checked)." : " No password advertised.");
         }
         catch (Exception ex) when (ex is ArgumentException || ex is System.Net.Sockets.SocketException || ex is TimeoutException)

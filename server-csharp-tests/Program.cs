@@ -30,6 +30,12 @@ static class Program
         Invalid("--password", "test", "--mumble-port", "1");
         Invalid("--password", "test", "--mumble", "--mumble-port", "27460");
         Invalid("--password", "test", "--mumble", "--mumble-port", "65536");
+        var limits = ServerConfig.Parse(new[] { "--password", "test", "--max-login-attempts", "3",
+            "--login-window", "60", "--login-ban-duration", "120" }).LoginLimits;
+        Check(limits.Attempts == 3 && limits.Window == 60 && limits.Ban == 120, "custom limits");
+        Invalid("--password", "test", "--max-login-attempts", "0");
+        Invalid("--password", "test", "--login-window", "86401");
+        Invalid("--password", "test", "--login-ban-duration", "bad");
         string passwordFile = Path.Combine(directory, "password.txt");
         File.WriteAllText(passwordFile, "  test-password\n");
         var c = ServerConfig.Parse(new[] { "--password-file", passwordFile, "--bind", "127.0.0.1",

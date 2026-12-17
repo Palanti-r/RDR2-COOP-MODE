@@ -127,6 +127,7 @@ static partial class NetTests
         Run("authority: a paused (silent) player never owns; a chain ending on one gives you your own area", AuthorityAway);
         Run("stalled tick: positions, snapshots, challenges and hits on us dropped; NPC hits, actions and session packets kept", StalledFilter);
         Run("relay: protocol 14 accepts current clients and rejects 13/15", RelayProtocol14);
+        Run("relay: wrong password cooldowns, expiry, reset and active players", RelayLoginLimits);
         Run("relay: a repeated Hello gets the same challenge, a later login a new one", RelayRepeatHello);
         Run("relay: Hello-only traffic (a paused game) keeps a player, 11 s of silence drops it", RelayHelloOnly);
         Run("relay: the join log names each player's mod version and build", RelayJoinLogsBuild);
@@ -3935,6 +3936,62 @@ static partial class NetTests
         nonce = First(r.Handle(old, b), PacketType.Challenge, b).Nonce;
         r.Handle(Protocol.Auth(nonce, "pw"), b);
         Check(lines.Exists(l => l.Contains("Bo joined as guest") && l.Contains("mod older than")), "an old mod is named as such: " + string.Join(" | ", lines));
+    }
+
+    static void RelayLoginLimits()
+    {
+        double now = 100;
+        var relay = new Relay("pw", () => now, null);
+        const string ip = "10.0.0.3";
+        var active = Addr(ip, 1);
+        var other = Addr(ip, 2);
+        var hello = Protocol.Hello("Guest", false);
+        Join(relay, active, "A");
+        byte[] Challenge(System.Net.IPEndPoint from) =>
+            First(relay.Handle(hello, from), PacketType.Challenge, from).Nonce;
+        string Fail(int port)
+        {
+            var from = Addr(ip, port);
+            return First(relay.Handle(Protocol.Auth(Challenge(from), "wrong"), from), PacketType.Reject, from).Reason;
+        }
+        var pending = Challenge(other);
+        for (int round = 0; round < 2; round++)
+        {
+            for (int i = 1; i <= 10; i++)
+            {
+                string reason = Fail(100 + i);
+                if (i < 5) Check(reason == "wrong password", "first four failures");
+                if (i == 5 && round == 0)
+                {
+                    var late = relay.Handle(Protocol.Auth(pending, "pw"), other);
+                    Check(First(late, PacketType.Reject, other).Reason.Contains("5s"), "pending port cannot bypass cooldown");
+                }
+                if (i >= 5 && i < 10)
+                {
+                    Check(reason.EndsWith(" 5s"), "five second pause");
+                    now += 5;
+                }
+            }
+            int duration = round == 0 ? 900 : 3600;
+            now += 0.25;
+            Check(First(relay.Handle(hello, other), PacketType.Reject, other).Reason.EndsWith(" " + duration + "s"), "rounded remaining time");
+            Check(RoomProbe.ReadReply(relay.Handle(RoomProbe.CreateQuery(), other)[0].data).RetrySeconds == duration, "launcher cooldown");
+            if (round == 0)
+            {
+                Check(First(relay.Handle(hello, active), PacketType.Welcome, active) != null, "active connection unaffected");
+                Check(Join(relay, Addr("10.0.0.4", 2), "B") != null, "different IP unaffected");
+            }
+            now += duration - 0.25;
+            relay.Expire();
+        }
+        Check(Join(relay, other, "C") != null, "lock expires without extension");
+        relay = new Relay("pw", () => now, null, loginLimits: new LoginLimits(2, 20, 45));
+        Fail(11);
+        now += 20;
+        Check(Fail(12) == "wrong password", "rolling window expires");
+        Join(relay, active, "A");
+        Check(Fail(13) == "wrong password", "success clears history");
+        Check(Fail(14).EndsWith(" 45s"), "custom ban");
     }
 
     static void RelayRepeatHello()

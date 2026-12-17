@@ -45,7 +45,7 @@ namespace RDR2Coop.Mod
 
         // null (and a note saying why) when it can't run.
         public static BuiltInServer Start(int port, string password, bool upnp, string roomName, string listServer, out string why,
-            Action<string> networkLog = null, VoiceChat voice = null)
+            Action<string> networkLog = null, VoiceChat voice = null, LoginLimits loginLimits = null)
         {
             why = null;
             Action<string> trace = networkLog == null ? null : new Action<string>(line =>
@@ -62,7 +62,7 @@ namespace RDR2Coop.Mod
             trace?.Invoke($"component=host event=bind_start port={port} upnp={(upnp ? "on" : "off")} listing={(listServer != null ? "on" : "off")}");
             try
             {
-                var host = new RelayHost(port, password, l => CoopScript.Log("server: " + l), roomName, trace);
+                var host = new RelayHost(port, password, l => CoopScript.Log("server: " + l), roomName, trace, loginLimits: loginLimits);
                 trace?.Invoke($"component=host event=bind_success port={host.Port}");
                 return new BuiltInServer(host, port, upnp, roomName, listServer, trace, voice, password);
             }

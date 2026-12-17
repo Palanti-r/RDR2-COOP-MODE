@@ -9,6 +9,7 @@ namespace RDR2Coop.Server;
 public sealed class ServerConfig
 {
     public const string DefaultRegistry = "https://rdr2coop-rooms.beese.workers.dev";
+    public RDR2Coop.Net.LoginLimits LoginLimits { get; private set; }
     public int Port { get; private set; } = 27460;
     public IPAddress Bind { get; private set; } = IPAddress.Any;
     public string Name { get; private set; } = "RDR2 Co-op server";
@@ -22,6 +23,7 @@ public sealed class ServerConfig
     public static ServerConfig Parse(string[] args)
     {
         var c = new ServerConfig();
+        int attempts = 10, window = 300, ban = 900;
         string passwordFile = null;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < args.Length; i++)
@@ -35,6 +37,14 @@ public sealed class ServerConfig
             string value = args[++i];
             switch (key)
             {
+                case "--max-login-attempts":
+                case "--login-window":
+                case "--login-ban-duration":
+                    if (!int.TryParse(value, out int number)) throw new ArgumentException("Expected integer for " + key);
+                    if (key == "--max-login-attempts") attempts = number;
+                    else if (key == "--login-window") window = number;
+                    else ban = number;
+                    break;
                 case "--mumble-port":
                     if (!int.TryParse(value, out int voicePort) || voicePort < 1 || voicePort > 65535)
                         throw new ArgumentException("Voice port must be 1..65535.");
@@ -71,6 +81,7 @@ public sealed class ServerConfig
             throw new ArgumentException("--public requires an HTTP(S) --list-server base URL.");
         if (c.StatusFile != null && string.IsNullOrWhiteSpace(c.StatusFile))
             throw new ArgumentException("Empty status-file path.");
+        c.LoginLimits = new RDR2Coop.Net.LoginLimits(attempts, window, ban);
         return c;
     }
 }

@@ -35,6 +35,7 @@ re-announces every minute and drops off a few minutes after the relay stops).
 Python 3.6+, no other dependencies; Linux, Windows or macOS. See README-SERVER.md.
 """
 import argparse
+import math
 from collections import deque
 import base64
 import contextlib
@@ -101,11 +102,26 @@ class Player:
         self.last_heard = now
 
 
+class LoginHistory:
+    def __init__(self):
+        self.times = deque()
+        self.until = self.repeat_until = 0
+
+    def trim(self, now, window):
+        while self.times and now - self.times[0] >= window:
+            self.times.popleft()
+
+
 class Relay:
     """All routing logic, with no sockets, so tests can drive it directly.
     handle() returns a list of (bytes, addr) to send."""
 
-    def __init__(self, password, clock=time.monotonic, log=print, name="RDR2 Co-op server"):
+    def __init__(self, password, clock=time.monotonic, log=print, name="RDR2 Co-op server",
+                 max_login_attempts=10, login_window=300, login_ban_duration=900):
+        self.max_login_attempts = max_login_attempts
+        self.login_window = login_window
+        self.login_ban_duration = login_ban_duration
+        self.login_history = {}
         self.key = password.encode()
         self.name = name
         self.clock = clock
@@ -136,6 +152,30 @@ class Relay:
     def reject(self, addr, reason):
         return [(header(REJECT, 0, 0) + short_string(reason.encode()), addr)]
 
+    def remaining(self, ip, now):
+        h = self.login_history.get(ip)
+        return math.ceil(h.until - now) if h and h.until > now else 0
+
+    def failed_login(self, ip, now):
+        h = self.login_history.get(ip)
+        if h is None:
+            # Keep existing restrictions and the independent Hello limiter under pressure.
+            if len(self.login_history) >= 4096:
+                return 0
+            h = self.login_history[ip] = LoginHistory()
+        h.trim(now, self.login_window)
+        h.times.append(now)
+        if len(h.times) >= self.max_login_attempts:
+            h.times.clear()
+            duration = self.login_ban_duration
+            if now < h.repeat_until:
+                duration = max(3600, duration)
+            h.until = now + duration
+            h.repeat_until = h.until + 3600
+        elif len(h.times) >= 5:
+            h.until = now + 5
+        return self.remaining(ip, now)
+
     def rate_limited(self, ip, now):
         times = self.hello_times.get(ip)
         if times is None:
@@ -155,7 +195,9 @@ class Relay:
         if len(data) > MAX_PACKET:
             return []
         if len(data) >= QUERY_SIZE and data[:4] == QUERY:
-            return [(ANSWER + struct.pack("<iBB", VERSION, len(self.players), MAX_PLAYERS) + short_string(self.name.encode()) + bytes([bool(self.key)]), addr)]
+            wait = self.remaining(addr[0], now)
+            retry = struct.pack("<I", wait) if wait else b""
+            return [(ANSWER + struct.pack("<iBB", VERSION, len(self.players), MAX_PLAYERS) + short_string(self.name.encode()) + bytes([bool(self.key)]) + retry, addr)]
         if len(data) < 7 or data[:4] != MAGIC:
             return []
         ptype, to = data[4], data[6]
@@ -194,6 +236,9 @@ class Relay:
         # Bound both the login history and the number of half-open logins.
         if self.rate_limited(addr[0], now) or (addr not in self.pending and len(self.pending) >= MAX_PENDING):
             return []
+        wait = self.remaining(addr[0], now)
+        if wait:
+            return self.reject(addr, f"Login paused. Retry in {wait}s")
         version, role = struct.unpack_from("<iB", body, 0)
         name, pos = read_string(body, 5)
         name = "".join(ch for ch in name if ch.isprintable())[:32]   # names go into logs and rosters
@@ -215,10 +260,15 @@ class Relay:
         pend = self.pending.pop(addr, None)
         if pend is None or now > pend[3] or len(body) != 32:
             return []
+        wait = self.remaining(addr[0], now)
+        if wait:
+            return self.reject(addr, f"Login paused. Retry in {wait}s")
         nonce, prefer_host, name, _, build = pend
         if not hmac.compare_digest(body, hmac.new(self.key, nonce, hashlib.sha256).digest()):
-            self.log(f"wrong password from {addr[0]}")
-            return self.reject(addr, "wrong password")
+            wait = self.failed_login(addr[0], now)
+            self.log(f"wrong password from {addr[0]}, cooldown={wait}s")
+            return self.reject(addr, f"Wrong password. Retry in {wait}s" if wait else "wrong password")
+        self.login_history.pop(addr[0], None)
         if len(self.players) >= MAX_PLAYERS:
             return self.reject(addr, "server full (4 players)")
         # The player set up as the host (prefer_host) gets the role back when it rejoins soon after being
@@ -256,6 +306,10 @@ class Relay:
         if now - self.last_sweep < 1.0:   # a flood mustn't make every packet scan everything
             return []
         self.last_sweep = now
+        for ip, h in list(self.login_history.items()):
+            h.trim(now, self.login_window)
+            if not h.times and now >= max(h.until, h.repeat_until):
+                del self.login_history[ip]
         for ip in [ip for ip, ts in self.hello_times.items() if now - ts[-1] >= 10]:
             del self.hello_times[ip]
         out = []
@@ -322,8 +376,10 @@ def voice_room(bind, port, password, game_port):
                     server.wait()
 
 
-def serve(port, password, bind="0.0.0.0", name="RDR2 Co-op server", list_server=None, status_file=None, public_ip=None, mumble_port=None):
-    relay = Relay(password, log=lambda m: print(time.strftime("%H:%M:%S"), m, flush=True), name=name)
+def serve(port, password, bind="0.0.0.0", name="RDR2 Co-op server", list_server=None, status_file=None, public_ip=None, mumble_port=None,
+          max_login_attempts=10, login_window=300, login_ban_duration=900):
+    relay = Relay(password, log=lambda m: print(time.strftime("%H:%M:%S"), m, flush=True), name=name,
+                  max_login_attempts=max_login_attempts, login_window=login_window, login_ban_duration=login_ban_duration)
     stop = threading.Event()
     if list_server:   # player counts are read without a lock: a stale count for a minute is fine
         threading.Thread(target=keep_listed, args=(list_server, name, port, relay, stop, public_ip), daemon=True).start()
@@ -426,6 +482,9 @@ def keep_listed(list_server, name, port, relay, stop, public_ip=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--max-login-attempts", type=int, default=10, help="wrong passwords per IP before lockout (default 10)")
+    ap.add_argument("--login-window", type=int, default=300, help="rolling login window in seconds (default 300)")
+    ap.add_argument("--login-ban-duration", type=int, default=900, help="first lockout in seconds (default 900)")
     ap.add_argument("--port", type=int, default=27460, help="UDP port (default 27460)")
     ap.add_argument("--bind", default="0.0.0.0", help="address to listen on (default: all)")
     ap.add_argument("--name", default="RDR2 Co-op server", help="room name in the server browser")
@@ -439,6 +498,10 @@ def main():
     g.add_argument("--password")
     g.add_argument("--password-file")
     a = ap.parse_args()
+    if not 1 <= a.max_login_attempts <= 100:
+        ap.error("--max-login-attempts must be 1..100")
+    if not 1 <= a.login_window <= 86400 or not 1 <= a.login_ban_duration <= 86400:
+        ap.error("--login-window and --login-ban-duration must be 1..86400 seconds")
     if a.mumble_port is not None and not a.mumble:
         ap.error("--mumble-port requires --mumble")
     if a.mumble:
@@ -454,7 +517,8 @@ def main():
     if a.public and not a.list_server:
         sys.exit("--public needs --list-server URL (the online room list)")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # service stop: still leave the online list
-    serve(a.port, password, a.bind, a.name, a.list_server if a.public else None, a.status_file, a.public_ip, a.mumble_port)
+    serve(a.port, password, a.bind, a.name, a.list_server if a.public else None, a.status_file, a.public_ip, a.mumble_port,
+          a.max_login_attempts, a.login_window, a.login_ban_duration)
 
 
 if __name__ == "__main__":

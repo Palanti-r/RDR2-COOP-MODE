@@ -74,6 +74,7 @@ namespace RDR2Coop.Mod
         bool _networkDebug;
         bool _preferHost;
         // Our own server's settings, kept for "Host your own game here" after joining someone else's.
+        LoginLimits _loginLimits;
         int _hostPort;
         string _hostPassword = "", _roomName = "";
         string[] _listServers = Array.Empty<string>();
@@ -208,6 +209,16 @@ namespace RDR2Coop.Mod
             _upnpOn = !ini.Get("Coop", "UPnP", "Yes").StartsWith("n", StringComparison.OrdinalIgnoreCase);
             _roomName = ini.Get("Coop", "RoomName", name + "'s game");
             bool runServer = ini.Get("Coop", "RunServer", "No").StartsWith("y", StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                _loginLimits = new LoginLimits(ini.Get("Net", "MaxLoginAttempts", 10),
+                    ini.Get("Net", "LoginWindow", 300), ini.Get("Net", "LoginBanDuration", 900));
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                Log("Invalid login limits in [Net]. Using defaults.");
+                _loginLimits = new LoginLimits();
+            }
             _hostPort = runServer ? port : ini.Get("Coop", "HostPort", ServerLink.DefaultPort);
             _hostPassword = runServer ? password : ini.Get("Coop", "HostPassword", "");
             _networkLog.Write($"component=mod event=settings role={(runServer ? "host" : "guest")} online_list={_listServers.Length > 0} registry_count={_listServers.Length} " +
@@ -579,7 +590,7 @@ namespace RDR2Coop.Mod
         BuiltInServer StartOwnServer(string password)
         {
             var b = BuiltInServer.Start(_hostPort, password, _upnpOn, _roomName, _public ? _listServers.FirstOrDefault() : null,
-                                        out string why, _networkLog.Write, _voice);
+                                        out string why, _networkLog.Write, _voice, _loginLimits);
             if (why != null) { Log(why); Say(why); }
             return b;
         }

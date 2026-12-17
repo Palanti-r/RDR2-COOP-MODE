@@ -46,11 +46,13 @@ namespace RDR2Coop.Net
         readonly Dictionary<IPAddress, List<double>> _helloTimes = new Dictionary<IPAddress, List<double>>();
         readonly Dictionary<string, double> _lastRejectionLog = new Dictionary<string, double>();
         readonly RandomNumberGenerator _rng = RandomNumberGenerator.Create();
+        readonly LoginFailures _logins;
         double _lastSweep;
         (IPAddress ip, double until) _lostHost;   // the last host dropped while preferring the role
 
-        public Relay(string password, Func<double> clock, Action<string> log, string roomName = null, Action<string> networkLog = null)
+        public Relay(string password, Func<double> clock, Action<string> log, string roomName = null, Action<string> networkLog = null, LoginLimits loginLimits = null)
         {
+            _logins = new LoginFailures(loginLimits);
             _roomName = string.IsNullOrWhiteSpace(roomName) ? "RDR2 Co-op server" : roomName;
             _key = Encoding.UTF8.GetBytes(password ?? "");
             _clock = clock;
@@ -136,7 +138,7 @@ namespace RDR2Coop.Net
             if (data == null || data.Length > Protocol.MaxDatagramBytes) return None;
             double now = _clock();
             if (data.Length >= QuerySize && data[0] == 'R' && data[1] == 'D' && data[2] == 'C' && data[3] == 'Q')
-                return new List<(byte[], IPEndPoint)> { (QueryAnswer(), addr) };
+                return new List<(byte[], IPEndPoint)> { (QueryAnswer(_logins.Remaining(addr.Address, now)), addr) };
             if (data.Length < 7 || data[0] != 'R' || data[1] != 'D' || data[2] != 'C' || data[3] != 'O')
                 return None;
             var type = (PacketType)data[4];
@@ -178,6 +180,8 @@ namespace RDR2Coop.Net
             if (data.Length < 13 || 13 + data[12] > data.Length) return None;
             // Bound both the login history and the number of half-open logins.
             if (RateLimited(addr.Address, now) || (!_pending.ContainsKey(addr) && _pending.Count >= MaxPending)) return None;
+            int wait = _logins.Remaining(addr.Address, now);
+            if (wait > 0) return Reject(addr, $"Login paused. Retry in {wait}s");
             int version = BitConverter.ToInt32(data, 7);
             byte role = data[11];
             int n = data[12];
@@ -205,16 +209,21 @@ namespace RDR2Coop.Net
             if (!_pending.TryGetValue(addr, out var pend)) return None;
             _pending.Remove(addr);
             if (now > pend.expires || data.Length != 7 + 32) return None;
+            // Other ports may have outstanding challenges when a cooldown starts.
+            int wait = _logins.Remaining(addr.Address, now);
+            if (wait > 0) return Reject(addr, $"Login paused. Retry in {wait}s");
             byte[] want;
             using (var h = new HMACSHA256(_key)) want = h.ComputeHash(pend.nonce);
             int diff = 0;   // constant time
             for (int i = 0; i < 32; i++) diff |= want[i] ^ data[7 + i];
             if (diff != 0)
             {
-                _log("wrong password from " + addr.Address);
+                wait = _logins.Failed(addr.Address, now);
+                _log($"wrong password from {addr.Address}, cooldown={wait}s");
                 LogRejection("authentication_failed", now);
-                return Reject(addr, "wrong password");
+                return Reject(addr, wait > 0 ? $"Wrong password. Retry in {wait}s" : "wrong password");
             }
+            _logins.Success(addr.Address);
             if (_players.Count >= MaxPlayers)
             {
                 LogRejection("room_full", now);
@@ -241,9 +250,10 @@ namespace RDR2Coop.Net
             return output;
         }
 
-        byte[] QueryAnswer() =>
+        byte[] QueryAnswer(int wait) =>
             Cat(new[] { (byte)'R', (byte)'D', (byte)'C', (byte)'A' }, BitConverter.GetBytes(Protocol.Version),
-                new[] { (byte)_players.Count, (byte)MaxPlayers }, ShortString(_roomName), new[] { (byte)(_key.Length == 0 ? 0 : 1) });
+                new[] { (byte)_players.Count, (byte)MaxPlayers }, ShortString(_roomName), new[] { (byte)(_key.Length == 0 ? 0 : 1) },
+                wait > 0 ? BitConverter.GetBytes(wait) : Array.Empty<byte>());
 
         byte[] Welcome(Player p)
         {
@@ -273,6 +283,7 @@ namespace RDR2Coop.Net
             double now = _clock();
             if (now - _lastSweep < 1.0) return None;   // a flood mustn't make every packet scan everything
             _lastSweep = now;
+            _logins.Expire(now);
             foreach (var ip in _helloTimes.Where(kv => kv.Value.Count == 0 || now - kv.Value[kv.Value.Count - 1] >= 10).Select(kv => kv.Key).ToList())
                 _helloTimes.Remove(ip);
             var output = new List<(byte[], IPEndPoint)>();
@@ -308,10 +319,10 @@ namespace RDR2Coop.Net
         }
 
         // Throws SocketException when the port is taken.
-        public RelayHost(int port, string password, Action<string> log, string roomName = null, Action<string> networkLog = null, IPAddress bindAddress = null)
+        public RelayHost(int port, string password, Action<string> log, string roomName = null, Action<string> networkLog = null, IPAddress bindAddress = null, LoginLimits loginLimits = null)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            _relay = new Relay(password, () => clock.Elapsed.TotalSeconds, log, roomName, networkLog);
+            _relay = new Relay(password, () => clock.Elapsed.TotalSeconds, log, roomName, networkLog, loginLimits);
             _udp = new UdpClient(new IPEndPoint(bindAddress ?? IPAddress.Any, port)) { Client = { ReceiveTimeout = 1000 } };
             ServerLink.IgnoreConnectionResets(_udp);
             Port = ((IPEndPoint)_udp.Client.LocalEndPoint).Port;

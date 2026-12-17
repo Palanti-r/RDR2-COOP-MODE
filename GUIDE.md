@@ -196,6 +196,15 @@ endpoints. The first registry is used when announcing a public hosted room.
 Use **Make primary** to change it. Delete all URLs for LAN-only discovery.
 Save settings and restart the game. Only add registry services you trust.
 
+### Wrong password or login paused
+
+After five wrong game passwords, wait five seconds before retrying. Ten
+failures in five minutes pause new joins from your IP for 15 minutes by
+default. Other players on the same connection can share this cooldown.
+Use **Connection → Test connection** to check how many seconds remain.
+The test does not check your password or consume an attempt. Hosts can
+adjust [password cooldowns](server/README-SERVER.md#password-cooldowns).
+
 ## Gameplay guide
 
 ### Voice, revive and relayed player damage

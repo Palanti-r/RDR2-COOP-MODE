@@ -15,6 +15,35 @@ save progress.
 Use protocol 14 clients and relays. Keep all clients on the same mod build
 for gameplay testing.
 
+## Password cooldowns
+
+All three game relays limit new joins by source IP. By default, the fifth
+through ninth wrong passwords in a rolling five-minute window each cause
+a five-second pause. The tenth starts a 15-minute lockout. Another full
+lockout within an hour after the first expires lasts at least one hour.
+Successful authentication clears that IP's history. Blocked retries don't
+extend the timer. Existing players stay connected.
+
+| Dedicated relay flag (Python and C#) | Built-in host key under `[Net]` | Default | Range |
+| --- | --- | --- | --- |
+| `--max-login-attempts` | `MaxLoginAttempts` | 10 | 1–100 |
+| `--login-window` | `LoginWindow` | 300 seconds | 1–86400 |
+| `--login-ban-duration` | `LoginBanDuration` | 900 seconds | 1–86400 |
+
+Allow enough time for the five-second pauses to fit within a custom window.
+For example, the default ten failures require at least 25 seconds between
+the first and last attempts. Restart the relay to apply changes.
+
+The launcher **Test connection** shows the remaining seconds at the time of
+the test. Discovery and malformed or expired replies do not count as failures.
+Only a failed password proof against a current challenge counts. Logs include
+the source IP and cooldown duration without the password.
+
+Players sharing an IP share the cooldown. The history is in memory and resets
+on restart. Each room tracks up to 4096 IPs. At capacity, new IPs retain the
+separate Hello rate limit until entries expire. UDP source IPs can be spoofed.
+Use a strong, unique room password. Mumble has separate login controls.
+
 ## Managed voice
 
 Use `--mumble` to run a private Mumble process with the relay. Without the flag
