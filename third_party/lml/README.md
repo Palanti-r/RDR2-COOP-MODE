@@ -2,12 +2,9 @@
 
 The five files in this directory are the complete LML Beta 11 runtime
 (`ModLoader/` layout) from the author's public download. The standard Windows
-ZIP places these files beside the game executable and embeds a second
-copy for the launcher's guest profile repair tool.
-
-The builder checks each file's pinned SHA-256 value against
-`tools/CharacterPicker/LmlInstaller.cs` and `tools/CharacterPicker/build-package.py`,
-and the installer verifies the archive entries again before writing anything.
+ZIP places these files beside the game executable. The builder checks their
+size and SHA-256 against the values in `tools/CharacterPicker/build-package.py`.
+The launcher validates missing loader files during updates.
 
 These third-party binaries are not covered by the project's GPL-3.0. Their
 license permits personal, non-commercial use only and prohibits copying,

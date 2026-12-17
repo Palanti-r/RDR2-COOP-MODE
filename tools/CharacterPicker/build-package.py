@@ -178,7 +178,7 @@ def local_scripthook_files(directory):
 
 
 def personal_character_inputs(directory):
-    """Add the local LML runtime to the picker and an optional original ScriptHook ZIP for manual extraction."""
+    """Use a local LML runtime in the ZIP and an optional original ScriptHook ZIP for manual extraction."""
     loader = (directory / "lml_rdr_beta_11.zip").resolve()
     if not loader.is_file():
         raise SystemExit(f"Missing personal LML archive: {loader}")
@@ -216,33 +216,23 @@ def lml_runtime_files(source=None):
     return files
 
 
-def built_in_lml_archive(output_dir, source=None):
-    """Zip the repository's pinned LML Beta 11 copy for the picker's built-in archive.
-
-    The entries use the author's ModLoader/ layout, which is what
-    LmlInstaller.OpenEntry expects from the embedded CoopLmlBeta11.zip.
-    """
-    archive = Path(output_dir) / "CoopLmlBeta11.zip"
-    with ZipFile(archive, "w", ZIP_DEFLATED) as package:
-        for name, path in lml_runtime_files(source).items():
-            package.write(path, "ModLoader/" + name)
-    return archive
+def unpack_personal_lml(archive, folder):
+    with ZipFile(archive) as package:
+        for name in LML_BETA11_FILES:
+            (folder / name).write_bytes(package.read("ModLoader/" + name))
+    return lml_runtime_files(folder)
 
 
 def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     picker_config = "Release"
-    picker_args = []
+    loader = None
     setup_files = {}
     if character_mods_dir:
         loader, setup_files = personal_character_inputs(character_mods_dir)
-        picker_config = "Personal"
-        picker_args = ["--no-incremental", f"-p:PersonalLmlArchive={loader}"]
     if scripthook_dir and dinput8:
         raise SystemExit("Use either --scripthook-dir or --dinput8, not both.")
     local_files = (local_dinput8(dinput8) if dinput8 else
                    local_scripthook_files(scripthook_dir or ROOT / "third_party" / "scripthook"))
-    # Loose files beside RDR2.exe activate the profiles on first launch.
-    local_files.update(lml_runtime_files())
     base = prepare_base()
     prepare_legacy_reference(base)
     voice = voice_files()
@@ -260,13 +250,8 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     with tempfile.TemporaryDirectory() as temporary:
         manifest = Path(temporary) / "runtime-files.txt"
         manifest.write_text("\n".join(runtime_files) + "\n", encoding="utf-8")
-        if not character_mods_dir:
-            # The standard package embeds the repository's pinned LML copy, so the
-            # launcher installs the loader together with the character profiles.
-            picker_config = "Personal"
-            picker_args.append(f"-p:PersonalLmlArchive={built_in_lml_archive(temporary)}")
         run("dotnet", "build", "tools/CharacterPicker/RDR2-COOP.csproj", "-c", picker_config,
-            f"-p:CoopRuntimeManifest={manifest}", *picker_args)
+            f"-p:CoopRuntimeManifest={manifest}")
     picker = TOOL / "bin" / picker_config / "net48"
     mod = ROOT / "src" / "bin" / "Release"
     ini = ROOT / "RDR2Coop.ini"
@@ -307,6 +292,8 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         for file in ("metapeds.ymt", "install.xml"):
             relative = "lml/RDR2CoopPlayableCharacters/" + file
             additions[relative] = staging / relative
+        # The five loose runtime files belong beside RDR2.exe, never inside the launcher.
+        additions.update(unpack_personal_lml(loader, staging) if loader else lml_runtime_files())
         pending = staging / package.name
         write_package(
             base, pending,
@@ -325,6 +312,6 @@ if __name__ == "__main__":
     hooks.add_argument("--dinput8", type=Path,
                        help="Path to the pinned dinput8 DLL for a personal-use ZIP (ScriptHookRDR2.dll still required separately)")
     parser.add_argument("--character-mods-dir", type=Path,
-                        help="Folder with the original LML Beta 11 ZIP to embed in a personal-use picker")
+                        help="Folder with the original LML Beta 11 ZIP for a personal-use player ZIP")
     args = parser.parse_args()
     build_package(args.scripthook_dir, args.character_mods_dir, args.dinput8)

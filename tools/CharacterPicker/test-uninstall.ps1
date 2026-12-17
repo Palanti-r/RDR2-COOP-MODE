@@ -26,52 +26,23 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $Package).Path, $root)
     $packageDir = Join-Path $root 'RDR2-Coop'
     [void][IO.Directory]::CreateDirectory($game)
-    [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $packageDir $picker)))
-    # The loose copy is for manual installs; the launcher must not depend on it.
-    $packageIni = Join-Path $packageDir 'scripts/RDR2Coop.ini'
-    $expectedIni = [Convert]::ToBase64String([IO.File]::ReadAllBytes($packageIni))
-    [IO.File]::Delete($packageIni)
-    $fresh = Join-Path $root 'Fresh Game'
-    Put "$fresh/RDR2.exe"
-    [void][CoopInstaller]::Install($packageDir, $fresh)
-    Check ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$fresh/scripts/RDR2Coop.ini")) -eq $expectedIni) 'Fresh install did not write the embedded default INI.'
-
-    $loaderFiles = @('lml.ini', 'ModManager.Core.dll', 'ModManager.NativeInterop.dll', 'NLog.dll', 'vfs.asi')
-    foreach ($file in $loaderFiles) {
-        $expected = (Get-FileHash -LiteralPath "$packageDir/$file").Hash
-        Check ((Get-FileHash -LiteralPath "$fresh/$file").Hash -eq $expected) "LML file missing or changed: $file"
+    $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $packageDir $picker)))
+    foreach ($type in @('CoopInstaller', 'PlayableNpcDialog', 'LmlInstallPanel')) {
+        Check (!$assembly.GetType($type)) "Obsolete installer still present: $type"
     }
-    Put "$fresh/lml.ini" 'my LML preferences'
-    Put "$fresh/NLog.dll" 'different version'
-    [void][CoopInstaller]::Install($packageDir, $fresh)
-    Check ([IO.File]::ReadAllText("$fresh/NLog.dll") -eq 'different version') 'Repair overwrote a shared DLL.'
-    [IO.File]::Delete("$fresh/vfs.asi")
-    ExpectFailure { [CoopInstaller]::Install($packageDir, $fresh) } 'NLog.dll'
-    Check (![IO.File]::Exists("$fresh/vfs.asi")) 'Mixed incompatible LML files.'
-    [IO.File]::Delete("$fresh/NLog.dll")
-    [void][CoopInstaller]::Install($packageDir, $fresh)
-    Check ([IO.File]::ReadAllText("$fresh/lml.ini") -eq 'my LML preferences') 'Repair overwrote LML preferences.'
-    Check ([IO.File]::Exists("$fresh/vfs.asi")) 'Repair did not restore LML.'
-
-    $profiles = 'lml/RDR2CoopPlayableCharacters'
-    foreach ($file in @('metapeds.ymt', 'install.xml')) {
-        $expected = (Get-FileHash -LiteralPath "$packageDir/$profiles/$file").Hash
-        Check ((Get-FileHash -LiteralPath "$fresh/$profiles/$file").Hash -eq $expected) "Missing or changed profile file: $file"
+    foreach ($resource in @('CoopPlayableCharacters.ymt', 'CoopLmlBeta11.zip')) {
+        Check ($assembly.GetManifestResourceNames() -notcontains $resource) "Duplicate launcher resource: $resource"
     }
-    Put "$fresh/$profiles/metapeds.ymt" 'custom'
-    [void][CoopInstaller]::Install($packageDir, $fresh)
-    Check ([IO.File]::ReadAllText("$fresh/$profiles/metapeds.ymt") -eq 'custom') 'Repair overwrote custom profiles.'
-
-    ExpectFailure { [CoopInstaller]::Install($packageDir, $game) } 'RDR2.exe'
     ExpectFailure { [RDR2CoopUninstall]::Remove($game, $true) } 'RDR2.exe'
     Put "$game/RDR2.exe"
-    Put "$game/scripts/RDR2Coop.ini" 'my settings'
     Put "$game/other.asi" 'unrelated mod'
-    Put "$game/RDR2Coop.asi" 'conflicting loader'
-    ExpectFailure { [CoopInstaller]::Install($packageDir, $game) } 'Different co-op file'
-    Check (!(Test-Path -LiteralPath "$game/$picker")) 'Conflict must be found before installation.'
-    [IO.File]::Delete("$game/RDR2Coop.asi")
-    [void][CoopInstaller]::Install($packageDir, $game)
+    Copy-Item -Path "$packageDir/*" -Destination $game -Recurse
+    $loaderFiles = @('lml.ini', 'ModManager.Core.dll', 'ModManager.NativeInterop.dll', 'NLog.dll', 'vfs.asi')
+    $profiles = 'lml/RDR2CoopPlayableCharacters'
+    foreach ($file in $loaderFiles + @("$profiles/metapeds.ymt", "$profiles/install.xml", "scripts/RDR2Coop.ini")) {
+        Check ((Get-Item -LiteralPath "$game/$file").Length -gt 0) "Missing or empty file: $file"
+    }
+    Put "$game/scripts/RDR2Coop.ini" 'my settings'
     Check ([IO.File]::Exists("$game/RDR2Coop/RDR2Coop.dll")) 'Runtime not installed.'
     Check ([IO.File]::Exists((Join-Path $packageDir "$picker.config"))) 'Renamed launcher config missing.'
     Check (!(Test-Path -LiteralPath (Join-Path $packageDir 'RDR2CoopCharacterPicker.exe'))) 'Old launcher unexpectedly shipped.'
@@ -80,7 +51,6 @@ try {
     Check ([IO.File]::Exists("$game/RDR2Coop/Voice/mumble-server.exe")) 'Voice server not installed.'
     Check ([IO.File]::ReadAllText("$game/scripts/RDR2Coop.ini") -eq 'my settings') 'Install overwrote settings.'
     Check ([IO.File]::ReadAllText("$game/other.asi") -eq 'unrelated mod') 'Install changed unrelated file.'
-    Check (([CoopInstaller]::Install($packageDir, $game)).Contains('Installed 0 files')) 'Retry was not idempotent.'
     # Exercise the updater against the actual Windows package and embedded runtime.
     $zip = (Resolve-Path $Package).Path
     $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
@@ -88,6 +58,10 @@ try {
     $dll = "$game/RDR2Coop/RDR2Coop.dll"
     $stamp = [IO.File]::GetLastWriteTimeUtc("$game/RDR2Coop.asi")
     # Simulate upgrading a build that only embedded the table and loader.
+    [IO.File]::Delete("$game/vfs.asi")
+    Put "$game/NLog.dll" 'different version'
+    ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, $sha, $version) } 'NLog.dll'
+    Check (![IO.File]::Exists("$game/vfs.asi")) 'Mixed incompatible LML files.'
     foreach ($file in $loaderFiles) { [IO.File]::Delete("$game/$file") }
     [IO.File]::Delete("$game/$profiles/install.xml")
     [IO.File]::Delete("$game/$profiles/metapeds.ymt")
@@ -112,16 +86,7 @@ try {
     Check ([IO.File]::ReadAllText("$game/lml.ini") -eq 'custom LML') 'Update changed LML preferences.'
     $backup = Get-ChildItem -LiteralPath "$game/RDR2Coop/backup" -Directory -Filter 'update-*' | Select-Object -First 1
     Check ([IO.File]::ReadAllText((Join-Path $backup.FullName 'previous/RDR2Coop/RDR2Coop.dll')) -eq 'old version') 'Missing rollback copy.'
-    [IO.File]::Delete("$game/scripts/RDR2Coop.ini")
-    Put "$game/RDR2Coop/RDR2Coop.ini" 'my higher-priority settings'
-    Check (([CoopInstaller]::Install($packageDir, $game)).Contains('Installed 0 files')) 'Repair ignored the active runtime INI.'
-    Check ([IO.File]::ReadAllText("$game/RDR2Coop/RDR2Coop.ini") -eq 'my higher-priority settings') 'Repair overwrote the active runtime INI.'
-    Check (!(Test-Path -LiteralPath "$game/scripts/RDR2Coop.ini")) 'Repair created a shadow INI.'
-    [IO.File]::Delete("$game/RDR2Coop/RDR2Coop.ini")
-    [void][CoopInstaller]::Install($packageDir, $game)
-    Check ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$game/scripts/RDR2Coop.ini")) -eq $expectedIni) 'Repair did not restore the embedded default INI.'
-    [IO.File]::Delete("$game/scripts/RDR2Coop.ini")
-    [IO.Directory]::Delete("$game/scripts")
+    [IO.Directory]::Move("$game/scripts", "$root/saved-scripts")
     Put "$game/RDR2Coop/backup/hostworld-joined.txt"
     ExpectFailure { [RDR2CoopUninstall]::Remove($game, $false) } 'recovery'
     Check ([IO.File]::Exists("$game/RDR2Coop.asi")) 'Recovery must be checked before removing the loader.'

@@ -67,7 +67,7 @@ the server's relay.py together with the mod.
 **What's new**
 
 - The main Windows launcher now shows the two-rider sunset icon in Explorer, on the taskbar and in its title bar. The icon is built into the EXE.
-- Install or uninstall co-op from the launcher and test UDP connectivity in Connection and review local logs in Diagnostics. The ZIP includes ScriptHook and the ASI loader.
+- Copy the contents of RDR2-Coop beside RDR2.exe. The launcher provides settings, diagnostics, updates and uninstall. The ZIP includes ScriptHook and the ASI loader.
 - Player movement preserves UDP arrival timing. Late packets cannot roll back accepted state, and overlapping world updates can complete when fragments arrive out of order. The relay uses less memory per forwarded update. The default targets are 120 Hz for players and 40 Hz for the world, with 35 ms smoothing and a 75 ms AI retask interval. Your existing settings take precedence.
 - Search multiple room registries alongside LAN games, hide duplicate rooms, and choose the primary registry for public hosting.
 - Guests can browse each supported character's native outfits using Q/E or Left/Right. The host keeps the story wardrobe. Fresh installs include LML and the guest profiles. Back up existing mods before copying the ZIP contents.

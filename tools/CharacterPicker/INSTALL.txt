@@ -6,17 +6,6 @@ is pinned separately by the package builder. The bundle includes the standard lo
 support libraries, the legacy build, and the settings app. The settings
 app uses .NET Framework 4.8.
 
-Install with the settings app
------------------------------
-Extract the full Windows ZIP outside the game. Run RDR2-COOP.exe
-from the extracted RDR2-Coop folder, choose Install co-op, select the folder
-containing RDR2.exe, and confirm. Close the game and back up saves beforehand.
-The installer copies the modern loader, runtime, launcher and missing shared
-loaders. If no active INI exists, it writes scripts/RDR2Coop.ini from the
-launcher's embedded defaults. You can edit that file through Save settings.
-The packaged loose INI is for manual installs. Existing settings are kept;
-for different co-op binaries, use the update or manual copy instructions.
-
 Copy into the game folder (manual installation)
 -----------------------------------------
 1. Close RDR2. Extract the ZIP to a temporary folder. Open its RDR2-Coop
@@ -30,7 +19,7 @@ Copy into the game folder (manual installation)
    beside RDR2.exe. The five LML files (vfs.asi, lml.ini, NLog.dll,
    ModManager.Core.dll and ModManager.NativeInterop.dll) belong there.
    Keep the lml/RDR2CoopPlayableCharacters folder intact. If you have
-   other mods, use Install co-op instead of overwriting shared files.
+   other mods, back them up and keep your working LML and custom profiles.
    For an update, back up and replace the old RDR2Coop runtime folder cleanly,
    retaining its backup subfolder. Copy scripts/RDR2Coop.ini only if it is
    missing. Keep your existing INI and RDR2Coop.character when updating.
@@ -67,19 +56,11 @@ Join as a guest in Story Mode, stand on foot in free roam, press F10 twice
 and choose a preset in the in-game Character tab. The settings EXE no
 longer changes character models.
 
-Repair guest profiles (optional)
---------------------------------
-Close RDR2. Open Diagnostics > Repair guest profiles to restore the loader
-or merge profile changes. Choose the folder containing RDR2.exe if asked.
-
-Leave All built-in guests selected and click Install. The picker writes
-the complete population table and its install.xml mapping to
-lml/RDR2CoopPlayableCharacters. On later installs it updates the selected
-guest rows and makes a backup before changing the table. Give this table
-priority if other LML mods also replace metapeds.ymt.
-
-Restart RDR2, join as a guest and press F10 twice to open the Character tab.
-To update one guest, choose that guest in the picker and click Install.
+Guest characters
+----------------
+The ZIP includes all guest profiles. If multiple mods replace metapeds.ymt,
+check the LML load order. Join as a guest and press F10 twice to open the
+Character tab. Diagnostics lists missing guest files.
 
 Use the emote wheel
 -------------------

@@ -39,7 +39,7 @@ sealed class DiagnosticsPage : FrontierPage
 
     public string GameDirectory => _gameDirectory;
 
-    public DiagnosticsPage(Action<string> selectGameFolder, Action<string> repairProfiles) : base("Diagnostics")
+    public DiagnosticsPage(Action<string> selectGameFolder) : base("Diagnostics")
     {
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, Padding = new Padding(8) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -61,13 +61,7 @@ sealed class DiagnosticsPage : FrontierPage
         _copyNetwork.Click += (_, __) => CopyText(_networkLog.Text, "Network log copied.");
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
-        var repair = new Button { Text = "Repair guest profiles…", AutoSize = true };
-        repair.Click += async (_, __) =>
-        {
-            repairProfiles(_gameDirectory);
-            if (_gameDirectory != null) await RefreshReport();
-        };
-        toolbar.Controls.AddRange(new Control[] { _refresh, _copy, repair });
+        toolbar.Controls.AddRange(new Control[] { _refresh, _copy });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Result", FillWeight = 19, MinimumWidth = 70 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "File or check", FillWeight = 47 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", FillWeight = 44 });

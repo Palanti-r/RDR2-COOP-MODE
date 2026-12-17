@@ -23,6 +23,7 @@ static class CharacterCompanionInstaller
         (Prefix + "iteminteractioninfo.meta", 554632, "c39a0fd38f957e98312c87f7705cfc5ac8615087600b7b439ed6ee11b1d19653")
     };
 
+#if !COOP_LAUNCHER
     internal static string Hash(byte[] data)
     {
         using (var sha = SHA256.Create())
@@ -131,4 +132,5 @@ static class CharacterCompanionInstaller
         }
         return path;
     }
+#endif
 }

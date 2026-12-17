@@ -55,7 +55,7 @@ try {
 
     # Exercise selection and layout on the tabs in the actual packaged launcher.
     $pickerType = $assembly.GetType('CharacterPicker', $true)
-    $picker = $pickerType.GetConstructor([type[]]@([string])).Invoke([object[]]@($null))
+    $picker = [Activator]::CreateInstance($pickerType)
     try {
         $fields = [Reflection.BindingFlags]'Instance,NonPublic'
         $tabs = $pickerType.GetField('_tabs', $fields).GetValue($picker)

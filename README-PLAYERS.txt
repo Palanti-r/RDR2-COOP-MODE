@@ -9,13 +9,12 @@ INSTALL OR UPDATE ON WINDOWS
   Close RDR2, back up your saves and extract the whole ZIP outside the game.
 
   Fresh install: copy everything inside RDR2-Coop beside RDR2.exe.
-  Already have mods? Use Install co-op from the extracted launcher to
-  protect existing loaders and settings. Back up your game folder first.
+  Already have mods? Back them up and keep existing working loaders,
+  custom profiles and settings when copying the files.
   The launcher requires .NET Framework 4.8; the standard game loader brings
   its own .NET 9 runtime. Verify ScriptHookRDR2 supports your game build.
 
-  Updating: follow README-WINDOWS.txt. The app installer will not overwrite
-  different binaries. Keep your active INI, character selection, backups and
+  Updating: follow README-WINDOWS.txt. Keep your active INI, character selection, backups and
   any newer working ScriptHook files. Use only one co-op loader. The in-game
   updater points to upstream; set [Coop] UpdateCheck=No to update this fork
   manually. For removal, close the game and use the launcher's Uninstall

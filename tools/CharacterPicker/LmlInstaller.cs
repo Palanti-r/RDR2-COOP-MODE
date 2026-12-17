@@ -38,6 +38,13 @@ static class LmlInstaller
                 throw new InvalidDataException("Different or damaged LML file: " + name + ". Back up and resolve the partial installation first.");
     }
 
+    static string Hash(Stream stream)
+    {
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+    }
+
+#if !COOP_LAUNCHER
     public static bool IsInstalled(string game) =>
         Files.All(file =>
         {
@@ -45,16 +52,7 @@ static class LmlInstaller
             return info.Exists && (file.name == "lml.ini" || info.Length > 0);
         });
 
-    const string BuiltInArchive = "CoopLmlBeta11.zip";
-    public static bool HasBuiltInArchive => typeof(LmlInstaller).Assembly.GetManifestResourceInfo(BuiltInArchive) != null;
-
-    public static void InstallBuiltIn(string game) => Install(game, null, () =>
-        typeof(LmlInstaller).Assembly.GetManifestResourceStream(BuiltInArchive)
-        ?? throw new InvalidDataException("This picker has no built-in LML archive."));
-
-    public static void Install(string game, string source) => Install(game, source, () => File.OpenRead(source));
-
-    static void Install(string game, string source, Func<Stream> openArchive)
+    public static void Install(string game, string source)
     {
         if (!File.Exists(Path.Combine(game, "RDR2.exe")))
             throw new DirectoryNotFoundException("Choose the folder containing RDR2.exe.");
@@ -76,7 +74,7 @@ static class LmlInstaller
                 }
                 else
                 {
-                    using (var stream = openArchive())
+                    using (var stream = File.OpenRead(source))
                     using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
                         InstallFiles(game, name => OpenEntry(zip, name));
                 }
@@ -91,12 +89,6 @@ static class LmlInstaller
             StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
         if (entries.Length != 1) throw new InvalidDataException("Choose the original LML Beta 11 ZIP. Expected one ModLoader/" + name + ".");
         return entries[0].Open();
-    }
-
-    static string Hash(Stream stream)
-    {
-        using (var sha = SHA256.Create())
-            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
     }
 
     static void InstallFiles(string game, Func<string, Stream> open)
@@ -142,4 +134,5 @@ static class LmlInstaller
         }
         finally { Directory.Delete(stage, true); }
     }
+#endif
 }

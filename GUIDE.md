@@ -40,7 +40,7 @@ listed with each pull request.
 Download `RDR2-COOP.zip` from [Releases](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) or the **Artifacts** section of a successful [Windows build](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml). Use the same artifact on both PCs when testing a new fix.
 
 1. Close RDR2, back up your saves and existing settings, and extract the complete ZIP outside the game.
-2. **Fresh install** — Copy the **contents** of the extracted `RDR2-Coop` folder beside `RDR2.exe`. Check that `vfs.asi` is next to the game and that `lml/RDR2CoopPlayableCharacters/` contains both `metapeds.ymt` and `install.xml`. For an already modded game, use **Install co-op…** from the extracted launcher to preserve existing loaders and settings. Check ScriptHook compatibility before starting RDR2.
+2. **Fresh install** — Copy the **contents** of the extracted `RDR2-Coop` folder beside `RDR2.exe`. Check that `vfs.asi` is next to the game and that `lml/RDR2CoopPlayableCharacters/` contains both `metapeds.ymt` and `install.xml`. If you already use mods, back up your files and keep existing working loaders, settings and custom profiles. Check ScriptHook compatibility before starting RDR2.
 3. **Update or manual install:** use the bundled `README-WINDOWS.txt`. Preserve the active INI, `RDR2Coop.character`, the runtime's `backup/` subfolder and any newer working ScriptHook files. Do not install the legacy and standard co-op loaders together.
 4. Open the installed app, configure Host or Guest and save. The ZIP includes Lenny’s Mod Loader (LML) Beta 11 and the guest profiles. Use the **Character** tab *in the game* to choose a model.
 5. Start RDR2 in Story Mode, load a save and press **F10 twice within three seconds**.

@@ -20,6 +20,7 @@ static class PlayableNpcProfiles
     internal static bool MissingFrom(Func<string, string> resolve) =>
         PackageFiles.All(name => !File.Exists(resolve(name)));
 
+#if !COOP_LAUNCHER
     const string GamePath = "update:/x64/packs/base/data/" + DataFile;
 
     const string BuiltInTable = "CoopPlayableCharacters.ymt";
@@ -220,4 +221,5 @@ static class PlayableNpcProfiles
             if (File.Exists(temporary)) File.Delete(temporary);
         }
     }
+#endif
 }

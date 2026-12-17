@@ -10,7 +10,7 @@
     <LangVersion>7.3</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <DebugType>none</DebugType>
-    <Optimize Condition="'$(Configuration)' == 'Personal'">true</Optimize>
+    <DefineConstants>$(DefineConstants);COOP_LAUNCHER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
@@ -29,8 +29,6 @@
     <EmbeddedResource Include="Launcher.ico" LogicalName="Launcher.ico" />
     <EmbeddedResource Include="../../art/fonts/Oswald.ttf" LogicalName="CoopOswald" />
     <EmbeddedResource Include="../../art/fonts/Oswald-OFL.txt" LogicalName="CoopOswaldLicense" />
-    <EmbeddedResource Include="Data/metapeds.ymt" LogicalName="CoopPlayableCharacters.ymt" />
-    <EmbeddedResource Include="$(PersonalLmlArchive)" Condition="'$(Configuration)' == 'Personal' and '$(PersonalLmlArchive)' != ''" LogicalName="CoopLmlBeta11.zip" />
     <EmbeddedResource Include="$(CoopRuntimeManifest)" Condition="'$(CoopRuntimeManifest)' != ''" LogicalName="CoopRuntimeFiles" />
     <EmbeddedResource Include="../../VERSION" LogicalName="CoopVersion" />
     <EmbeddedResource Include="../../RDR2Coop.ini" LogicalName="CoopSettings.ini" />

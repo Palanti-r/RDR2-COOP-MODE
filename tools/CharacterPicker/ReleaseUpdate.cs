@@ -100,7 +100,7 @@ public static class ReleaseUpdate
             RDR2CoopUninstall.CheckLink(dir.FullName);
         string Target(string name) => RDR2CoopUninstall.SafePath(game, name);
         if (!File.Exists(Target("RDR2.exe")) || !File.Exists(Target("RDR2Coop/RDR2Coop.dll")))
-            throw new IOException("Choose a standard co-op installation. Use Install co-op for a fresh install.");
+            throw new IOException("Choose a standard co-op installation. For a fresh install, copy the contents of RDR2-Coop beside RDR2.exe.");
         if (File.Exists(Target("RDR2Coop/backup/hostworld-joined.txt")))
             throw new IOException("Recover your host-world save in Story Mode before updating.");
         if (File.Exists(Target("scripts/RDR2Coop.dll")) || File.Exists(Target("scripts/RDR2Coop.dll.new"))

@@ -1,10 +1,8 @@
 RDR2 Co-op - Windows copy-to-game package
 =========================================
-No separate setup executable is needed. For a fresh install or to repair
-missing files, close RDR2 and open the picker in the extracted RDR2-Coop
-folder. Click Install co-op, select the folder containing RDR2.exe and
-confirm. The picker will not overwrite different co-op binaries. Use the
-manual procedure below for installation by copying files.
+Close RDR2. For a fresh install, copy the contents of the RDR2-Coop folder
+beside RDR2.exe. Start RDR2-COOP.exe to configure your connection. Back up
+existing mods before copying any files.
 
 Updates from GitHub
 -------------------
@@ -33,7 +31,7 @@ Manual installation
    beside RDR2.exe. The five LML files (vfs.asi, lml.ini, NLog.dll,
    ModManager.Core.dll and ModManager.NativeInterop.dll) belong there.
    Keep the lml/RDR2CoopPlayableCharacters folder intact. If you have
-   other mods, use Install co-op instead of overwriting shared files.
+   other mods, back them up and keep your working LML and custom profiles.
    For an update, back up and replace the old RDR2Coop runtime folder cleanly,
    retaining its backup subfolder. Copy scripts/RDR2Coop.ini only if it is
    missing. Keep your existing INI and RDR2Coop.character when updating.
@@ -44,8 +42,8 @@ Manual installation
    Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
 4. Open RDR2-COOP.exe in the game folder, choose Host or Guest
    and save. Connection > Test connection checks UDP and protocol, not the
-   room password. If any profile files are missing, use Diagnostics >
-   Repair guest profiles. Restart RDR2 after repairing the loader or profiles.
+   room password. If any profile files are missing, copy them from
+   the full package. Restart RDR2 after repairing the loader or profiles.
 5. Start Story Mode, load a save and press F10 twice.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
    forwarding if UPnP is unavailable (default 27460).
