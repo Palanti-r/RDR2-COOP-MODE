@@ -31,5 +31,9 @@ namespace RDR2Coop.Net
 
         // Text size: 0.40 up close, shrinking to 0.24 at Range.
         public static float Scale(float distance) => Math.Max(0.24f, Math.Min(0.40f, 0.42f - 0.0045f * distance));
+
+        // The distance suffix on a name (Visuals.NameDistance), formatted like the party list: "Bob   42 m".
+        public static string WithDistance(string name, float distance) =>
+            name + "   " + PartyLines.Distance(distance);
     }
 }
