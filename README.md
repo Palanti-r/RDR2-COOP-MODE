@@ -31,6 +31,15 @@ Choose **Connection → Local server — launcher**, set the room password and U
 4. **Check status** reads the service state. **Start**, **Stop** and **Restart** require confirmation and root or sudo permission. The timestamp shows the last check. SSH failures leave service status unknown. If the relay manages Mumble, stopping it also stops managed voice.
 5. **Use for game** copies only the VPS address. Enter the game UDP port and room password separately, then **Save settings**. Use **Test connection** to check UDP reachability. SSH status alone cannot tell whether players can reach the game.
 
+### Control voice hosting
+
+In **Connection → Guest → Manage a remote server**, choose a voice service and click **Check voice**. A filled square means unknown. Set **Enable voice server**, click **Apply voice** and confirm the VPS and action.
+
+- **Standalone Mumble** starts or stops `mumble-server.service` immediately. It leaves boot settings and the game relay alone. Use the separate Mumble connection settings and a trusted certificate for this service.
+- **Relay-managed Mumble** controls voice at relay startup. On existing installations, first run `sudo ./setup-server.sh --update` from the updated server directory. This restarts the relay. Applying managed changes restarts an active relay and disconnects players. A stopped relay stays stopped. Stop standalone Mumble first and ensure it will not reclaim the port at boot. Use **Use game server for voice** and **Test voice connection** to check login.
+
+For **Local server — launcher**, set **Start voice server with local relay** before starting. This mirrors the existing local hosting preference. **Join voice when connected** controls your microphone client independently.
+
 ## Voice chat
 
 Hold **T** to speak to everyone in the room, regardless of distance. Open **Session → Voice chat** in game to leave or rejoin.

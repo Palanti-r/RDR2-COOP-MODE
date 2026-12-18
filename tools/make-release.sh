@@ -116,7 +116,7 @@ one copy of the mod runs.
 EOF
 
 # Server (runs anywhere with Python 3, standard library only).
-cp server/relay.py server/setup-server.sh server/rdr2coop-relay.service server/README-SERVER.md "$SERVER/server/"
+cp server/relay.py server/voice-control.sh server/setup-server.sh server/rdr2coop-relay.service server/README-SERVER.md "$SERVER/server/"
 chmod +x "$SERVER/server/setup-server.sh" "$SERVER/server/relay.py"
 
 # Linux installer.

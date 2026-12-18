@@ -29,7 +29,18 @@ static partial class NetTests
             Check(invalid, "reject invalid SSH port");
         }
         Check(RemoteRelay.Describe(255).StartsWith("SSH failed") && RemoteRelay.Describe(21).StartsWith("Down"), "SSH failure distinct from down");
+        string Voice(RemoteRelay.Target target, RemoteRelay.Action action) =>
+            RemoteRelay.Arguments(host, "master", "22", false, action, target);
+        var standalone = RemoteRelay.Target.StandaloneVoice;
+        var managed = RemoteRelay.Target.ManagedVoice;
+        string startVoice = Voice(standalone, RemoteRelay.Action.Start);
+        Check(startVoice.Contains("sudo systemctl start mumble-server.service") && !startVoice.Contains("rdr2coop-relay"), "isolate standalone voice");
+        Check(Voice(managed, RemoteRelay.Action.Start).Contains("sudo /opt/rdr2coop/voice-control on"), "managed voice on");
+        Check(Voice(managed, RemoteRelay.Action.Stop).Contains("sudo /opt/rdr2coop/voice-control off"), "managed voice off");
+        Check(!Voice(managed, RemoteRelay.Action.Status).Contains("sudo"), "read-only voice check");
         if (!File.Exists("/bin/sh")) return;
+        Check(MockService(startVoice, "inactive") == 20, "start standalone voice");
+        Check(MockService(Voice(standalone, RemoteRelay.Action.Stop), "active") == 21, "stop standalone voice");
 
         // Exercise the real remote shell fragment with no network or access to real executables.
         foreach (string state in new[] { "active", "inactive", "failed", "activating", "not-found", "error" })

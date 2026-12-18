@@ -13,6 +13,7 @@ USER_NAME=rdr2coop
 APP=/opt/rdr2coop
 ETC=/etc/rdr2coop
 UNIT=/etc/systemd/system/rdr2coop-relay.service
+VOICE_OVERRIDE=$UNIT.d/60-rdr2coop-voice.conf
 
 die() { echo "$*" >&2; exit 1; }
 ask() { printf '%s [%s]: ' "$1" "$2" >&2; read -r a; echo "${a:-$2}"; }
@@ -49,7 +50,7 @@ case "${1:-}" in
   --uninstall)
     port=$(current_port)
     systemctl disable --now rdr2coop-relay 2>/dev/null || true
-    rm -f "$UNIT" && systemctl daemon-reload
+    rm -f "$UNIT" "$VOICE_OVERRIDE" && systemctl daemon-reload
     rm -rf "$APP" "$ETC"
     id "$USER_NAME" >/dev/null 2>&1 && userdel "$USER_NAME"
     firewall_close "$port"
@@ -58,6 +59,7 @@ case "${1:-}" in
   --update)
     [ -f "$UNIT" ] || die "Not installed yet: run sudo $0"
     install -m 644 -o root -g root relay.py "$APP/relay.py"
+    install -m 755 -o root -g root voice-control.sh "$APP/voice-control"
     systemctl restart rdr2coop-relay
     sleep 1; systemctl is-active --quiet rdr2coop-relay || die "The relay didn't start: journalctl -u rdr2coop-relay"
     echo "Updated: $(journalctl -u rdr2coop-relay -n 1 -o cat)"
@@ -76,6 +78,10 @@ if [ -z "$voice_args" ]; then
   default=n
   if grep -Eq '^ExecStart=.*[[:space:]]--mumble([[:space:]]|$)' "$UNIT" 2>/dev/null; then
     default=y
+  fi
+  if [ -f "$VOICE_OVERRIDE" ]; then
+    default=n
+    if grep -qx 'Environment=RDR2COOP_MUMBLE=on' "$VOICE_OVERRIDE"; then default=y; fi
   fi
   while :; do
     answer=$(ask "Start Mumble voice chat with the relay (port 64738)? y/n" "$default")
@@ -109,6 +115,7 @@ fi
 id "$USER_NAME" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$USER_NAME"
 install -d -m 755 -o root -g root "$APP"
 install -m 644 -o root -g root relay.py "$APP/relay.py"
+install -m 755 -o root -g root voice-control.sh "$APP/voice-control"
 install -d -m 750 -o root -g "$USER_NAME" "$ETC"
 ( umask 027; printf '%s' "$password" > "$ETC/password" )
 chown root:"$USER_NAME" "$ETC/password"; chmod 640 "$ETC/password"
@@ -123,6 +130,7 @@ SystemCallFilter=sched_setscheduler' rdr2coop-relay.service > "$UNIT"
 else
   sed "s/@PORT@/$port/g" rdr2coop-relay.service > "$UNIT"
 fi
+rm -f "$VOICE_OVERRIDE"
 systemctl daemon-reload
 systemctl enable --quiet rdr2coop-relay
 systemctl restart rdr2coop-relay

@@ -10,6 +10,67 @@ import threading
 import relay as R
 
 
+class VoiceControlTests(unittest.TestCase):
+    def test_override(self):
+        for mode, flags, expected in [
+            ("on", [], 64738), ("off", ["--mumble", "--mumble-port", "64000"], None),
+            ("on", ["--mumble", "--mumble-port", "64000"], 64000),
+            ("", ["--mumble"], 64738), ("", [], None)
+        ]:
+            with patch.dict(R.os.environ, RDR2COOP_MUMBLE=mode), \
+                    patch("sys.argv", ["relay.py", "--password", "test"] + flags), \
+                    patch("signal.signal"), patch.object(R, "serve") as serve:
+                R.main()
+                self.assertEqual(serve.call_args[0][7], expected)
+
+    @unittest.skipUnless(R.os.name == "posix", "systemd helper")
+    def test_voice_dropin(self):
+        from pathlib import Path
+        import tempfile
+        import subprocess
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(__file__).with_name("voice-control.sh").read_text()
+            script = script.replace("/etc/systemd/system/", "./").replace("/run/rdr2coop-voice.lock", "lock")
+            mock = """
+id() { echo 0; }
+command() { return 0; }
+openssl() { :; }
+sleep() { :; }
+systemctl() {
+  echo "$@" >> calls
+  case "$1" in
+    is-active) case "$3" in mumble-server.service) test -f standalone;; *) test -f active;; esac;;
+    restart) if [ -f fail ]; then rm fail; return 1; fi;;
+    show) echo '--port 27460';;
+    daemon-reload) return 0;;
+    *) exit 99;;
+  esac
+}
+"""
+            root = Path(folder)
+            helper = root / "helper.sh"
+            helper.write_text(mock + script)
+            def run(arg, expected):
+                result = subprocess.run(["sh", helper, arg], cwd=folder)
+                self.assertEqual(result.returncode, expected)
+            run("status", 31)
+            (root / "standalone").touch()
+            run("on", 33)
+            (root / "standalone").unlink()
+            run("on", 30)
+            run("status", 30)
+            self.assertNotIn("restart", (root / "calls").read_text())
+            config = root / "rdr2coop-relay.service.d/60-rdr2coop-voice.conf"
+            self.assertIn("SystemCallFilter=sched_setscheduler", config.read_text())
+            (root / "active").touch()
+            (root / "fail").touch()
+            run("off", 26)
+            run("status", 30)
+            run("off", 31)
+            run("status", 31)
+            self.assertEqual((root / "calls").read_text().count("restart rdr2coop-relay.service"), 3)
+
+
 class Clock:
     def __init__(self):
         self.t = 1000.0

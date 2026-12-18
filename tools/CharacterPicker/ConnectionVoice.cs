@@ -27,7 +27,7 @@ sealed partial class ConnectionPage
         AddRow(voice, "Custom IP or hostname", _voiceAddress);
         AddRow(voice, "Custom voice password", _voicePassword);
         AddRow(voice, "Voice port (TCP)", _voicePort);
-        AddRow(voice, "", _voiceTest);
+        AddWide(voice, new ServerButtons(_voiceTest));
         AddWide(voice, _voiceResult);
         AddNote(voice, "Use the game address and room password for managed voice. For a separate Mumble server, clear the checkbox and use an address covered by its trusted TLS certificate.");
         AddNote(voice, "The test briefly joins without a microphone. Start the server first. Hold T in game to speak.");
@@ -35,7 +35,7 @@ sealed partial class ConnectionPage
         void RefreshVoice()
         {
             _voiceAddress.Enabled = _voicePassword.Enabled = !_follow.Checked;
-            _serveVoice.Enabled = Hosting && _follow.Checked;
+            _serveVoice.Enabled = Hosting && _follow.Checked && !LocalRunning;
             _voiceResult.Text = "";
             _revision++;
         }

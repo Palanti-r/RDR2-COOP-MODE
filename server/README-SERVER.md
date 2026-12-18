@@ -68,7 +68,15 @@ with `systemctl show rdr2coop-relay -p ExecStart` after setup.
 
 Use `sudo systemctl stop rdr2coop-relay` to stop
 both. Check logs with `journalctl -u rdr2coop-relay`. The update-only command
-preserves the existing unit.
+preserves the existing unit and installs the launcher helper at
+`/opt/rdr2coop/voice-control`. Use the full updated server directory, including
+`voice-control.sh`. The launcher uses SSH and sudo to set the managed voice
+preference in `/etc/systemd/system/rdr2coop-relay.service.d/60-rdr2coop-voice.conf`.
+This overrides the original `--mumble` setting and leaves custom arguments intact.
+Reconfiguring through setup replaces this preference with the setup selection.
+Managed status describes the startup setting. Test voice login separately.
+Standalone controls only start or stop `mumble-server.service`. Never run both
+on the same port. The launcher does not change firewall rules or install Mumble.
 
 If Mumble exits when a player connects and the kernel reports `SIGSYS` for
 `sched_setscheduler` (syscall 144 on x86-64), rerun

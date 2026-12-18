@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 static class RemoteRelay
 {
     internal enum Action { Status, Start, Stop, Restart }
+    internal enum Target { Relay, StandaloneVoice, ManagedVoice }
     const string Unit = "rdr2coop-relay.service";
     const string Status =
         "case $(systemctl show -p LoadState --value " + Unit + ") in not-found) exit 24;; '') exit 25;; esac; " +
@@ -22,7 +23,7 @@ static class RemoteRelay
         return host;
     }
 
-    public static string Arguments(string host, string user, string port, bool password, Action action)
+    public static string Arguments(string host, string user, string port, bool password, Action action, Target target = Target.Relay)
     {
         ValidateHost(host);
         if (string.IsNullOrEmpty(user) || !Regex.IsMatch(user, @"\A[a-zA-Z_][a-zA-Z0-9_.-]{0,63}\z"))
@@ -39,15 +40,32 @@ static class RemoteRelay
             case Action.Restart: command = "restart"; break;
             default: throw new ArgumentOutOfRangeException(nameof(action));
         }
-        if (command.Length > 0)
-            command = "if [ $(id -u) = 0 ]; then systemctl " + command + " " + Unit +
-                "; else sudo systemctl " + command + " " + Unit + "; fi || exit 26; ";
+        string status = Status;
+        if (target == Target.ManagedVoice)
+        {
+            const string helper = "/opt/rdr2coop/voice-control";
+            string option = action == Action.Status ? "status" : action == Action.Start ? "on" :
+                action == Action.Stop ? "off" : throw new ArgumentOutOfRangeException(nameof(action));
+            string call = helper + " " + option;
+            command = "test -x " + helper + " || exit 35; " + (action == Action.Status ? call : Privileged(call));
+            status = "";
+        }
+        else
+        {
+            string unit = target == Target.StandaloneVoice ? "mumble-server.service" : Unit;
+            status = status.Replace(Unit, unit);
+            if (command.Length > 0)
+                command = Privileged("systemctl " + command + " " + unit) + " || exit 26; ";
+        }
 
         string auth = password ? "keyboard-interactive,password" : "publickey";
         return "-tt -F none -o StrictHostKeyChecking=ask -o ForwardAgent=no -o ClearAllForwardings=yes " +
             "-o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o PreferredAuthentications=" +
-            auth + " -p " + number + " -l " + user + " " + host + " \"" + command + Status + "\"";
+            auth + " -p " + number + " -l " + user + " " + host + " \"" + command + status + "\"";
     }
+
+    static string Privileged(string command) =>
+        "if [ $(id -u) = 0 ]; then " + command + "; else sudo " + command + "; fi";
 
     public static int Run(string arguments)
     {
@@ -73,6 +91,12 @@ static class RemoteRelay
             case 24: return "Service missing. Run server/setup-server.sh on the VPS.";
             case 25: return "Unknown — could not read systemd status.";
             case 26: return "Action failed. Check sudo access and the service log.";
+            case 30: return "Managed voice enabled for relay startup. Use Test voice connection to verify.";
+            case 31: return "Managed voice disabled.";
+            case 32: return "Install mumble-server and openssl on the VPS first.";
+            case 33: return "Standalone Mumble is running. Stop it before enabling managed voice.";
+            case 34: return "Relay recovery failed. Check journalctl -u rdr2coop-relay.";
+            case 35: return "Update the VPS with sudo ./setup-server.sh --update first.";
             case 255: return "SSH failed. Check address, port, host key and login.";
             default: return "Unknown — SSH closed or interrupted.";
         }
