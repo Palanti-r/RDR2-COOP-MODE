@@ -217,7 +217,13 @@ TCP port and voice password. The address must match a trusted TLS certificate.
 opening the microphone. It needs a free slot and an IP or hostname. For a local
 host, start the room in Story Mode first. Save settings and restart the game.
 
-The upper-right microphone badge shows whether voice is live, muted, connecting, offline or off. Hold **T** to speak to the voice room and release to mute. Use **U** for text
+The bottom-right microphone badge shows whether voice is live, muted, connecting, offline or off.
+While another co-op player speaks, their name and a red microphone appear
+above the badge, even outside name-tag range. Each incoming voice is leveled
+separately and plays equally in both ears at any distance. Peaks are limited
+when people talk together. Standalone Mumble users without a game player ID
+can still be heard but have no in-game name badge.
+Hold **T** to speak to the voice room and release to mute. Use **U** for text
 chat. **Session → Voice chat** joins or leaves voice; the bundled Windows
 guide covers optional Mumble setup. Voice uses a separate TCP port (64738 by
 default), not the game’s UDP port. The F5 party list, Session roster and

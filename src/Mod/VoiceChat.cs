@@ -33,7 +33,7 @@ namespace RDR2Coop.Mod
         public bool? Speaking(byte id)
         {
             if (!players.TryGetValue(id, out int? last)) return null;
-            return last.HasValue && unchecked(Environment.TickCount - last.Value) < 280;
+            return last.HasValue && unchecked((uint)(Environment.TickCount - last.Value)) < 400u;
         }
 
         void ReadStatus(string line)
@@ -216,7 +216,7 @@ namespace RDR2Coop.Mod
             }
         }
 
-        public void Tick(bool menu)
+        public void Tick(bool menu, System.Collections.Generic.List<RosterEntry> roster)
         {
             string state = client?.State;
             bool connected = state == "muted" || state == "talking" || state == "listen_only";
@@ -232,7 +232,27 @@ namespace RDR2Coop.Mod
             client?.Hold(held);
             if (!menu && !HUD.IS_PAUSE_MENU_ACTIVE() && !HUD.IS_HUD_HIDDEN()
                 && CAM.IS_SCREEN_FADED_IN() && !MissionProbe.InMissionScene && !Cutscenes.Playing)
+            {
                 DrawLocalBadge(state, held, enabled);
+                if (connected && roster != null) DrawSpeakers(roster);
+            }
+        }
+
+        // Use the room roster even when a distant player's model isn't streamed.
+        void DrawSpeakers(System.Collections.Generic.List<RosterEntry> roster)
+        {
+            float x = 1280f - 248f * (16f / 9f) / Ui.Aspect();
+            float y = 632f;
+            foreach (var player in roster)
+            {
+                if (player.Id == myId || client.Speaking(player.Id) != true) continue;
+                string label = (player.Name ?? "").Replace("~", "").Trim();
+                if (label.Length == 0) label = "Player " + player.Id;
+                if (label.Length > 16) label = label.Substring(0, 15) + "…";
+                DrawMic(x, y, 22f, true, true);
+                Ui.TextAt(label, x + 32, y + 2, 0.27f, Color.FromArgb(255, 247, 232, 199), Ui.TitleFont);
+                y -= 30f;
+            }
         }
 
         // Bottom-right HUD, with no background panel. Keep a safe margin and

@@ -116,7 +116,7 @@ namespace CoopVoice
             lock (writeLock) stream.Write(buffer.GetBuffer(), 0, length);
         }
 
-        public void Receive(Action ready, Action<Audio> play, bool stopAfterLogin = false)
+        public void Receive(Action ready, Func<Audio, bool> play, bool stopAfterLogin = false)
         {
             using var reader = new BinaryReader(stream);
             bool joined = false, pong = false;
@@ -151,8 +151,7 @@ namespace CoopVoice
                     var audio = Serializer.Deserialize<Audio>(payload);
                     if (audio.Sender != 0 && audio.Data?.Length > 0 && audio.Data.Length <= 1275)
                     {
-                        play(audio);
-                        ReportSpeaker(audio.Sender);
+                        if (play(audio)) ReportSpeaker(audio.Sender);
                     }
                 }
             }

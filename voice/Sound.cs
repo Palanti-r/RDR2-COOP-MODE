@@ -24,6 +24,7 @@ namespace CoopVoice
 
         sealed class Speaker
         {
+            public readonly SpeechLevel Level = new SpeechLevel();
             public readonly OpusDecoder Decoder = new OpusDecoder(Rate, 1);
             public readonly BufferedWaveProvider Queue;
             public readonly ISampleProvider Input;
@@ -44,11 +45,11 @@ namespace CoopVoice
 
         public void Listen()
         {
-            output.Init(mixer.ToWaveProvider16());
+            output.Init(new VoiceMix(mixer).ToWaveProvider16());
             output.Play();
         }
 
-        public void Play(Audio audio)
+        public bool Play(Audio audio)
         {
             if (!speakers.TryGetValue(audio.Sender, out var speaker))
             {
@@ -60,7 +61,7 @@ namespace CoopVoice
                     mixer.RemoveMixerInput(speakers[id].Input);
                     speakers.Remove(id);
                 }
-                if (speakers.Count >= 16) return;
+                if (speakers.Count >= 16) return false;
                 speaker = new Speaker(format);
                 speakers.Add(audio.Sender, speaker);
                 mixer.AddMixerInput(speaker.Input);
@@ -68,10 +69,12 @@ namespace CoopVoice
             speaker.Last = Environment.TickCount;
             var samples = new short[5760];
             int count = speaker.Decoder.Decode(audio.Data, 0, audio.Data.Length, samples, 0, samples.Length, false);
+            bool audible = speaker.Level.Process(samples, count);
             var pcm = new byte[count * 2];
             Buffer.BlockCopy(samples, 0, pcm, 0, pcm.Length);
             speaker.Queue.AddSamples(pcm, 0, pcm.Length);
             if (!received) { received = true; VoiceTrace.Step("audio_received"); }
+            return audible;
         }
 
         public void Talk(bool held, Func<bool> permitted)
