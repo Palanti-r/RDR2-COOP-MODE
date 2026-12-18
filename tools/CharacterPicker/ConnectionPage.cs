@@ -55,7 +55,7 @@ sealed partial class ConnectionPage : FrontierPage
         AddWide(fields, _guestGroup);
         AddWide(fields, _hostGroup);
         AddLocalServer(fields);
-        AddRow(fields, "", _test);
+        AddWide(fields, new ServerButtons(_test));
         AddWide(fields, _testResult);
         AddNote(fields, "Tests an IP/hostname and UDP port without joining or checking the password. Start the relay first. Both hosting modes test this PC.");
         _test.Click += async (_, __) => await TestConnection();

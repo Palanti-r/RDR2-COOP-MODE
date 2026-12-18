@@ -502,6 +502,13 @@ def main():
         ap.error("--max-login-attempts must be 1..100")
     if not 1 <= a.login_window <= 86400 or not 1 <= a.login_ban_duration <= 86400:
         ap.error("--login-window and --login-ban-duration must be 1..86400 seconds")
+    # The launcher's systemd drop-in overrides the installer default, including
+    # a custom voice port, without rewriting the administrator's ExecStart.
+    mode = os.environ.get("RDR2COOP_MUMBLE")
+    if mode == "on":
+        a.mumble = True
+    elif mode == "off":
+        a.mumble, a.mumble_port = False, None
     if a.mumble_port is not None and not a.mumble:
         ap.error("--mumble-port requires --mumble")
     if a.mumble:

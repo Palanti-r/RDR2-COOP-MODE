@@ -106,6 +106,25 @@ try {
         $manage.Checked = $true
         [System.Windows.Forms.Application]::DoEvents()
         if (!$remote.Visible -or $local.Visible) { throw 'Guest mode should expose SSH controls only.' }
+        $voiceOn = $connection.GetType().GetField('_voiceOn', $fields).GetValue($connection)
+        $voiceService = $connection.GetType().GetField('_voiceService', $fields).GetValue($connection)
+        $voiceOn.Checked = $true
+        $voiceService.SelectedIndex = 1
+        if ($voiceOn.CheckState -ne 'Indeterminate') { throw 'Changing service retained stale voice state.' }
+        $rows = @($remote.Controls | Where-Object { $_.GetType().Name -eq 'ServerButtons' })
+        if ($rows.Count -ne 3) { throw 'Missing server button rows.' }
+        foreach ($width in @(960, 1440, 1000)) {
+            $picker.ClientSize = [Drawing.Size]::new($width, 720)
+            [System.Windows.Forms.Application]::DoEvents()
+            foreach ($row in $rows) {
+                foreach ($button in $row.Controls) {
+                    $caption = [System.Windows.Forms.TextRenderer]::MeasureText($button.Text, $button.Font)
+                    if ($button.Width -lt ($caption.Width + 26) -or $button.Right -gt $row.Width -or $button.Bottom -gt $row.Height) {
+                        throw "Clipped server button $($button.Text) at width $width, button $($button.Bounds), row $($row.Size)"
+                    }
+                }
+            }
+        }
         $mode.SelectedIndex = 2
         [System.Windows.Forms.Application]::DoEvents()
         if ($remote.Visible -or !$local.Visible) { throw 'Launcher mode should expose local hosting only.' }
