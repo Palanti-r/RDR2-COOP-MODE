@@ -20,6 +20,7 @@ on:
       - 'tools/windows_release.py'
       - 'tools/test_windows_release.py'
       - 'tools/publish-windows-release.sh'
+      - 'tools/publish-master-build.sh'
       - 'VERSION'
   workflow_dispatch:
 
@@ -154,3 +155,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/publish-windows-release.sh
+
+  publish-master:
+    needs: [build, test-uninstall]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    concurrency:
+      group: publish-windows-master
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: RDR2-COOP.zip
+          path: release-assets
+          skip-decompress: true
+      - name: Publish tested master ZIP for the launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/publish-master-build.sh
