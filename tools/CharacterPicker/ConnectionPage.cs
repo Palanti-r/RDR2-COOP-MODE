@@ -18,8 +18,8 @@ sealed partial class ConnectionPage : FrontierPage
     readonly Button _showHostPassword = new Button { AutoSize = true, Text = "Show", AccessibleName = "Show host room password" };
 
     readonly Button _test = new FrontierButton { Text = "Test connection", AutoSize = true };
-    readonly Label _testResult = new Label { AutoSize = true, MaximumSize = new Size(720, 0) };
 
+    public ServerButtons Checks => new ServerButtons(_test, _voiceTest);
     public bool Hosting => _mode.SelectedIndex >= 1;
     public event EventHandler RoleChanged;
 
@@ -39,7 +39,7 @@ sealed partial class ConnectionPage : FrontierPage
         AddPasswordRow(guest, _guestPassword, _showGuestPassword, "guest");
         AddRow(guest, "", _guestPreferHost);
         AddNote(guest, "Leave the address blank to join from the in-game co-op menu.");
-        AddRemoteServer(guest);
+        AddRemoteServer();
         _guestGroup = Group("Guest connection", guest);
 
         var host = CreateLayout();
@@ -55,9 +55,7 @@ sealed partial class ConnectionPage : FrontierPage
         AddWide(fields, _guestGroup);
         AddWide(fields, _hostGroup);
         AddLocalServer(fields);
-        AddWide(fields, new ServerButtons(_test));
-        AddWide(fields, _testResult);
-        AddNote(fields, "Tests an IP/hostname and UDP port without joining or checking the password. Start the relay first. Both hosting modes test this PC.");
+        AddNote(fields, "Test connection checks the UDP port without joining. Start the relay first. Both hosting modes test this PC.");
         _test.Click += async (_, __) => await TestConnection();
         AddVoice(fields);
         AddNote(fields, "Save settings, then restart RDR2 to use the selected mode.");
@@ -78,17 +76,20 @@ sealed partial class ConnectionPage : FrontierPage
 
     async System.Threading.Tasks.Task TestConnection()
     {
+        int revision = _revision;
+        string result = "";
         _test.Enabled = false;
+        _test.Text = "Testing UDP…";
         try
         {
             string address = Hosting ? "127.0.0.1" : _guestServer.Text.Trim();
             int port = int.Parse(Port(Hosting ? _hostPort.Text : _guestPort.Text, "UDP port"));
             if (string.IsNullOrWhiteSpace(address))
                 throw new ArgumentException("Enter a server IP address or DNS hostname, not a room-list name.");
-            _testResult.Text = "Testing " + address + " UDP " + port + "…";
+
             var reply = await RoomProbe.CheckAsync(address, port);
-            if (IsDisposed || Disposing) return;
-            _testResult.Text = (reply.Version == WireProtocol.Version ? "Reachable" : "Protocol mismatch (expected " + WireProtocol.Version + ")")
+            if (IsDisposed || Disposing || revision != _revision) return;
+            result = (reply.Version == WireProtocol.Version ? "Reachable" : "Protocol mismatch (expected " + WireProtocol.Version + ")")
                 + ": " + address + ":" + port + ", " + reply.ElapsedMs + " ms, protocol " + reply.Version
                 + ", " + reply.Players + "/" + reply.Max + " players."
                 + (reply.Players == reply.Max ? " Room is full." : "")
@@ -97,9 +98,14 @@ sealed partial class ConnectionPage : FrontierPage
         }
         catch (Exception ex) when (ex is ArgumentException || ex is System.Net.Sockets.SocketException || ex is TimeoutException)
         {
-            if (!IsDisposed && !Disposing) _testResult.Text = "Test failed: " + ex.Message;
+            if (!IsDisposed && !Disposing) result = "Test failed: " + ex.Message;
         }
-        finally { if (!IsDisposed && !Disposing) _test.Enabled = true; }
+        finally
+        {
+            if (!IsDisposed && !Disposing) { _test.Text = "Test connection"; _test.Enabled = true; }
+        }
+        if (!IsDisposed && !Disposing && revision == _revision)
+            MessageBox.Show(FindForm(), result, "Game connection");
     }
 
     public void LoadSettings(Ini ini)

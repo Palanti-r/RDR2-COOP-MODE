@@ -115,7 +115,6 @@ namespace RDR2Coop.Mod
         int _clockHour = 13;
         readonly MissionParty _party = new MissionParty();
         readonly DownState _down = new DownState();
-        readonly LiveDebug _liveDebug = new LiveDebug();
         readonly RideDouble _ride = new RideDouble();   // sitting behind a partner on their horse
         readonly TableGames _tables = new TableGames();   // poker, blackjack...: co-op stands back while we play
         Keys _reviveKey, _travelKey, _nemesisKey;
@@ -272,13 +271,10 @@ namespace RDR2Coop.Mod
             ServerBrowser.Extras.Add(new MenuExtra(() => _voice.Label, _voice.Toggle, help: () => _voice.Help, live: true));
             ServerBrowser.Extras.Add(new MenuExtra(() => "Friendly fire: " + (Sync.FriendlyFire ? "ON" : "OFF"),
                 ToggleFriendlyFire, help: () => "Enter to switch. You and a partner can hurt each other when both have this on.", live: true));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Native Trainer / God Mode",
-                OpenNativeTrainer, MenuExtra.PlayTogether,
-                () => "Local test tools: toggle native invincibility, heal your player or disable debug actions. No direct hotkey. Requires a safe external loopback test room."));
-            ServerBrowser.Extras.Add(new MenuExtra(() => "Network log",
-                () => _browser.OpenDebug(_networkLog, () => _link == null ? "Not connected" :
-                    $"Connection: {_link.State} | Role: {(_link.IAmHost ? "Host" : "Guest")} | Ping (relay): {(_link.PingMs < 0 ? "N/A" : _link.PingMs + " ms")} | Verbose: {_networkDebug}"),
-                MenuExtra.More, () => "View network events and save a local diagnostic report."));
+            ServerBrowser.Extras.Add(new MenuExtra(
+                () => _link != null && _link.PingMs >= 0 ? $"Connection details: {_link.PingMs} ms" : "Connection details",
+                () => _browser.OpenDebug(_networkLog, SessionDetails), MenuExtra.PlayTogether,
+                () => "Check relay latency, player count and voice status. View network events or save a report.", live: true));
             _spectate.Key = _teleportKey; ServerBrowser.Extras.Add(new MenuExtra(() => _spectate.MenuLabel, () => _spectate.MenuAct(), help: () => "Watch a partner through their camera while you're down or dead."));
             ServerBrowser.Extras.Add(new MenuExtra(() => _emotes.MenuLabel(_link), () => _emotes.Open(_link), help: () => "Choose a gesture to play for your partners. Shortcut: " + Shortcut(_emotes.Key) + "."));
             // Not while we're in the host's story as a guest: our own story comes back through this version's leave.
@@ -550,7 +546,6 @@ namespace RDR2Coop.Mod
             _guestDefaultOutfit.Clear();
             _guestOutfitSelection.Clear();
             _browser?.CloseMoney();
-            _liveDebug.Release();
             PickList.Close();
             _missionBlock.Restore();
             _party.Leave();
@@ -781,7 +776,6 @@ namespace RDR2Coop.Mod
             // Never replace a custom guest's story globals with Arthur's story state.
             _hostWorld.Tick(_link, now, false, HostCharacterReady());
             NoSlowMo.Tick();
-            TickLiveDebug(now);
 #if !NET48
             EnrageGuest.Tick(_link.State == LinkState.Connected && !_link.IAmHost && _link.Roster.Count > 1, now);
 #endif
@@ -1267,56 +1261,13 @@ namespace RDR2Coop.Mod
         // A hit on one of our NPCs (when our game runs the area), or an NPC in
         // someone else's game hitting our character (EntityId 0).
         long _hitLogMs;
-        // External loopback relay only; never the built-in server or a room with ordinary peers.
-        bool DebugRoomAllowed() => _link != null && _builtIn == null && _link.IsLoopback
-            && _link.State == LinkState.Connected && _link.Roster.Any(p => p.Id == _link.MyId)
-            && _link.Roster.All(p => p.Id == _link.MyId || p.Name == "MockStatic");
 
-        bool LiveDebugSafe(Ped ped) => ped != null && ped.Exists() && !ped.IsDead && !_down.IsDown
-            && _hostWorld != null && !_hostWorld.InHostStory && !MissionProbe.StoryMission && !MissionProbe.InMissionScene
-            && !Activities.Busy && !TableGames.Busy && CAM.IS_SCREEN_FADED_IN()
-            && !HUD.IS_PAUSE_MENU_ACTIVE() && PLAYER.IS_PLAYER_CONTROL_ON(Game.Player.Handle);
-
-        void OpenNativeTrainer()
+        string SessionDetails()
         {
-            bool allowed = DebugRoomAllowed() && LiveDebugSafe(Game.Player.Character);
-            PickList.Open("Native Trainer / God Mode", new List<(string, Action)>
-            {
-                ("God mode: " + (_liveDebug.Active ? "ON" : "OFF") + " - enable for 10 minutes",
-                    () => RequestTrainerAction(TrainerAction.EnableGodMode)),
-                ("Heal local player", () => RequestTrainerAction(TrainerAction.Heal)),
-                ("Disable all debug actions", () => RequestTrainerAction(TrainerAction.DisableAll))
-            }, hint: allowed ? "Local test room only. Select an action." : "Blocked: join a safe external loopback test room.");
-        }
-
-        void RequestTrainerAction(TrainerAction action)
-        {
-            try
-            {
-                bool allowed = action == TrainerAction.DisableAll || (DebugRoomAllowed() && LiveDebugSafe(Game.Player.Character));
-                if (!_liveDebug.RequestTrainerAction(_iniPath, action, allowed))
-                {
-                    Say("Native Trainer: only available in a safe external loopback test room.");
-                    return;
-                }
-                Say(action == TrainerAction.DisableAll ? "Native Trainer: debug actions disabled."
-                    : action == TrainerAction.Heal ? "Native Trainer: heal requested."
-                    : "Native Trainer: god mode requested for 10 minutes.");
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                Log("native trainer request: " + ex.Message);
-                Say("Native Trainer: could not save the local request.");
-            }
-        }
-
-        void TickLiveDebug(long now)
-        {
-            var ped = Game.Player.Character;
-            bool safe = LiveDebugSafe(ped);
-            string session = "Connection: " + _link.State + " | Role: " + (_link.State != LinkState.Connected ? "none" : _link.IAmHost ? "host" : "guest")
-                + " | Players: " + _link.Roster.Count + "\r\nGuest model requested: " + CharacterPolicy.DisplayName(_guestCharacter);
-            _liveDebug.Tick(_iniPath, now, DebugRoomAllowed(), safe, ped, session);
+            if (_link == null || _link.State != LinkState.Connected)
+                return "Relay: " + (_link == null ? "offline" : _link.State.ToString()) + " | " + _voice.Label;
+            string ping = _link.PingMs < 0 ? "measuring" : _link.PingMs + " ms";
+            return $"{(_link.IAmHost ? "Host" : "Guest")} | {_link.Roster.Count}/4 players | Relay: {ping} | {_voice.Label}";
         }
 
         bool SatchelSafe()
@@ -1362,7 +1313,6 @@ namespace RDR2Coop.Mod
                 }
                 return;
             }
-            if (_liveDebug.Active && DebugRoomAllowed()) return;
             if (_down.IsDown || TableGames.Busy) return;
             var me = Game.Player.Character;
             if (me == null || !me.Exists() || me.IsDead) return;
@@ -1592,7 +1542,6 @@ namespace RDR2Coop.Mod
             _cutscenes.Reset("mod unloaded");
             CancelGuestModelTransition("mod_unloaded");
             ReleaseGuestModelLease("mod_unloaded");
-            _liveDebug.Release();
             _hostWorld?.OnAbort();   // never leave the player frozen behind a restore's black screen
             PickList.Close();
             foreach (var r in _remotes.Values) { r.Puppet?.Delete(); Blips.Remove(ref r.FarBlip); }

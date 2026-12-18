@@ -60,6 +60,11 @@ try {
     foreach ($file in $loaderFiles + @("$profiles/metapeds.ymt", "$profiles/install.xml", "scripts/RDR2Coop.ini")) {
         Check ((Get-Item -LiteralPath "$game/$file").Length -gt 0) "Missing or empty file: $file"
     }
+    $diagnostics = $assembly.GetType('InstallationDiagnostics', $true)
+    Put "$game/scripts/RDR2Coop.ini" "[Coop]`nRunServer=Yes`nPort=27460`nPassword=sensitive-fixture`n[Voice]`nPort=27460"
+    $report = $diagnostics.GetMethod('Check').Invoke($null, [object[]]@($game))
+    Check ($report.Findings.Path -contains 'Voice port conflict') 'Expected managed voice port conflict.'
+    Check (($report.Findings.Message -join ' ') -notmatch 'sensitive-fixture') 'Diagnostic leaked a password.'
     Put "$game/scripts/RDR2Coop.ini" 'my settings'
     Check ([IO.File]::Exists("$game/RDR2Coop/RDR2Coop.dll")) 'Runtime not installed.'
     Check (![IO.File]::Exists((Join-Path $packageDir "$picker.config"))) 'Unexpected legacy launcher config.'
@@ -86,6 +91,8 @@ try {
     Put "$game/$picker" 'old launcher'
     Put $dll 'old version'
     [IO.File]::Delete("$game/RDR2Coop/Voice/RDR2CoopVoice.exe")
+    $report = $diagnostics.GetMethod('Check').Invoke($null, [object[]]@($game))
+    Check ($report.Findings.Path -contains 'RDR2Coop/Voice/RDR2CoopVoice.exe') 'Missing voice helper undetected.'
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, 'bad', $version) } 'checksum'
     ExpectFailure { [ReleaseUpdate]::Apply($game, $zip, $sha, '0.0.0') } 'version'
     Check ([IO.File]::ReadAllText($dll) -eq 'old version') 'Failed verification changed files.'

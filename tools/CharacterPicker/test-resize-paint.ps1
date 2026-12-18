@@ -81,7 +81,10 @@ try {
         $tabs = $pickerType.GetField('_tabs', $fields).GetValue($picker)
         $help = $tabs.GetType().GetField('_help', $fields).GetValue($tabs)
         $pages = @($tabs.GetType().GetField('_buttons', $fields).GetValue($tabs).Keys)
-        if ($pages.Count -lt 12) { throw "Expected all launcher tabs, found $($pages.Count)" }
+        foreach ($title in @('Connection', 'VPS server', 'Room registries', 'Diagnostics', 'Network', 'General', 'Key bindings', 'Visuals', 'Gameplay', 'Convenience', 'Games')) {
+            if ($pages.Text -notcontains $title) { throw "Missing page $title" }
+        }
+        if ($pages.Text -contains 'God Mode / Debug' -or $pages.Text -contains 'Advanced') { throw 'Developer controls still visible.' }
         $settings = $pickerType.GetField('_settings', $fields).GetValue($picker)
         $networkRows = 0
         foreach ($page in $settings) {
@@ -99,18 +102,17 @@ try {
         $connection = $pickerType.GetField('_connection', $fields).GetValue($picker)
         $tabs.SelectedTab = $connection
         $mode = $connection.GetType().GetField('_mode', $fields).GetValue($connection)
-        $manage = $connection.GetType().GetField('_manage', $fields).GetValue($connection)
+        $checks = $pickerType.GetField('_checks', $fields).GetValue($picker)
+        $vps = $connection.RemotePage
         $remote = $connection.GetType().GetField('_remote', $fields).GetValue($connection)
         $local = $connection.GetType().GetField('_localGroup', $fields).GetValue($connection)
         $mode.SelectedIndex = 0
-        $manage.Checked = $true
+        $tabs.SelectedTab = $vps
         [System.Windows.Forms.Application]::DoEvents()
-        if (!$remote.Visible -or $local.Visible) { throw 'Guest mode should expose SSH controls only.' }
-        $voiceOn = $connection.GetType().GetField('_voiceOn', $fields).GetValue($connection)
+        if (!$remote.Visible -or $local.Visible) { throw 'VPS controls missing.' }
         $voiceService = $connection.GetType().GetField('_voiceService', $fields).GetValue($connection)
-        $voiceOn.Checked = $true
         $voiceService.SelectedIndex = 1
-        if ($voiceOn.CheckState -ne 'Indeterminate') { throw 'Changing service retained stale voice state.' }
+        if ($remote.Controls | Where-Object { $_ -is [Windows.Forms.CheckBox] }) { throw 'Obsolete VPS checkbox.' }
         $rows = @($remote.Controls | Where-Object { $_.GetType().Name -eq 'ServerButtons' })
         if ($rows.Count -ne 3) { throw 'Missing server button rows.' }
         foreach ($width in @(960, 1440, 1000)) {
@@ -125,18 +127,22 @@ try {
                 }
             }
         }
+        $tabs.SelectedTab = $connection
         $mode.SelectedIndex = 2
         [System.Windows.Forms.Application]::DoEvents()
         if ($remote.Visible -or !$local.Visible) { throw 'Launcher mode should expose local hosting only.' }
         $mode.SelectedIndex = 1
         if ($remote.Visible -or $local.Visible) { throw 'In-game hosting should hide both server panels.' }
         $mode.SelectedIndex = 0
-        $manage.Checked = $false
         foreach ($width in @(960, 1440, 1000)) {
             $picker.ClientSize = [Drawing.Size]::new($width, 720)
             foreach ($page in $pages) {
                 $tabs.SelectedTab = $page
                 [System.Windows.Forms.Application]::DoEvents()
+                if (!$checks.Visible -or $checks.Controls.Count -ne 2) { throw "Connection tests missing on $($page.Text)" }
+                foreach ($button in $checks.Controls) {
+                    if (!$button.Visible -or $button.Right -gt $checks.Width -or $button.Bottom -gt $checks.Height) { throw "Clipped test button on $($page.Text)" }
+                }
                 if (!$page.Visible -or !$help.Visible -or !$help.Text.Trim() -or $help.Text -ne $page.HelpText) {
                     throw "Missing or stale help on $($page.Text)"
                 }

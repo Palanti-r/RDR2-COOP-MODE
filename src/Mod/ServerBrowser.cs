@@ -109,7 +109,7 @@ namespace RDR2Coop.Mod
             try
             {
                 Frame(H, false);
-                Ui.TextAt("Network log", X0 + Pad, Y0 + 65f, 0.48f, Cream, Ui.TitleFont);
+                Ui.TextAt("Connection details", X0 + Pad, Y0 + 65f, 0.48f, Cream, Ui.TitleFont);
                 Ui.TextAt(_debugStatus(), X0 + Pad, Y0 + 108f, 0.32f, Text, Ui.BodyFont);
                 int end = Math.Max(0, _debugLines.Length - _debugOffset);
                 int start = Math.Max(0, end - 10);

@@ -25,7 +25,7 @@ This guide describes the fork's current development branch. [Releases](https://g
 | Remote movement | The development build smooths irregular packet arrivals and improves climb and mounted aim playback. |
 | Diagnostics | In-game Network log with relay ping, recent network events and local export; Windows essential installation checks and local network logs; no automatic diagnostic uploads. |
 | Games and communication | Chat, money gifts, poker, other table games and contests. |
-| Local test tools | Python mock relay with a stationary synthetic player and mock-host mode; restricted local God Mode / Debug controls, including **F10 > Session > Native Trainer / God Mode** (no dedicated hotkey). |
+| Local test tools | Python mock relay with a stationary synthetic player and mock-host mode. |
 
 These are features present in the source. In-game compatibility is still experimental: mission
 coverage, native inventory actions, visual rendering and model changes depend on
@@ -137,7 +137,7 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 | --- | --- |
 | Session | Host or manage the current session, mission party, emote wheel, satchel, money gifts and other session actions. |
 | Games | Find or refresh LAN and online rooms. |
-| More | Network log, version/update options and existing diagnostic settings when available. |
+| More | Version and update options when available. |
 | Visuals | Friend nicknames, distance on labels, through-walls visibility, highlight range and host mission HUD. |
 | Character | Select a supported guest character or restore the original story character. |
 
@@ -219,7 +219,7 @@ In **RDR2-COOP.exe → Connection → Voice chat**, leave **Use game server for 
 checked for a built-in host or [managed VPS](server/README-SERVER.md#managed-voice).
 To use an independent Mumble 1.5 server, clear it and enter its IP or hostname,
 TCP port and voice password. The address must match a trusted TLS certificate.
-**Test voice connection** uses the current fields and briefly joins without
+**Test voice** uses the current fields and briefly joins without
 opening the microphone. It needs a free slot and an IP or hostname. For a local
 host, start the room in Story Mode first. Save settings and restart the game.
 
@@ -478,10 +478,7 @@ HostWorld=No
 ```
 
 The mock-host mode reserves the host seat so the real game joins as a guest.
-It simulates player state, not a full story, mission or NPC world. The launcher
-**God Mode / Debug** page can request local invincibility, healing and model
-selection. Invincibility/healing are restricted to eligible external loopback
-test sessions and safe game states, not ordinary multiplayer rooms. Use
+It simulates player state only. Use
 `python3 mock_server.py --help` for model/distance/rate options.
 
 ## Troubleshooting
@@ -499,7 +496,7 @@ bath compatibility on a switched Arthur save remains under investigation.
 
 Before reproducing, select **F10 → Character → Appearance diagnostics (60 seconds)**.
 Attempt to change clothes, take a bath or visit a barber, then export
-**More → Network log**.
+**Session → Connection details**.
 The local report records actual/desired/story model hashes, clothing type
 (read-only when the known globals are verified), component count, camera,
 control, bath start/end and barber-shop/seat state. No story clothing globals
@@ -511,7 +508,7 @@ be verified in-game. Native haircut compatibility for a switched John or an
 NPC remains experimental. NPC hair is part of the model's outfit assets;
 there is no independent NPC hairstyle selector in this build.
 
-In game, open **F10 → More → Network log** to see connection status, host/guest
+In game, open **F10 → Session → Connection details** to see connection status, host/guest
 role, relay ping (when available) and recent network events. Scroll with
 Up/Down; press Enter on the debug screen to save a report beside the game,
 named `RDR2Coop.Debug_<timestamp>.log`. The Windows app's Diagnostics page

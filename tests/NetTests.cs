@@ -190,9 +190,7 @@ static partial class NetTests
         Run("installing a guest clears its animation override in both MetaPed spellings", CheckReloadGroupUpgrade);
         Run("a bulk install clears every profiled guest animation override", CheckReloadGroupAppliesToEveryGuest);
         Run("bath guard: keep model changes out of bath and exit fade", GuestBathGuardRules);
-        Run("live debug: expiring local requests and independent status", LiveDebugRequests);
         Run("character companion resources: verified import, conflicts, rollback and repeat install", CharacterCompanionTests.Run);
-        Run("native trainer: local menu actions obey safety gate and bounded leases", NativeTrainerActions);
         Run("built-in server answers padded browser queries only", BrowserQuery);
         Run("law: crime and lawmen hashes are the game's own names", LawHashes);
         Run("law: who gets charged with what", LawCharges);
@@ -2091,53 +2089,6 @@ static partial class NetTests
         Check(keyChanged == "[Convenience]\nChat=Yes\n\n[Keys]\n; Chat key\nchat =F6\nChat=F6\n", "preserve other sections, comments, spelling, and line endings");
         var parsed = Ini.Parse(keyChanged);
         Check(parsed.Get("Convenience", "Chat", "") == "Yes" && parsed.Get("Keys", "Chat", "") == "F6", "only the requested section changes");
-    }
-
-    static void NativeTrainerActions()
-    {
-        const long now = 1000000;
-        var request = new LiveDebugRequest();
-        Check(!request.TryTrainerAction(TrainerAction.EnableGodMode, now, false, out var blocked)
-            && !blocked.GodRequested(now), "blocked room cannot enable god mode");
-        Check(!request.TryTrainerAction(TrainerAction.Heal, now, false, out blocked)
-            && !blocked.HealRequested(now), "blocked room cannot heal");
-        Check(request.TryTrainerAction(TrainerAction.EnableGodMode, now, true, out var enabled)
-            && enabled.GodRequested(now) && !enabled.GodRequested(now + 600000), "ten-minute lease");
-        Check(enabled.TryTrainerAction(TrainerAction.Heal, now, true, out var healed)
-            && healed.GodUntil == enabled.GodUntil && healed.HealRequested(now)
-            && !healed.HealRequested(now + 15001), "heal preserves god lease and expires");
-        Check(healed.TryTrainerAction(TrainerAction.DisableAll, now, false, out var disabled)
-            && disabled.GodUntil == 0 && disabled.HealAt == 0, "disable always permitted");
-        Check(!request.TryTrainerAction((TrainerAction)99, now, true, out blocked), "unknown action rejected");
-    }
-
-    static void LiveDebugRequests()
-    {
-        string directory = Path.Combine(Path.GetTempPath(), "rdr2coop-debug-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        try
-        {
-            string path = Path.Combine(directory, "RDR2Coop.ini");
-            File.WriteAllText(path, "[Coop]\nName=Test\n");
-            long now = 1000000;
-            Check(!LiveDebugConfig.Read(path).GodRequested(now), "missing request defaults off");
-            LiveDebugConfig.Save(path, new LiveDebugRequest { GodUntil = now + 600000, HealAt = now });
-            var request = LiveDebugConfig.Read(path);
-            Check(request.GodRequested(now) && request.HealRequested(now), "valid request reads back");
-            Check(!request.HealRequested(now + 15001), "heal expires");
-            Check(!request.GodRequested(now + 600000), "god lease expires");
-            Check(!new LiveDebugRequest { GodUntil = now + 600001 }.GodRequested(now), "overlong lease rejected");
-            Check(!new LiveDebugRequest { HealAt = now + 1 }.HealRequested(now), "future heal rejected");
-            File.WriteAllText(LiveDebugConfig.RequestPath(path), "[Debug]\nGodUntil=invalid\nHealAt=-1\n");
-            request = LiveDebugConfig.Read(path);
-            Check(!request.GodRequested(now) && !request.HealRequested(now), "malformed request is off");
-            LiveDebugConfig.WriteStatus(path, "Test status");
-            Check(LiveDebugConfig.ReadStatus(path) == "Test status", "status is separate");
-            File.SetLastWriteTimeUtc(LiveDebugConfig.StatusPath(path), DateTime.UtcNow.AddSeconds(-10));
-            Check(LiveDebugConfig.ReadStatus(path) != "Test status", "stale status not presented as live");
-            Check(File.ReadAllText(path) == "[Coop]\nName=Test\n", "main INI is unchanged");
-        }
-        finally { Directory.Delete(directory, true); }
     }
 
     static void GuestBathGuardRules()

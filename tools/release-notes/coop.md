@@ -4,16 +4,30 @@ Servers and players must run the same protocol version; when it changes, update
 the server's relay.py together with the mod.
 
 ## Unreleased
-- Removed Debug Mode for menu shortcuts and character selection. Detailed logging is now under Network → Network Debug. Read or copy the log under Diagnostics → Network log.
-- The co-op menus and HUD always use native RDR2 fonts. The Visuals tab no longer offers a font switch, and older GameFont settings are ignored.
-- Teammate name tags can show each partner's distance from you (e.g. "Bob   42 m"), formatted like the party list. Find **Distance on labels** next to **Friend nicknames** under **F10 → Visuals**. Your existing `NameDistance` setting is preserved.
-- Teammate markers use the native radar-aware friendly style, both for nearby players and distant position markers. Full-map labels and radar-edge tracking are retained.
-- The local voice indicator now sits at the bottom-right of the gameplay HUD, with no background panel. The microphone and status label remain visible.
 
-- Download **RDR2-COOP-Players.zip** for fresh installs. Copy the contents of RDR2-Coop beside RDR2.exe. The launcher now opens without a separate config file. The ZIP includes LML, guest profiles and scripts/RDR2Coop.ini. Back up existing mods before copying.
-- Older launchers can update via the compatibility archive RDR2-COOP.zip. After upgrading from v1.0.2, run Check for updates again in the new launcher to restore missing guest files.
-- Supported NPC guests keep on-foot reload recovery after installing playable profiles. Older auto-filled lists do not disable the fallback. Arthur, both John presets and mounted reloads are unchanged.
-- The local voice indicator is now an upper-right ink-and-brass badge with clear status labels. Teammate indicators are unchanged.
+## 1.0.3 (fork release, 2026-12-18) - protocol 14
+
+[Download the Windows player ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.3/RDR2-COOP-Players.zip) · [SHA-256 checksums](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.3/SHA256SUMS.txt) · [Player guide](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.3/GUIDE.md)
+
+### Install or update
+
+Close RDR2 and back up your saves and mods. For a fresh install, extract the player ZIP and copy everything **inside RDR2-Coop** beside **RDR2.exe**. The package includes ScriptHook, LML, guest profiles and the default settings file. Keep existing custom profiles and settings. Use Story Mode only.
+
+From v1.0.2, use **Check for updates**. Reopen the new launcher and run the check again to restore missing LML and guest files. The compatibility ZIP supports older launchers. **Update from master** is optional for testing development builds. Protocol 14 is unchanged.
+
+### Launcher and hosting
+
+- **Test connection** and **Test voice** are available on every tab. The launcher has a new sunset banner, responsive buttons and a dedicated **VPS server** tab. Developer shortcuts and the trainer page have been removed.
+- **Diagnostics** checks voice components, port conflicts, incomplete updates and pending story-save recovery. Open your game folder or save a report locally.
+- **Connection → Local server** runs a relay before Story Mode starts. Check player count, get a public address and copy it for friends. Keep the launcher open. Allow UDP 27460 for the game and TCP 64738 for managed voice by default.
+- **VPS server** uses Windows OpenSSH to check, start, stop and restart a Linux relay. Use separate voice buttons for standalone Mumble or managed voice. Managed changes restart an active relay. Existing VPS installations need the updated server directory and **sudo ./setup-server.sh --update** for managed controls. [Server instructions](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.3/server/README-SERVER.md)
+
+### In game
+
+- Press **F10 twice → Session → Connection details** to view relay ping, role, players and voice status or save the network log. This replaces the God Mode menu. Verbose logging remains under **Network → Network Debug**.
+- Voice works across the room regardless of distance. See active speakers even when their characters are outside streaming range. Hold **T** to talk by default.
+- Teammate markers use radar-aware styling. Enable **Visuals → Distance on labels** to see how far away partners are. Menus and HUD use native game fonts.
+- Supported guest characters retain on-foot reload recovery with playable profiles. Mounted reloads and the story protagonists are unchanged.
 
 ## 1.0.2 (fork release, 2026-12-12) - protocol 14
 
