@@ -20,7 +20,7 @@ namespace RDR2Coop.Mod
     // A row a feature adds to the co-op menu: its label now (null = not shown) and what Enter does (the menu closes first).
     sealed class MenuExtra
     {
-        public const string PlayTogether = "Play together", More = "More", Visuals = "Visuals", Character = "Character";
+        public const string PlayTogether = "Play together", Visuals = "Visuals", Character = "Character";
         public readonly Func<string> Label;
         public readonly Action Act;
         public readonly string Section;   // the tab it's listed under
@@ -53,8 +53,6 @@ namespace RDR2Coop.Mod
         readonly Func<bool> _canHost;         // not running our own server: offer to
         readonly Func<string> _hostPassword;  // our own room's password, offered again
         readonly Func<string> _partyLabel;    // the mission party row's text, null when we don't host
-        readonly Func<string> _updateLabel;   // the update row's text, null when there is none
-        readonly Action _update;
         readonly Action _toggleParty;
         readonly Keys _closeKey;
         readonly Action<string> _networkLog;
@@ -132,13 +130,11 @@ namespace RDR2Coop.Mod
         long _keyboardSince;
 
         public ServerBrowser(string[] listServers, Func<Room, bool> isOwn, Func<bool> canHost, Func<string> hostPassword,
-                             Func<string> partyLabel, Action toggleParty, Keys closeKey, Func<string> updateLabel, Action update,
+                             Func<string> partyLabel, Action toggleParty, Keys closeKey,
                              Action<string> networkLog, Func<int> relayPingMs,
                              Func<List<RosterEntry>> sessionRoster, Func<byte> hostId, Func<byte> myId, VoiceChat voice, Func<byte, bool> needsHelp)
         {
             _partyLabel = partyLabel;
-            _updateLabel = updateLabel;
-            _update = update;
             _toggleParty = toggleParty;
             _closeKey = closeKey;
             _networkLog = networkLog;
@@ -179,10 +175,9 @@ namespace RDR2Coop.Mod
         {
             // The menu rows (decided here, on the game's thread) show at once; servers once found.
             var actions = new List<Room>();
-            if (_updateLabel() != null) actions.Add(new Room { Name = "Update", Version = Protocol.Version, Max = 4, Update = true });
             if (_partyLabel() != null) actions.Add(new Room { Name = "Mission party", Version = Protocol.Version, Max = 4, Party = true });
             if (_canHost()) actions.Add(new Room { Name = "Host your own game here", Version = Protocol.Version, Max = 4, HostHere = true });
-            foreach (var section in new[] { MenuExtra.PlayTogether, MenuExtra.More, MenuExtra.Visuals, MenuExtra.Character })   // grouped under their headings
+            foreach (var section in new[] { MenuExtra.PlayTogether, MenuExtra.Visuals, MenuExtra.Character })   // grouped under their headings
                 for (int i = 0; i < Extras.Count; i++)
                 {
                     if (Extras[i].Section != section) continue;
@@ -264,7 +259,6 @@ namespace RDR2Coop.Mod
                         extra.Act();
                         return true;
                     }
-                    if (room.Update) { _update(); return true; }
                     if (!room.HostHere && room.Version != Protocol.Version)
                     {
                         _networkLog($"component=browser event=join_blocked reason=protocol_mismatch room_protocol={room.Version}");
@@ -370,9 +364,9 @@ namespace RDR2Coop.Mod
         // The menu's tabs, left to right; each row sits in the one SectionOf names.
         // (27 Oct: no "Play together" tab: the mod's own mini-games are gone from the menu; future ones are the game's own,
         // like its poker. Rows that still say PlayTogether, the partner actions, are listed under Session.)
-        static readonly string[] Tabs = { Session, Games, MenuExtra.More, MenuExtra.Visuals, MenuExtra.Character };
+        static readonly string[] Tabs = { Session, Games, MenuExtra.Visuals, MenuExtra.Character };
 
-        static string SectionOf(Room r) => r.Update || r.Party || r.HostHere ? Session
+        static string SectionOf(Room r) => r.Party || r.HostHere ? Session
             : r.Extra >= 0 && r.Extra < Extras.Count ? (Extras[r.Extra].Section == MenuExtra.PlayTogether ? Session : Extras[r.Extra].Section) : Games;
 
         // rooms: the list the caller draws from (the server search swaps _rooms from its own thread: a list read again
@@ -567,7 +561,6 @@ namespace RDR2Coop.Mod
 
         (string title, string body) Details(Room r)
         {
-            if (r.Update) return ("Update", "Downloads the new version (only ones signed by the mod) and keeps your settings. Press Insert afterwards to load it.");
             if (r.Party) return ("Mission party", "When you start a story mission, your partners are asked to join it and come along. Only the host can switch this. Enter switches it on or off.");
             if (r.HostHere) return ("Host here", "Start your own co-op game on this PC: your story, your world. Friends join you from their co-op menu (give them the password).");
             if (r.Extra >= 0 && r.Extra < Extras.Count)
@@ -602,13 +595,12 @@ namespace RDR2Coop.Mod
 
         void Row(Room r, bool chosen, float y)
         {
-            bool off = r.Extra < 0 && !r.Update && !r.Party && !r.HostHere && (r.Version != Protocol.Version || r.Players >= r.Max);
+            bool off = r.Extra < 0 && !r.Party && !r.HostHere && (r.Version != Protocol.Version || r.Players >= r.Max);
             float x = X0 + Pad;
             if (chosen) { Ui.Box(x, y - 4f, ListW, RowH - 2f, Chosen); Ui.Box(x, y - 4f, 3f, RowH - 2f, Red); }
             var c = off ? Faint : chosen ? Cream : Text;
             x += 14f;
-            if (r.Update) Ui.TextAt(_updateLabel() ?? "Updated: press Insert to load it", x, y, 0.34f, chosen ? Cream : Red, Ui.BodyFont);
-            else if (r.Party) Ui.TextAt(_partyLabel() ?? "Mission party (host only)", x, y, 0.34f, c, Ui.BodyFont);
+            if (r.Party) Ui.TextAt(_partyLabel() ?? "Mission party (host only)", x, y, 0.34f, c, Ui.BodyFont);
             else if (r.HostHere) Ui.TextAt("Host your own game here", x, y, 0.34f, c, Ui.BodyFont);
             else if (r.Extra >= 0) Ui.TextAt(ExtraLabel(r), x, y, 0.34f, c, Ui.BodyFont);
             else

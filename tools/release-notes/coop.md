@@ -13,7 +13,7 @@ the server's relay.py together with the mod.
 
 Close RDR2 and back up your saves and mods. For a fresh install, extract the player ZIP and copy everything **inside RDR2-Coop** beside **RDR2.exe**. The package includes ScriptHook, LML, guest profiles and the default settings file. Keep existing custom profiles and settings. Use Story Mode only.
 
-From v1.0.2, use **Check for updates**. Reopen the new launcher and run the check again to restore missing LML and guest files. The compatibility ZIP supports older launchers. **Update from master** is optional for testing development builds. Protocol 14 is unchanged.
+From v1.0.2, use **Check for updates**. Reopen the new launcher and run the check again to restore missing LML and guest files. The compatibility ZIP supports older launchers. **Update from master** is optional for testing development builds. Protocol 14 is unchanged. The old in-game updater pointed at a different project and has been retired. Use the launcher for this fork.
 
 ### Launcher and hosting
 

@@ -64,7 +64,7 @@ is in voice and quiet. Players outside voice have no microphone icon.
 
 Open Connection > Voice chat. Leave "Use game server for voice" checked
 to follow the game server, including a VPS started with --mumble. Use
-the same game password and game port. Test voice connection briefly joins
+the same game password and game port. Test voice briefly joins
 without a microphone. For the test, enter a game IP or DNS hostname.
 Local mode starts Mumble with the built-in host. Allow mumble-server.exe
 through the firewall and forward TCP 64738 when automatic mapping fails.
