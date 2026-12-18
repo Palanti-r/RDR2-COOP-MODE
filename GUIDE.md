@@ -109,7 +109,6 @@ Port=27460
 Password=replace-with-a-private-password
 Public=No
 PreferHost=Yes
-UpdateCheck=No
 ```
 
 On each guest, use:
@@ -121,7 +120,6 @@ Server=192.168.1.10
 Port=27460
 Password=replace-with-a-private-password
 PreferHost=No
-UpdateCheck=No
 ```
 
 Replace the example address with the actual host's LAN IP and choose your own
@@ -137,7 +135,6 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 | --- | --- |
 | Session | Host or manage the current session, mission party, emote wheel, satchel, money gifts and other session actions. |
 | Games | Find or refresh LAN and online rooms. |
-| More | Version and update options when available. |
 | Visuals | Friend nicknames, distance on labels, through-walls visibility, highlight range and host mission HUD. |
 | Character | Select a supported guest character or restore the original story character. |
 

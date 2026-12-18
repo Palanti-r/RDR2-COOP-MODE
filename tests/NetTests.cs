@@ -4498,7 +4498,7 @@ static partial class NetTests
         Check(rooms.Count == 1 && rooms[0].Name == "Anu" && rooms[0].Version == 13, "legacy room parsed without relabeling");
         var current = RoomList.ReadRooms(new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"rooms\":[{\"name\":\"Current\",\"version\":14}]}")));
         Check(current.Count == 1 && current[0].Version == Protocol.Version, "current room advertises 14");
-        Check(rooms[0].Extra == -1 && !rooms[0].HostHere && !rooms[0].Party && !rooms[0].Update, "a plain room: Enter asks for its password");
+        Check(rooms[0].Extra == -1 && !rooms[0].HostHere && !rooms[0].Party, "a plain room: Enter asks for its password");
         Check(rooms[0].HasPassword, "legacy online room requires a password");
         var flags = System.Text.Encoding.UTF8.GetBytes("{\"rooms\":[{\"name\":\"Locked\",\"hasPassword\":true},{\"name\":\"Open\",\"hasPassword\":false}]}");
         var advertised = RoomList.ReadRooms(new System.IO.MemoryStream(flags));

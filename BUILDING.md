@@ -201,10 +201,10 @@ If publication is interrupted, use **Re-run failed jobs** on the **Build Windows
 
 ## Upstream release tools
 
-`./build.sh` produces the game files. The upstream release workflow also packages the installer, relay, and optional enRage patch. It requires the private enRage build and upstream signing key described in [tools/make-release.sh](tools/make-release.sh).
+`./build.sh` produces the game files. The Windows fork uses the launcher and ZIP releases. The upstream release workflow also packages the installer, relay, and optional enRage patch. It requires the private enRage build and upstream signing key described in [tools/make-release.sh](tools/make-release.sh).
 
 `tools/make-release.sh` builds the download zips in `release/upload`, and for the
-in-game update (src/Mod/Updater.cs) signs the two mod builds with the release key
+legacy upstream in-game updater signs the two mod builds with the release key
 (`~/.config/rdr2-coop/release-signing.pem`, or `RELEASE_KEY=`) and writes `latest.txt`.
 Put `RDR2Coop.dll` + `RDR2Coop.dll.sig` (the ScriptHookRDR2DotNet build; the name
 must not change, every older install updates from it), `RDR2Coop.net9.dll` +

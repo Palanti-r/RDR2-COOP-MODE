@@ -16,12 +16,16 @@ INSTALL OR UPDATE ON WINDOWS
   its own .NET 9 runtime. Verify ScriptHookRDR2 supports your game build.
 
   Updating: follow README-WINDOWS.txt. Keep your active INI, character selection, backups and
-  any newer working ScriptHook files. Use only one co-op loader. The in-game
-  updater points to upstream; set [Coop] UpdateCheck=No to update this fork
-  manually. For removal, close the game and use the launcher's Uninstall
+  any newer working ScriptHook files. Use Check for updates in the launcher
+  for stable versions. For removal, close the game and use the Uninstall
   co-op action; leave the shared-files removal checkbox unchecked if you use other mods.
 
 HOST OR JOIN
+  Test connection and Test voice are available on every launcher tab.
+  To run the server outside the game, choose Local server in Connection,
+  click Save and start and keep the launcher running. The VPS server tab
+  controls an existing Linux installation through Windows OpenSSH.
+
   In the installed launcher open Connection, choose Host or Guest, and save
   settings. The usual UDP port is 27460. All players should use the same
   build; any dedicated relay must speak protocol 14.
@@ -64,8 +68,8 @@ NETWORK DEFAULTS AND LOGS
   survive an update. These are pacing targets; real rates depend on FPS and
   connection quality. Published older builds may have different defaults.
 
-  Open F10 twice > More > Network log for relay ping and recent events.
-  Press Enter on the debug page to save a report beside the game. The Windows
+  Open F10 twice > Session > Connection details for relay ping and recent events.
+  Press Enter there to save a report beside the game. The Windows
   Diagnostics tab shows installation status and local connection logs.
   When reporting a problem, include build, host/guest role, LAN or relay,
   what you did, and only the relevant log lines with private details removed.

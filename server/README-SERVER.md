@@ -94,7 +94,7 @@ The helper tunnels voice through TCP. Keep the Mumble UDP port closed externally
 On every PC, open Connection, enter the VPS game IP, game port and strong room
 password, and leave **Use game server for voice** checked. The client derives
 the Mumble login and verifies the server certificate using the game password
-and game port. Click **Test voice connection** while a slot is free. For an
+and game port. Click **Test voice** while a slot is free. For an
 independent Mumble server use the custom option and a trusted certificate.
 
 The relay creates fresh private room files at startup. Normal shutdown

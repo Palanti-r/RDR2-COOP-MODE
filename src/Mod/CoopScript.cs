@@ -59,7 +59,6 @@ namespace RDR2Coop.Mod
         ServerLink _link;
         BuiltInServer _builtIn;
         ServerBrowser _browser;
-        Updater _updater;
         Keys _nameHighlightKey;
         bool _nameHighlightHeld;
         Keys _browserKey;          // None: the status key pressed twice opens the browser
@@ -259,7 +258,7 @@ namespace RDR2Coop.Mod
             _browser = new ServerBrowser(_listServers, IsOwnServer, () => _builtIn == null, () => _hostPassword,
                                          () => _link != null && _link.IAmHost ? (_party.IsHosting ? "Mission party: on (switch off)" : "Mission party: off (switch on)") : null,
                                          () => _party.Toggle(_link), _browserKey != Keys.None ? _browserKey : _statusKey,
-                                         () => _updater?.MenuLabel, () => _updater?.Begin(), _networkLog.Write,
+                                         _networkLog.Write,
                                          () => _link?.PingMs ?? -1,
                                          () => _link != null && _link.State == LinkState.Connected ? _link.Roster : null,
                                          () => _link?.HostId ?? 0, () => _link?.MyId ?? 0, _voice, NeedsHelp);
@@ -277,9 +276,6 @@ namespace RDR2Coop.Mod
                 () => "Check relay latency, player count and voice status. View network events or save a report.", live: true));
             _spectate.Key = _teleportKey; ServerBrowser.Extras.Add(new MenuExtra(() => _spectate.MenuLabel, () => _spectate.MenuAct(), help: () => "Watch a partner through their camera while you're down or dead."));
             ServerBrowser.Extras.Add(new MenuExtra(() => _emotes.MenuLabel(_link), () => _emotes.Open(_link), help: () => "Choose a gesture to play for your partners. Shortcut: " + Shortcut(_emotes.Key) + "."));
-            // Not while we're in the host's story as a guest: our own story comes back through this version's leave.
-            ServerBrowser.Extras.Add(new MenuExtra(() => _hostWorld?.InHostStory == true ? null : _updater?.SwitchLabel, () => { if (_hostWorld?.InHostStory != true) _updater?.Switch(); }, MenuExtra.More, () => _updater?.SwitchHelp));
-            ServerBrowser.Extras.Add(new MenuExtra(() => _hostWorld?.InHostStory == true ? null : _updater?.RcLabel, () => { if (_hostWorld?.InHostStory != true) _updater?.SwitchRc(); }, MenuExtra.More, () => _updater?.RcHelp));
             Contests.Register("race", () => new Race(), Races.Setup, Races.View);
             Contests.Register("hunting", () => new Hunting(), Hunts.Setup, Hunts.View);
             Contests.Register("shooting", () => new Shooting(), Shootings.Setup, Shootings.View);
@@ -300,10 +296,6 @@ namespace RDR2Coop.Mod
                 : _link.State != LinkState.Connected ? "Not connected (" + _link.State + ")"
                 : "Connected: " + _link.Roster.Count + "/4 players"
                   + "    this area: " + (_owner == 0 ? "-" : _owner == _link.MyId ? "your game" : NameTag.Clean(_link.NameOf(_owner)) + "'s game");
-            string dll = Path.Combine(BaseDirectory, "RDR2Coop.dll");   // where ScriptHookRDR2DotNet loaded us from
-            if (!File.Exists(dll)) dll = Path.Combine(BaseDirectory, "scripts", "RDR2Coop.dll");
-            _updater = new Updater(dll,
-                                   !ini.Get("Coop", "UpdateCheck", "Yes").StartsWith("n", StringComparison.OrdinalIgnoreCase));
             var to = ini.Get("Testing", "TravelTo", "-283,790,118").Split(',');
             _travelTo = to.Length == 3 && float.TryParse(to[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tx)
                 && float.TryParse(to[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ty)
@@ -736,10 +728,6 @@ namespace RDR2Coop.Mod
             string note = _builtIn?.TakeNote();
             if (note != null) Say(note);
             var meNow = Game.Player.Character;
-            if (meNow != null && meNow.Exists()) { string un = _updater?.TakeNote(); if (un != null) Say(un); }   // not over a loading screen
-            if (meNow != null && meNow.Exists() && !PickList.IsOpen && _updater?.TakeMoved() == true)   // the new loader is in place
-                PickList.Open("Co-op: restart the game", new List<(string, Action)> { ("OK, I'll restart the game", null) }, null,
-                              "Co-op moved to its new loader. Close the game and start it again (Insert isn't enough). Settings stay.", 5000);
 #if !NET48
             if (_shdnOff && meNow != null && meNow.Exists() && !PickList.IsOpen)
             {
@@ -1480,7 +1468,7 @@ namespace RDR2Coop.Mod
                                                                             + _tables.Doing(p.Id, _link.MyId, _clock.ElapsedMilliseconds)));
                 string area = _owner == 0 ? "-" : _owner == _link.MyId ? "your game" : _link.NameOf(_owner) + "'s game";
                 Say((_byNameNote != null ? _byNameNote + " | " : "") + $"Co-op {BuildInfo.Version}: {_link.State} | players: {players} | this area: {area} | NPC copies: {_mirror.Count} | {_party.Status}" +
-                    (_builtIn != null ? " | " + _builtIn.Status : "") + (_updater?.Available != null ? $" | {_updater.Available} is out: F10 twice > Update" : "") +
+                    (_builtIn != null ? " | " + _builtIn.Status : "") +
                     (_browserKey == Keys.None ? $" | {_statusKey} again: server browser" : ""));
             }
             else if (e.KeyCode == _pokerFoldKey) Say(PokerWatch.ArmFold());
@@ -1564,7 +1552,6 @@ namespace RDR2Coop.Mod
             _link?.Dispose();
             _builtIn?.Dispose();
             _networkLog?.Write("component=mod event=stop");
-            _updater?.Stop();
             AppDomain.CurrentDomain.SetData("rdr2coop.puppets", null);
             AppDomain.CurrentDomain.SetData("rdr2coop.copies", null);
         }
@@ -1688,7 +1675,7 @@ namespace RDR2Coop.Mod
             ServerBrowser.Extras.Add(new MenuExtra(
                 () => "Appearance diagnostics (60 seconds)",
                 StartAppearanceTrace, MenuExtra.Character,
-                () => "Record model, outfit components, story globals, bath and barber state for 60 seconds. Export from More / Network log."));
+                () => "Record model, outfit components, story globals, bath and barber state for 60 seconds. Export from Session / Connection details."));
             ServerBrowser.Extras.Add(new MenuExtra(
                 () => GuestListLocked ? "Arthur Morgan (host locked)" : null,
                 () => Say("Arthur Morgan is reserved for the story host."),
