@@ -89,14 +89,55 @@ public static class ReleaseUpdate
         {
             Download(url + "SHA256SUMS.txt", data, 16384);
             string expected = PackageChecksum(reader.ReadToEnd(), out string package);
-            using (var zip = new FileStream(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
-            {
-                Download(url + package, zip, 256L << 20);
-                if (!Digest(zip).Equals(expected, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("ZIP checksum mismatch. No files changed.");
-            }
-            return expected;
+            return FetchChecked(url + package, destination, expected);
         }
+    }
+
+    const string MasterUrl = Releases + "/download/master-build/";
+
+    internal sealed class MasterBuild
+    {
+        public Version Version { get; }
+        public string Commit { get; }
+        readonly string checksum;
+
+        internal MasterBuild(string manifest)
+        {
+            var fields = Regex.Match(manifest, @"\A([0-9]+\.[0-9]+\.[0-9]+) ([a-f0-9]{40}) ([a-f0-9]{64})\r?\n?\z");
+            if (!fields.Success || !System.Version.TryParse(fields.Groups[1].Value, out var version))
+                throw new InvalidDataException("Invalid GitHub master build information.");
+            Version = version;
+            Commit = fields.Groups[2].Value;
+            checksum = fields.Groups[3].Value;
+        }
+
+        internal string Fetch(string destination) =>
+            FetchChecked(MasterUrl + LegacyPackage + "?commit=" + Commit, destination, checksum);
+    }
+
+    internal static MasterBuild LatestMaster()
+    {
+        using (var data = new MemoryStream())
+        {
+            try { Download(MasterUrl + "master-build.txt", data, 512); }
+            catch (WebException ex) when ((ex.Response as HttpWebResponse)?.StatusCode == HttpStatusCode.NotFound)
+            {
+                ex.Response.Dispose();
+                throw new IOException("No tested master build is available yet. Try again later or check stable releases.");
+            }
+            using (var reader = new StreamReader(data)) return new MasterBuild(reader.ReadToEnd());
+        }
+    }
+
+    static string FetchChecked(string url, string destination, string expected)
+    {
+        using (var zip = new FileStream(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+        {
+            Download(url, zip, 256L << 20);
+            if (!Digest(zip).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("ZIP checksum mismatch. No files changed. Check for updates again.");
+        }
+        return expected;
     }
 
     static bool Managed(string name)

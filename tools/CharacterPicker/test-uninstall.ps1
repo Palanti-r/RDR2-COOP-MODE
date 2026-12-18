@@ -27,6 +27,15 @@ try {
     $packageDir = Join-Path $root 'RDR2-Coop'
     [void][IO.Directory]::CreateDirectory($game)
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $packageDir $picker)))
+    $buildType = $assembly.GetType('ReleaseUpdate+MasterBuild', $true)
+    $parse = $buildType.GetConstructor([Reflection.BindingFlags]'Instance,NonPublic', $null, [type[]]@([string]), $null)
+    $commit = 'c' * 40
+    $manifest = "1.0.2 $commit " + ('a' * 64)
+    $build = $parse.Invoke([object[]]@("$manifest`n"))
+    Check ($build.Version.ToString() -eq '1.0.2' -and $build.Commit -eq $commit) 'Master build selection failed.'
+    foreach ($invalid in @("$manifest extra", $manifest.Substring(1), $manifest.Substring(0, $manifest.Length - 1), "$manifest`n$manifest")) {
+        ExpectFailure { $parse.Invoke([object[]]@($invalid)) } 'Invalid GitHub master'
+    }
     $select = [ReleaseUpdate].GetMethod('PackageChecksum', [Reflection.BindingFlags]'Static,NonPublic')
     $legacy = ('a' * 64) + '  RDR2-COOP.zip'
     $clean = ('b' * 64) + '  RDR2-COOP-Players.zip'

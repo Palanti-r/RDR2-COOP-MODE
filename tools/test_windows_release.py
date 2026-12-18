@@ -30,6 +30,42 @@ class WindowsReleaseTests(unittest.TestCase):
         protocol.parent.mkdir(parents=True)
         protocol.write_text("public const int Version = 14;")
 
+    def test_master_channel(self):
+        sha = "a" * 40
+        folder = Path("release-assets")
+        folder.mkdir()
+        package = folder / "RDR2-COOP.zip"
+        with ZipFile(package, "w") as archive:
+            archive.writestr("RDR2-Coop/VERSION.txt", "1.0.0\n")
+        digest = hashlib.sha256(package.read_bytes()).hexdigest()
+        gh = self.root / "gh"
+        gh.write_text("""#!/bin/bash
+case "$1 $2" in
+    'api '*) echo "$TIP" ;;
+    'release view') [ -n "$STATE" ] || exit 1; echo "$STATE" ;;
+    *) echo "$@" >> calls ;;
+esac
+""")
+        gh.chmod(0o755)
+
+        def publish(state, tip=sha, success=True):
+            calls = folder / "calls"
+            calls.write_text("")
+            env = dict(os.environ, GITHUB_SHA=sha, GITHUB_REPOSITORY="test/repo",
+                       PATH=f"{self.root}:{os.environ['PATH']}", STATE=state, TIP=tip)
+            result = subprocess.run(["bash", TOOLS / "publish-master-build.sh"], env=env, capture_output=True)
+            self.assertEqual(result.returncode == 0, success, result.stderr)
+            return calls.read_text()
+
+        self.assertIn("--prerelease --latest=false", publish(""))
+        self.assertEqual((folder / "master-build.txt").read_text(), f"1.0.0 {sha} {digest}\n")
+        calls = publish("true,false")
+        self.assertLess(calls.index("upload master-build RDR2-COOP.zip"), calls.index("upload master-build master-build.txt"))
+        self.assertEqual(publish("true,false", tip="b" * 40), "")
+        self.assertEqual(publish("false,false", success=False), "")
+        release.VERSION.write_text("1.0.1")
+        self.assertEqual(publish("true,false", success=False), "")
+
     def test_successive_release_prs(self):
         for old, new in (("1.0.0", "1.0.1"), ("1.0.1", "1.0.2")):
             release.prepare(new, "Update the launcher." if new == "1.0.2" else "")

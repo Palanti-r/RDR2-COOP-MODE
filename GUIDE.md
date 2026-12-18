@@ -70,6 +70,10 @@ They are not necessarily equivalent to the fork's current source version.
 
 ## Launcher updates
 
+**Update from master** downloads the latest tested Windows development build from GitHub. It works even when the version number has not changed. Check the commit shown before confirming. To get the button for the first time, download [the master ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/master-build/RDR2-COOP.zip), extract it outside the game and run its launcher. Stop any local relay first. The update checks the ZIP against the SHA-256 for the selected commit. If publication is in progress, retry in a few minutes.
+
+**Check for updates** follows stable releases. Repairing from stable can replace development changes when both builds use the same version number.
+
 New launchers prefer `RDR2-COOP-Players.zip` and check its SHA-256 before replacing files. The launcher runs without a separate `.exe.config` file. Older updaters still download `RDR2-COOP.zip`, a compatibility copy with the .NET startup file they require. When upgrading from v1.0.2, reopen the updated launcher and check for updates again to restore any missing LML files and guest profiles. Existing settings remain in `scripts/RDR2Coop.ini`.
 
 1. Close RDR2 and save pending settings. Open **RDR2-COOP.exe → Check for updates**. If your old launcher lacks the button, [download the latest ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/latest/download/RDR2-COOP.zip), extract it outside the game and use the new launcher.
