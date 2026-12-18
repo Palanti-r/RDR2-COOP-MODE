@@ -28,13 +28,6 @@ sealed partial class ConnectionPage
     {
         var panel = CreateLayout();
         AddWide(panel, _localStatus);
-        var voice = new CheckBox { Text = "Start voice server with local relay", AutoSize = true };
-        voice.CheckedChanged += (_, __) => _serveVoice.Checked = voice.Checked;
-        _serveVoice.CheckedChanged += (_, __) => voice.Checked = _serveVoice.Checked;
-        _serveVoice.EnabledChanged += (_, __) => voice.Enabled = _serveVoice.Enabled;
-        voice.Checked = _serveVoice.Checked;
-        voice.Enabled = _serveVoice.Enabled;
-        AddWide(panel, voice);
         AddWide(panel, new ServerButtons(_localToggle, _lookup, _copy));
         AddRow(panel, "Friends join", _endpoint);
         AddWide(panel, _localNote);

@@ -131,6 +131,19 @@ static class InstallationDiagnostics
         {
             foreach (string file in StandardFiles) Require(directory, file, findings);
             CheckRuntime(directory, findings);
+            foreach (string file in new[] { "RDR2CoopVoice.exe", "RDR2CoopVoice.exe.config", "mumble-server.exe" })
+            {
+                string path = "RDR2Coop/Voice/" + file;
+                if (!HasContents(Under(directory, path)))
+                    findings.Add(new InstallationFinding(InstallationSeverity.Warning, path,
+                        "Voice component missing or empty. Repair the installation with Check for updates."));
+            }
+            if (File.Exists(Under(directory, "RDR2Coop/backup/hostworld-joined.txt")))
+                findings.Add(new InstallationFinding(InstallationSeverity.Warning, "Story save recovery",
+                    "Recover your own save in Story Mode before updating or uninstalling."));
+            if (File.Exists(Under(directory, "RDR2Coop/RDR2Coop.dll.new")))
+                findings.Add(new InstallationFinding(InstallationSeverity.Warning, "Pending update",
+                    "Restart the game to finish the pending mod update before using the launcher updater."));
             if (File.Exists(Under(directory, "scripts/NemesisMod.dll")))
             {
                 foreach (string name in new[] { "patch.txt", "NemesisMod.coop.patch" })
@@ -276,6 +289,31 @@ static class InstallationDiagnostics
         else
         {
             Require(directory, selected, findings);
+            try
+            {
+                var ini = RDR2Coop.Net.Ini.Load(Under(directory, selected));
+                var profile = ConnectionProfiles.Load(ini);
+                bool ValidPort(string value) => int.TryParse(value, out int port) && port > 0 && port <= 65535;
+                string game = profile.Hosting ? profile.HostPort : profile.GuestPort;
+                string voice = ini.Get("Voice", "Port", "64738");
+                bool remote = ini.Get("Voice", "ServerMode", "Local").Equals("Remote", StringComparison.OrdinalIgnoreCase);
+                void Warn(string name, string message) => findings.Add(new InstallationFinding(InstallationSeverity.Warning, name, message));
+                if (!ValidPort(game)) Warn("Game port", "Set a UDP port from 1 to 65535 in Connection.");
+                if (!ValidPort(voice)) Warn("Voice port", "Set a voice port from 1 to 65535 in Connection.");
+                if (remote && string.IsNullOrWhiteSpace(ini.Get("Voice", "ServerAddress", "")))
+                    Warn("Voice address", "Set a custom voice address or follow the game server.");
+                if (profile.Hosting && string.IsNullOrWhiteSpace(profile.HostPassword))
+                    Warn("Room password", "Set a password before hosting.");
+                if (profile.Hosting && !remote && ValidPort(game) && ValidPort(voice) && int.Parse(game) == int.Parse(voice)
+                    && ini.Get("Voice", "HostVoice", "Yes").Equals("Yes", StringComparison.OrdinalIgnoreCase))
+                    Warn("Voice port conflict", "Use separate ports for game and managed voice.");
+                if (profile.LauncherHost)
+                    findings.Add(new InstallationFinding(InstallationSeverity.Info, "Local server", "Start the relay in Connection before launching Story Mode."));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                findings.Add(new InstallationFinding(InstallationSeverity.Warning, selected, "Could not read connection settings."));
+            }
             if (selected != Settings)
                 findings.Add(new InstallationFinding(InstallationSeverity.Warning, selected,
                     "The mod loads this settings file before scripts/RDR2Coop.ini. Select it to edit the active settings."));

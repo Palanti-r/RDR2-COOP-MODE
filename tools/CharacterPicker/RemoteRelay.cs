@@ -91,7 +91,7 @@ static class RemoteRelay
             case 24: return "Service missing. Run server/setup-server.sh on the VPS.";
             case 25: return "Unknown — could not read systemd status.";
             case 26: return "Action failed. Check sudo access and the service log.";
-            case 30: return "Managed voice enabled for relay startup. Use Test voice connection to verify.";
+            case 30: return "Managed voice enabled for relay startup. Use Test voice to verify.";
             case 31: return "Managed voice disabled.";
             case 32: return "Install mumble-server and openssl on the VPS first.";
             case 33: return "Standalone Mumble is running. Stop it before enabling managed voice.";

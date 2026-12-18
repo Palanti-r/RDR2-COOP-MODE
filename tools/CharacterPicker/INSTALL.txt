@@ -97,10 +97,4 @@ fork. The in-game upstream update installs the official mod DLL.
 More instructions:
 https://github.com/Palanti-r/RDR2-COOP-MODE/tree/master/tools/CharacterPicker
 
-God Mode / Debug
-----------------
-Use this tab for local mock-room god mode, healing, live status and
-network log export. Start the bundled server with
-py server/mock_server.py. To test as a guest use --mock-host and set
-HostWorld=No under [Gameplay] before joining. The fake host has no story.
-God mode is time limited and blocked outside an external loopback test room.
+Use Session > Connection details in game or Diagnostics > Save report in the launcher.

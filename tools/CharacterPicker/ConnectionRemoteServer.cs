@@ -10,14 +10,14 @@ sealed partial class ConnectionPage
     readonly TextBox _sshHost = new TextBox(), _sshUser = new TextBox(), _sshPort = new TextBox { Text = "22" };
     readonly ComboBox _auth = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     readonly Label _service = new Label { AutoSize = true, MaximumSize = new Size(540, 0) };
-    readonly CheckBox _manage = new CheckBox { AutoSize = true, Text = "Manage a remote server (SSH)" };
     readonly ComboBox _voiceService = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
-    readonly CheckBox _voiceOn = new CheckBox { Text = "Enable voice server", AutoSize = true, AutoCheck = false, CheckState = CheckState.Indeterminate };
     readonly TableLayoutPanel _remote = CreateLayout();
 
-    void AddRemoteServer(TableLayoutPanel guest)
+    public readonly FrontierPage RemotePage = new FrontierPage("VPS server");
+
+    void AddRemoteServer()
     {
-        AddWide(guest, _manage);
+
         _auth.Items.AddRange(new object[] { "SSH key / agent", "Password (in OpenSSH)" });
         _auth.SelectedIndex = 0;
         AddRow(_remote, "VPS address", _sshHost);
@@ -39,27 +39,25 @@ sealed partial class ConnectionPage
         _voiceService.Items.AddRange(new object[] { "Standalone Mumble", "Relay-managed Mumble" });
         _voiceService.SelectedIndex = 0;
         AddRow(_remote, "Voice service", _voiceService);
-        AddRow(_remote, "", _voiceOn);
         var checkVoice = new FrontierButton { Text = "Check voice" };
-        var apply = new FrontierButton { Text = "Apply voice", Enabled = false };
-        _voiceOn.Click += (_, __) => _voiceOn.CheckState = _voiceOn.CheckState == CheckState.Checked
-            ? CheckState.Unchecked : CheckState.Checked;
-        _voiceOn.CheckStateChanged += (_, __) => apply.Enabled = _voiceOn.CheckState != CheckState.Indeterminate;
+        var startVoice = new FrontierButton { Text = "Start voice" };
+        var stopVoice = new FrontierButton { Text = "Stop voice" };
+        _voiceService.SelectedIndexChanged += (_, __) =>
+        {
+            startVoice.Text = VoiceTarget == RemoteRelay.Target.ManagedVoice ? "Enable voice" : "Start voice";
+            stopVoice.Text = VoiceTarget == RemoteRelay.Target.ManagedVoice ? "Disable voice" : "Stop voice";
+        };
         checkVoice.Click += async (_, __) => await RunRemote(RemoteRelay.Action.Status, VoiceTarget);
-        apply.Click += async (_, __) => await RunRemote(_voiceOn.Checked ? RemoteRelay.Action.Start : RemoteRelay.Action.Stop, VoiceTarget);
-        AddWide(_remote, new ServerButtons(checkVoice, apply));
+        startVoice.Click += async (_, __) => await RunRemote(RemoteRelay.Action.Start, VoiceTarget);
+        stopVoice.Click += async (_, __) => await RunRemote(RemoteRelay.Action.Stop, VoiceTarget);
+        AddWide(_remote, new ServerButtons(checkVoice, startVoice, stopVoice));
         AddNote(_remote, "Standalone controls mumble-server.service now. Managed changes voice at relay startup and restarts a running relay. Use only one voice server per port.");
         AddWide(_remote, _service);
-        var group = Group("VPS · rdr2coop-relay.service", _remote);
-        group.Visible = false;
-        AddWide(guest, group);
-        _manage.CheckedChanged += (_, __) => group.Visible = _manage.Checked;
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
+        scroll.Controls.Add(_remote);
+        RemotePage.Controls.Add(scroll);
         foreach (Control box in new Control[] { _sshHost, _sshUser, _sshPort, _auth, _voiceService })
-            box.TextChanged += (_, __) =>
-            {
-                _voiceOn.CheckState = CheckState.Indeterminate;
-                ServiceMessage("Status unknown");
-            };
+            box.TextChanged += (_, __) => ServiceMessage("Status unknown");
         save.Click += (_, __) =>
         {
             try
@@ -80,7 +78,10 @@ sealed partial class ConnectionPage
         {
             try
             {
-                _guestServer.Text = RemoteRelay.ValidateHost(_sshHost.Text.Trim());
+                if (!Enabled || LocalRunning) throw new ArgumentException("Choose game settings and stop any local relay first.");
+                string host = RemoteRelay.ValidateHost(_sshHost.Text.Trim());
+                _mode.SelectedIndex = 0;
+                _guestServer.Text = host;
                 ServiceMessage("Game address copied. Check the game UDP port and room password, then save settings.");
             }
             catch (ArgumentException ex) { ServiceMessage(ex.Message); }
@@ -128,13 +129,10 @@ sealed partial class ConnectionPage
                 if (MessageBox.Show(this, $"{verb} {name} on {_sshHost.Text.Trim()}?{warning}",
                     "Remote server", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             }
-            _remote.Enabled = _manage.Enabled = _mode.Enabled = false;
+            _remote.Enabled = false;
             ServiceMessage("Waiting for OpenSSH…");
             int code = await Task.Run(() => RemoteRelay.Run(arguments));
             if (IsDisposed) return;
-            if (voice)
-                _voiceOn.CheckState = code == 20 || code == 30 ? CheckState.Checked :
-                    code == 21 || code == 22 || code == 31 ? CheckState.Unchecked : CheckState.Indeterminate;
             string result = voice && code == 22 ? "Down — check journalctl -u mumble-server." :
                 voice && code == 24 ? "Standalone service missing. Install mumble-server." : RemoteRelay.Describe(code);
             ServiceMessage(name + " · " + result + "   " + DateTime.Now.ToLongTimeString(), code);
@@ -142,7 +140,7 @@ sealed partial class ConnectionPage
         catch (Exception ex) { if (!IsDisposed) ServiceMessage(ex.Message); }
         finally
         {
-            if (!IsDisposed) _remote.Enabled = _manage.Enabled = _mode.Enabled = true;
+            if (!IsDisposed) _remote.Enabled = true;
         }
     }
 }

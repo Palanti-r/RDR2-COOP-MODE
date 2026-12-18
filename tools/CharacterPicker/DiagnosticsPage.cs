@@ -9,8 +9,10 @@ sealed class DiagnosticsPage : FrontierPage
 {
     readonly TextBox _folder = new TextBox { Dock = DockStyle.Fill, ReadOnly = true, AccessibleName = "Game folder" };
     readonly Label _summary = new Label { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(3, 6, 3, 6) };
-    readonly Button _refresh = new Button { Text = "Refresh diagnostics", AutoSize = true, Enabled = false };
-    readonly Button _copy = new Button { Text = "Copy report", AutoSize = true, Enabled = false };
+    readonly Button _refresh = new FrontierButton { Text = "Refresh", AutoSize = true, Enabled = false };
+    readonly Button _copy = new FrontierButton { Text = "Copy report", AutoSize = true, Enabled = false };
+    readonly Button _export = new FrontierButton { Text = "Save report", Enabled = false };
+    readonly Button _open = new FrontierButton { Text = "Game folder", Enabled = false };
     readonly Button _copyNetwork = new Button { Text = "Copy network log", AutoSize = true, Enabled = false };
     readonly DataGridView _files = new DataGridView
     {
@@ -60,8 +62,25 @@ sealed class DiagnosticsPage : FrontierPage
         _copy.Click += (_, __) => CopyText(_reportText, "Report copied.");
         _copyNetwork.Click += (_, __) => CopyText(_networkLog.Text, "Network log copied.");
 
-        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
-        toolbar.Controls.AddRange(new Control[] { _refresh, _copy });
+        var toolbar = new ServerButtons(_refresh, _copy, _export, _open);
+        _open.Click += (_, __) =>
+        {
+            try
+            {
+                if (!Directory.Exists(_gameDirectory)) throw new DirectoryNotFoundException("Choose the game folder first.");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_gameDirectory) { UseShellExecute = true });
+            }
+            catch (Exception ex) { _summary.Text = ex.Message; }
+        };
+        _export.Click += (_, __) =>
+        {
+            using (var dialog = new SaveFileDialog { Filter = "Text report|*.txt", FileName = "RDR2-Coop-diagnostics.txt" })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try { File.WriteAllText(dialog.FileName, _reportText); _summary.Text = "Report saved. Review local paths and logs before sharing."; }
+                catch (Exception ex) { _summary.Text = "Could not save report. " + ex.Message; }
+            }
+        };
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Result", FillWeight = 19, MinimumWidth = 70 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "File or check", FillWeight = 47 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", FillWeight = 44 });
@@ -95,12 +114,13 @@ sealed class DiagnosticsPage : FrontierPage
     {
         _refreshId++;
         _gameDirectory = gameDirectory;
+        _open.Enabled = Directory.Exists(gameDirectory);
         _folder.Text = gameDirectory;
         _files.Rows.Clear();
         _logs.Clear();
         _networkLog.Clear();
         _reportText = null;
-        _copy.Enabled = false;
+        _export.Enabled = _copy.Enabled = false;
         _copyNetwork.Enabled = false;
         _refresh.Enabled = true;
         _summary.Text = "Refresh essential installation checks and local logs.";
@@ -112,7 +132,7 @@ sealed class DiagnosticsPage : FrontierPage
         if (directory == null) return;
         int request = ++_refreshId;
         _refresh.Enabled = false;
-        _copy.Enabled = false;
+        _export.Enabled = _copy.Enabled = false;
         _copyNetwork.Enabled = false;
         _summary.Text = "Checking the installation and reading logs…";
         try
@@ -139,7 +159,7 @@ sealed class DiagnosticsPage : FrontierPage
     void ShowReport(InstallationReport report, string logs, string networkLog)
     {
         _files.Rows.Clear();
-        var reportText = new StringBuilder().AppendLine("Game folder: " + report.GameDirectory).AppendLine("Loader: " + report.Loader);
+        var reportText = new StringBuilder().AppendLine("RDR2 Co-op " + GetType().Assembly.GetName().Version + " · protocol " + RDR2Coop.Net.WireProtocol.Version).AppendLine("Game folder: " + report.GameDirectory).AppendLine("Loader: " + report.Loader);
         foreach (var finding in report.Findings.OrderByDescending(item => item.Severity))
         {
             int row = _files.Rows.Add(finding.Severity.ToString(), finding.Path, finding.Message);
@@ -155,7 +175,7 @@ sealed class DiagnosticsPage : FrontierPage
         reportText.AppendLine().Append(logs);
         if (networkLog != null) reportText.AppendLine().AppendLine().Append(networkLog);
         _reportText = reportText.ToString();
-        _copy.Enabled = true;
+        _export.Enabled = _copy.Enabled = true;
         _copyNetwork.Enabled = networkLog != null;
     }
 

@@ -14,8 +14,7 @@ sealed partial class ConnectionPage
     readonly CheckBox _serveVoice = new CheckBox { Text = "Start Mumble when hosting on this PC", AutoSize = true, Checked = true };
     readonly TextBox _voiceAddress = new TextBox(), _voicePort = new TextBox { Text = "64738" };
     readonly TextBox _voicePassword = new TextBox { UseSystemPasswordChar = true };
-    readonly Button _voiceTest = new FrontierButton { Text = "Test voice connection", AutoSize = true };
-    readonly Label _voiceResult = new Label { AutoSize = true, MaximumSize = new System.Drawing.Size(560, 0) };
+    readonly Button _voiceTest = new FrontierButton { Text = "Test voice", AutoSize = true };
     int _revision;
 
     void AddVoice(TableLayoutPanel fields)
@@ -27,8 +26,6 @@ sealed partial class ConnectionPage
         AddRow(voice, "Custom IP or hostname", _voiceAddress);
         AddRow(voice, "Custom voice password", _voicePassword);
         AddRow(voice, "Voice port (TCP)", _voicePort);
-        AddWide(voice, new ServerButtons(_voiceTest));
-        AddWide(voice, _voiceResult);
         AddNote(voice, "Use the game address and room password for managed voice. For a separate Mumble server, clear the checkbox and use an address covered by its trusted TLS certificate.");
         AddNote(voice, "The test briefly joins without a microphone. Start the server first. Hold T in game to speak.");
         AddWide(fields, Group("Voice chat", voice));
@@ -36,7 +33,6 @@ sealed partial class ConnectionPage
         {
             _voiceAddress.Enabled = _voicePassword.Enabled = !_follow.Checked;
             _serveVoice.Enabled = Hosting && _follow.Checked && !LocalRunning;
-            _voiceResult.Text = "";
             _revision++;
         }
         foreach (var box in new[] { _guestServer, _guestPort, _guestPassword, _hostPort, _hostPassword, _voicePort, _voiceAddress, _voicePassword })
@@ -82,7 +78,9 @@ sealed partial class ConnectionPage
     async Task TestVoice()
     {
         int revision = _revision;
+        string message = "";
         _voiceTest.Enabled = false;
+        _voiceTest.Text = "Testing voice…";
         try
         {
             bool follow = _follow.Checked;
@@ -96,7 +94,6 @@ sealed partial class ConnectionPage
                 secret = VoiceRoomKey.Derive(password, int.Parse(Port((Hosting ? _hostPort : _guestPort).Text, "Game port")));
             }
             string target = host + ":" + port;
-            _voiceResult.Text = "Testing " + target + "…";
             int code = await Task.Run(() => Probe(follow, host, port, secret));
             if (IsDisposed || revision != _revision) return;
             string result = code == 0 ? "Mumble login successful." :
@@ -104,13 +101,17 @@ sealed partial class ConnectionPage
                 code == 3 ? "Login rejected. Check the password and available slots." :
                 code == 4 ? "Cannot connect. Check the host, firewall and TCP port." :
                 code == -1 ? "Voice connection timed out." : "Mumble handshake failed. Check the server and voice helper version.";
-            _voiceResult.Text = target + " — " + result;
+            message = target + " — " + result;
         }
         catch (Exception ex)
         {
-            if (!IsDisposed && revision == _revision) _voiceResult.Text = "Voice test failed. " + ex.Message;
+            if (!IsDisposed && revision == _revision) message = "Voice test failed. " + ex.Message;
         }
-        finally { if (!IsDisposed) _voiceTest.Enabled = true; }
+        finally
+        {
+            if (!IsDisposed) { _voiceTest.Text = "Test voice"; _voiceTest.Enabled = true; }
+        }
+        if (!IsDisposed && revision == _revision) MessageBox.Show(FindForm(), message, "Voice connection");
     }
 
     static int Probe(bool follow, string host, string port, string secret)

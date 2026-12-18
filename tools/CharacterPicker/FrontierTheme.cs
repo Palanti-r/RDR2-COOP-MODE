@@ -104,13 +104,45 @@ sealed class FrontierBanner : Panel
         // OnPaintBackground clears the invalidated area to Ink before this
         // full-size shape is drawn, including the previous corner locations.
         FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 11, FrontierTheme.Red);
-        using (var heading = new Font("Segoe UI", 30f, FontStyle.Bold))
+        if (Width >= 620 && Height > 40) DrawFrontier(e.Graphics);
+        using (var body = LauncherFonts.Body())
+        using (var heading = new Font(body.FontFamily, 30f, FontStyle.Bold))
             TextRenderer.DrawText(e.Graphics, "RDR2 CO-OP", heading,
                 new Rectangle(24, 7, Math.Max(0, Width - 48), Math.Max(0, Height * 3 / 5)),
                 FrontierTheme.Cream, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         TextRenderer.DrawText(e.Graphics, _version.ToUpperInvariant(), Font,
             new Rectangle(25, Height * 3 / 5, Math.Max(0, Width - 50), Math.Max(0, Height * 2 / 5 - 8)),
             FrontierTheme.Paper, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+    }
+
+    // Scale a two-layer mesa silhouette to the right of the title.
+    void DrawFrontier(Graphics g)
+    {
+        var state = g.Save();
+        g.TranslateTransform(Width - 8, Height - 1);
+        g.ScaleTransform(Math.Min(1.6f, (Width - 390) / 400f), Height / 100f);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var sun = new SolidBrush(FrontierTheme.Paper))
+        using (var far = new SolidBrush(Color.FromArgb(97, 30, 25)))
+        using (var near = new SolidBrush(FrontierTheme.Ink))
+        {
+            g.FillEllipse(sun, -155, -86, 66, 66);
+            g.FillPolygon(far, new[] { new Point(-400,0), new Point(-329,-19), new Point(-290,-20),
+                new Point(-260,-38), new Point(-226,-37), new Point(-210,-57), new Point(-185,-56),
+                new Point(-172,-30), new Point(-132,-49), new Point(-90,-30), new Point(-42,-33),
+                new Point(0,-53), new Point(0,0) });
+            g.FillPolygon(near, new[] { new Point(-325,0), new Point(-252,-9), new Point(-204,-8),
+                new Point(-165,-21), new Point(-125,-16), new Point(-86,-35), new Point(-81,-60),
+                new Point(-65,-62), new Point(-61,-76), new Point(-32,-76), new Point(-27,-49),
+                new Point(-15,-45), new Point(0,-26), new Point(0,0) });
+            using (var pen = new Pen(FrontierTheme.Ink, 2))
+                for (int i = 0; i < 3; i++)
+                {
+                    int x = -288 + i * 22, y = i == 1 ? -70 : -61;
+                    g.DrawLines(pen, new[] { new Point(x,y), new Point(x+7,y+3), new Point(x+14,y-1) });
+                }
+        }
+        g.Restore(state);
     }
 }
 

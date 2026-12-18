@@ -51,7 +51,7 @@ Open **Connection** and choose a mode.
 
 Click **Save settings** and restart RDR2. The selected mode becomes active. Both profiles are kept in the INI, including their separate room passwords, so keep your installed INI private.
 
-The other tabs cover general settings, visuals, gameplay, convenience, networking, key bindings, games, and advanced options. Select a row to read its description. These settings apply in either mode and also take effect after a restart.
+The other tabs cover general settings, visuals, gameplay, convenience, networking, key bindings and games. Select a row to read its description. These settings apply in either mode and also take effect after a restart.
 
 ### Test a connection
 
@@ -110,13 +110,9 @@ In **Diagnostics**, click **Refresh diagnostics** and open **Network log**. The 
 
 For retry details and packet and byte counts, set **Network → Network Debug** to **Yes**, save settings, restart RDR2, repeat the connection attempt, and refresh the log. This sets `NetworkDebug=Yes` under `[Net]` in the installed INI. The mod keeps the last rotated log as `RDR2Coop.Network.log.previous` in the same folder.
 
-## God Mode / Debug (fork development)
+## Connection checks
 
-In the game, open **F10 twice > Session > Native Trainer / God Mode** to enable native invincibility for ten minutes, heal the local player, or disable all debug actions. This menu has no separate hotkey. It uses the same restricted local debug request as the launcher. No external NativeTrainer.asi is bundled.
-
-Open **God Mode / Debug** for local testing, live status and log export. Change characters through the in-game Character tab instead.
-
-For invincibility and healing run `py server/mock_server.py` on the game PC and join its external loopback relay (127.0.0.1, port 27460, password mock-test, RunServer=No). Disable public listing. God mode has a ten-minute lease and is released on disconnect, unsafe gameplay, expiry or mod unload. Healing expires in 15 seconds. Ordinary remote peers and the built-in relay are blocked. The local status panel reports the installed mod version, role, players, selected model and god mode state; the log export copies the current redacted network log beside RDR2.exe. The files `RDR2Coop.debug-request` and `RDR2Coop.debug-status` sit next to the active INI; no network debug commands are accepted.
+Use **Test connection** or **Test voice** on any tab. Both read the current Connection fields. The **VPS server** tab checks Linux service state independently. In game, open **Session → Connection details** for live relay ping, voice state and log export.
 
 The package uses the checksum-pinned upstream 0.9.0-beta.8.7 loader and runtime. The rebuilt fork DLLs and launcher use the repository VERSION.
 

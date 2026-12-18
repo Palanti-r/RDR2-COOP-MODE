@@ -26,7 +26,7 @@ sealed partial class CharacterPicker : Form
     readonly ConnectionPage _connection = new ConnectionPage();
     readonly RoomRegistriesPage _registries = new RoomRegistriesPage();
     readonly DiagnosticsPage _diagnostics;
-    readonly DebugPage _debugPage = new DebugPage();
+    readonly ServerButtons _checks;
     readonly SettingsPage[] _settings;
     readonly Label _status = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
     readonly Button _save = new FrontierButton { Text = "&Save settings", Accent = true, Size = new Size(166, 42), Enabled = false, Anchor = AnchorStyles.Right };
@@ -70,11 +70,11 @@ sealed partial class CharacterPicker : Form
         };
         _save.Click += (_, __) => SaveSettings();
 
-        var header = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        header.Controls.Add(new Label { Text = "Co-op settings file", AutoSize = true, Margin = new Padding(3, 10, 20, 3) });
+        var header = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left };
         AddUpdates(header);
         grid.Controls.Add(header, 0, 1);
-        grid.SetColumnSpan(header, 2);
+        _checks = _connection.Checks;
+        grid.Controls.Add(_checks, 1, 1);
         grid.Controls.Add(_location, 0, 2);
         grid.Controls.Add(browse, 1, 2);
         grid.Controls.Add(_tabs, 0, 3);
@@ -97,15 +97,15 @@ sealed partial class CharacterPicker : Form
             new SettingsPage(TabTitle(group.Key), group)).ToArray();
 
         _diagnostics = new DiagnosticsPage(SelectGameFolder);
-        foreach (var page in new FrontierPage[] { _connection, _registries, _debugPage, _diagnostics })
+        foreach (var page in new FrontierPage[] { _connection, _registries, _connection.RemotePage, _diagnostics })
             page.HelpText = TabHelp(page.Text);
         foreach (var page in _settings) page.HelpText = TabHelp(page.Text);
         _tabs.AddPage(_connection);
+        _tabs.AddPage(_connection.RemotePage);
+        _tabs.AddPage(_diagnostics);
         _tabs.AddPage(_registries);
         // Connection and diagnostics stay in the launcher; character selection is in-game.
         foreach (var page in _settings.Where(s => s.Text == "Visuals")) _tabs.AddPage(page);
-        _tabs.AddPage(_debugPage, "God Mode / Debug");
-        _tabs.AddPage(_diagnostics);
         foreach (var page in _settings.Where(s => s.Text == "Network")) _tabs.AddPage(page);
         foreach (var page in _settings.Where(s => s.Text != "Visuals" && s.Text != "Network")) _tabs.AddPage(page);
         _tabs.SelectedIndexChanged += async (_, __) =>
@@ -137,7 +137,6 @@ sealed partial class CharacterPicker : Form
             case "Coop": return "General";
             case "Keys": return "Key bindings";
             case "Net": return "Network";
-            case "Testing": return "Advanced";
             default: return section;
         }
     }
@@ -147,17 +146,16 @@ sealed partial class CharacterPicker : Form
     {
         switch (title)
         {
-            case "Connection": return "Choose Host or Guest, then set your player name, room name, port and password. Test a UDP connection here; save settings and restart RDR2 to apply.";
+            case "Connection": return "Join a room, host in Story Mode or run a local server here. The two test buttons use the current game and voice settings.";
             case "Room registries": return "Add or remove registry URLs and pick the primary one. The Games browser searches every registry plus LAN. Remove all URLs for LAN-only play.";
             case "Visuals": return "What you see of your partners: aim, horses, stance, carrying, name tags, wear, emotes and mission objectives.";
-            case "God Mode / Debug": return "Save a network log or test god mode and healing. The gameplay tools require a local relay with no remote players.";
-            case "Diagnostics": return "Check the installed files, read recent local logs and copy network reports for the selected game folder.";
+            case "VPS server": return "Check the remote game relay and Mumble over SSH. Test connection and Test voice use the address in Connection.";
+            case "Diagnostics": return "Check voice files, ports and installed components. Open the game folder, read recent logs or save a report.";
             case "Network": return "Configure network logging, update rates, smoothing and vehicle following. Lower the rates if CPU or network load is high.";
             case "General": return "Check for updates and configure reload recovery for guest characters.";
             case "Gameplay": return "Share the world with your partners: mission markers and steps, cutscenes, host story, world physics, explosions and mini-games.";
             case "Convenience": return "In-game conveniences: chat, waypoints, the party list, riding double, money gifts, scoreboard, spectate and the emote menu.";
             case "Key bindings": return "Assign keyboard shortcuts to co-op actions. Use None to disable a shortcut.";
-            case "Advanced": return "Testing and developer options: logging, recordings, travel and other experimental shortcuts.";
             case "Games": return "Enable or disable the co-op table games and contests: poker, blackjack, dominoes, dice and races.";
             default: return "";
         }
@@ -204,8 +202,7 @@ sealed partial class CharacterPicker : Form
 
     void SetEditingEnabled(bool enabled)
     {
-        _connection.Enabled = _registries.Enabled = _debugPage.Enabled = _save.Enabled = enabled;
-        if (!enabled) _debugPage.SetTarget(null);
+        _connection.Enabled = _registries.Enabled = _checks.Enabled = _save.Enabled = enabled;
         foreach (var page in _settings) page.Enabled = enabled;
     }
 
@@ -241,7 +238,6 @@ sealed partial class CharacterPicker : Form
             _location.Text = path;
             SetEditingEnabled(true);
             _diagnostics.SetTarget(folder);
-            _debugPage.SetTarget(path);
             _status.Text = redirected ? "Opened the INI used by the active loader." : "Settings loaded.";
             return true;
         }
