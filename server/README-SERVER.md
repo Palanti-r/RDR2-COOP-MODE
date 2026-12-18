@@ -56,11 +56,27 @@ standalone Mumble service occupying the chosen port or choose another port.
 python3 server/relay.py --password-file password.txt --mumble
 ```
 
-For systemd, run `sudo ./setup-server.sh --mumble` from the server directory
-and keep your current password and game port when prompted. This installs the
-unit and restarts the relay. Use `sudo systemctl stop rdr2coop-relay` to stop
+For systemd, run `sudo ./setup-server.sh` from the server directory. After
+choosing the game port, answer **y** to start Mumble with the relay or **n**
+for game only. Enter keeps the installed unit's voice setting (off on a new
+install). You can keep your current room password at the next prompt.
+
+`sudo ./setup-server.sh --mumble` skips the voice question and enables voice.
+Both setup paths install the unit and restart the relay. A custom `ExecStart`
+from `systemctl edit` can override this setting. Check the effective command
+with `systemctl show rdr2coop-relay -p ExecStart` after setup.
+
+Use `sudo systemctl stop rdr2coop-relay` to stop
 both. Check logs with `journalctl -u rdr2coop-relay`. The update-only command
 preserves the existing unit.
+
+If Mumble exits when a player connects and the kernel reports `SIGSYS` for
+`sched_setscheduler` (syscall 144 on x86-64), rerun
+`sudo ./setup-server.sh --mumble` to regenerate the unit. This restarts the
+game relay, so wait until players disconnect. Back up any custom unit settings
+first. The managed voice unit allows this one call after the resource filter
+and keeps `RestrictRealtime=yes`. Game-only installations keep the original
+filter. Verify that TCP 64738 stays open after a player joins voice.
 
 Allow **TCP 64738** and **UDP 27460** through the VPS and provider firewalls.
 Use `--mumble-port 64739` to change the voice port, and set it on each client.
