@@ -5,7 +5,7 @@ using RDR2Coop.Net;
 
 sealed partial class ConnectionPage : FrontierPage
 {
-    readonly ComboBox _mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Connection mode" };
+    readonly ComboBox _mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 270, AccessibleName = "Connection mode" };
     readonly TextBox _name = new TextBox();
     readonly TextBox _guestServer = new TextBox(), _guestPort = new TextBox(), _guestPassword = new TextBox { UseSystemPasswordChar = true };
     readonly TextBox _hostRoom = new TextBox(), _hostPort = new TextBox(), _hostPassword = new TextBox { UseSystemPasswordChar = true };
@@ -20,7 +20,7 @@ sealed partial class ConnectionPage : FrontierPage
     readonly Button _test = new FrontierButton { Text = "Test connection", AutoSize = true };
     readonly Label _testResult = new Label { AutoSize = true, MaximumSize = new Size(720, 0) };
 
-    public bool Hosting => _mode.SelectedIndex == 1;
+    public bool Hosting => _mode.SelectedIndex >= 1;
     public event EventHandler RoleChanged;
 
     public ConnectionPage() : base("Connection")
@@ -29,7 +29,7 @@ sealed partial class ConnectionPage : FrontierPage
         var fields = CreateLayout();
         fields.MaximumSize = new Size(980, 0);
         AddWide(fields, new Label { Text = "CONNECTION", AutoSize = true, Font = FrontierTheme.Heading, Margin = new Padding(3, 5, 3, 18) });
-        _mode.Items.AddRange(new object[] { "Guest — join a room", "Host — start a room" });
+        _mode.Items.AddRange(new object[] { "Guest — join a room", "Host — in game", "Local server — launcher" });
         AddRow(fields, "Mode", _mode);
         AddRow(fields, "Your player name", _name);
 
@@ -53,9 +53,10 @@ sealed partial class ConnectionPage : FrontierPage
 
         AddWide(fields, _guestGroup);
         AddWide(fields, _hostGroup);
+        AddLocalServer(fields);
         AddRow(fields, "", _test);
         AddWide(fields, _testResult);
-        AddNote(fields, "Tests an IP/hostname and UDP port without joining or checking the password. Host mode tests the local relay; start Story Mode first.");
+        AddNote(fields, "Tests an IP/hostname and UDP port without joining or checking the password. Start the relay first. Both hosting modes test this PC.");
         _test.Click += async (_, __) => await TestConnection();
         AddVoice(fields);
         AddNote(fields, "Save settings, then restart RDR2 to use the selected mode.");
@@ -67,6 +68,7 @@ sealed partial class ConnectionPage : FrontierPage
             HidePasswords();
             _guestGroup.Visible = !Hosting;
             _hostGroup.Visible = Hosting;
+            _localGroup.Visible = _mode.SelectedIndex == 2;
             RoleChanged?.Invoke(this, EventArgs.Empty);
         };
         _mode.SelectedIndex = 0;
@@ -104,7 +106,7 @@ sealed partial class ConnectionPage : FrontierPage
         HidePasswords();
         LoadVoice(ini);
         var profile = ConnectionProfiles.Load(ini);
-        _mode.SelectedIndex = profile.Hosting ? 1 : 0;
+        _mode.SelectedIndex = profile.LauncherHost ? 2 : profile.Hosting ? 1 : 0;
         _name.Text = profile.Name;
         _guestServer.Text = profile.GuestServer;
         _guestPort.Text = profile.GuestPort;
@@ -121,7 +123,7 @@ sealed partial class ConnectionPage : FrontierPage
     public ConnectionProfiles Read() =>
         new ConnectionProfiles
         {
-            Hosting = Hosting,
+            Hosting = Hosting, LauncherHost = _mode.SelectedIndex == 2,
             Name = _name.Text.Trim(),
             GuestServer = _guestServer.Text.Trim(),
             GuestPort = Port(_guestPort.Text, "Guest server port"),

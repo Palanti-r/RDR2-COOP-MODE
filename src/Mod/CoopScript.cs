@@ -590,7 +590,7 @@ namespace RDR2Coop.Mod
         BuiltInServer StartOwnServer(string password)
         {
             var b = BuiltInServer.Start(_hostPort, password, _upnpOn, _roomName, _public ? _listServers.FirstOrDefault() : null,
-                                        out string why, _networkLog.Write, _voice, _loginLimits);
+                                        out string why, _networkLog.Write, _voice.HostPort, _loginLimits, ScriptMemory.GameDir(), line => Log(line));
             if (why != null) { Log(why); Say(why); }
             return b;
         }

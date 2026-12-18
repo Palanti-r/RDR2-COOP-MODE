@@ -62,6 +62,7 @@ static partial class NetTests
 
     static int Main()
     {
+        Run("launcher local server and mode persistence", LauncherServer);
         Run("direct read-only UDP connection probe", DirectRoomProbe);
         Run("state packet round trip", StateRoundTrip);
         Run("garbage and truncated packets are ignored", RejectsGarbage);

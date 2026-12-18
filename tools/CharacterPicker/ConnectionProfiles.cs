@@ -5,16 +5,19 @@ using RDR2Coop.Net;
 sealed class ConnectionProfiles
 {
     public const string DefaultPort = "27460";
-    public bool Hosting, Public, UPnP, GuestPreferHost, HostPreferHost;
+    public bool Hosting, LauncherHost, Public, UPnP, GuestPreferHost, HostPreferHost;
     public string Name, GuestServer, GuestPort, GuestPassword, HostPort, HostPassword, RoomName;
 
     public static ConnectionProfiles Load(Ini ini)
     {
         bool host = Yes(ini.Get("Coop", "RunServer", "No"));
+        bool local = !host && Yes(ini.Get("HostConnection", "LauncherHost", "No"))
+            && ini.Get("Coop", "Server", "") == "127.0.0.1";
+        host |= local;
         string guestSection = host ? "GuestConnection" : "Coop";
         return new ConnectionProfiles
         {
-            Hosting = host,
+            Hosting = host, LauncherHost = local,
             Name = ini.Get("Coop", "Name", Environment.UserName),
             GuestServer = ini.Get(guestSection, "Server", ""),
             GuestPort = ini.Get(guestSection, "Port", DefaultPort),
@@ -35,7 +38,7 @@ sealed class ConnectionProfiles
             ["Coop"] = new Dictionary<string, string>
             {
                 ["Name"] = Name,
-                ["RunServer"] = Flag(Hosting),
+                ["RunServer"] = Flag(Hosting && !LauncherHost),
                 ["Server"] = Hosting ? "127.0.0.1" : GuestServer,
                 ["Port"] = Hosting ? HostPort : GuestPort,
                 ["Password"] = Hosting ? HostPassword : GuestPassword,
@@ -53,7 +56,7 @@ sealed class ConnectionProfiles
                 ["Password"] = GuestPassword,
                 ["PreferHost"] = Flag(GuestPreferHost),
             },
-            ["HostConnection"] = new Dictionary<string, string> { ["PreferHost"] = Flag(HostPreferHost) },
+            ["HostConnection"] = new Dictionary<string, string> { ["PreferHost"] = Flag(HostPreferHost), ["LauncherHost"] = Flag(Hosting && LauncherHost) },
         };
 
     static bool Yes(string value) => value.StartsWith("y", StringComparison.OrdinalIgnoreCase);
