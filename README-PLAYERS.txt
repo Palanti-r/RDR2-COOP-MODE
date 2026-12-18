@@ -4,17 +4,18 @@ Unofficial Story Mode co-op for a host and up to three friends. Use separate
 backup saves. Do not use the mod in Red Dead Online.
 
 INSTALL OR UPDATE ON WINDOWS
-  Download RDR2-COOP.zip from the fork's GitHub Releases. Recent
+  Download RDR2-COOP-Players.zip from new releases. Use RDR2-COOP.zip
+  for older releases or GitHub Actions builds. Recent
   fixes may be available only under Artifacts on a successful Windows build.
   Close RDR2, back up your saves and extract the whole ZIP outside the game.
 
-  Fresh install: open RDR2-COOP.exe in the extracted RDR2-Coop
-  folder, click Install co-op, and choose the folder containing RDR2.exe.
+  Fresh install: copy everything inside RDR2-Coop beside RDR2.exe.
+  Already have mods? Back them up and keep existing working loaders,
+  custom profiles and settings when copying the files.
   The launcher requires .NET Framework 4.8; the standard game loader brings
   its own .NET 9 runtime. Verify ScriptHookRDR2 supports your game build.
 
-  Updating: follow README-WINDOWS.txt. The app installer will not overwrite
-  different binaries. Keep your active INI, character selection, backups and
+  Updating: follow README-WINDOWS.txt. Keep your active INI, character selection, backups and
   any newer working ScriptHook files. Use only one co-op loader. The in-game
   updater points to upstream; set [Coop] UpdateCheck=No to update this fork
   manually. For removal, close the game and use the launcher's Uninstall
@@ -40,8 +41,8 @@ IN GAME
   The host leads the story as Arthur. Guests can choose supported models in
   F10 twice > Character when on foot in safe free roam. The ZIP includes all
   22 NPC guest profiles in lml/RDR2CoopPlayableCharacters. Fresh installs
-  copy them automatically. The ZIP also embeds Lenny's Mod Loader Beta 11,
-  which installs automatically with the profiles. Then restart RDR2. Outfit,
+  copy them together with Lenny's Mod Loader Beta 11. Check that vfs.asi
+  sits beside RDR2.exe. Outfit,
   haircut, bathing and cutscene compatibility varies by model and mission.
 
   Guests can see the host's cached objective text when available. This is

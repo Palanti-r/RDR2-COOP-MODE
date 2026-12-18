@@ -70,26 +70,32 @@ class BuiltInLmlTests(unittest.TestCase):
         for name, (size, checksum) in builder.LML_BETA11_FILES.items():
             self.assertEqual((size, checksum), pins[name], f"{name} pins drifted from LmlInstaller.cs")
 
-    def test_archive_uses_author_layout(self):
+    def test_lml_runtime_uses_game_root_names(self):
+        files = builder.lml_runtime_files()
+        self.assertEqual(set(files), {"vfs.asi", "lml.ini", "NLog.dll",
+                                      "ModManager.Core.dll", "ModManager.NativeInterop.dll"})
+        for name, path in files.items():
+            self.assertEqual(path, builder.ROOT / "third_party" / "lml" / name)
+
+    def test_personal_archive_uses_same_runtime(self):
         with tempfile.TemporaryDirectory() as temp:
-            archive = builder.built_in_lml_archive(temp, source=builder.ROOT / "third_party" / "lml")
-            self.assertEqual(archive, Path(temp) / "CoopLmlBeta11.zip")
-            with ZipFile(archive) as package:
-                self.assertEqual(set(package.namelist()), {"ModLoader/" + name for name in builder.LML_BETA11_FILES})
-                for name in builder.LML_BETA11_FILES:
-                    self.assertEqual(package.read("ModLoader/" + name),
-                                     (builder.ROOT / "third_party" / "lml" / name).read_bytes())
+            archive = Path(temp) / "loader.zip"
+            with ZipFile(archive, "w") as package:
+                for name, path in builder.lml_runtime_files().items():
+                    package.write(path, "ModLoader/" + name)
+            files = builder.unpack_personal_lml(archive, Path(temp))
+            self.assertEqual(set(files), set(builder.LML_BETA11_FILES))
 
     def test_rejects_missing_or_corrupt_file(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "src"
             source.mkdir()
             with self.assertRaises(SystemExit):
-                builder.built_in_lml_archive(temp, source=source)
+                builder.lml_runtime_files(source)
             for name, (size, _) in builder.LML_BETA11_FILES.items():
                 (source / name).write_bytes(b"\0" * size)
             with self.assertRaises(SystemExit):
-                builder.built_in_lml_archive(temp, source=source)
+                builder.lml_runtime_files(source)
 
 
 if __name__ == "__main__":

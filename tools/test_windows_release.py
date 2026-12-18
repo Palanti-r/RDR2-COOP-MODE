@@ -85,8 +85,8 @@ case "$1 $2" in
   'release create') echo true > draft ;;
   'release upload')
     if [[ -f interrupt ]]; then rm interrupt; exit 1; fi
-    (cd release-assets && sha256sum --check SHA256SUMS.txt)
-    printf '%s\\n' RDR2-COOP.zip SHA256SUMS.txt > uploaded ;;
+    (cd release-assets/publish && sha256sum --check SHA256SUMS.txt)
+    printf '%s\\n' RDR2-COOP.zip RDR2-COOP-Players.zip SHA256SUMS.txt > uploaded ;;
   'release edit') echo false > draft ;;
   *) exit 2 ;;
 esac
@@ -110,8 +110,18 @@ esac
         self.assertEqual(Path("draft").read_text().strip(), "true")
         publish(True, "OK")
         self.assertEqual(Path("draft").read_text().strip(), "false")
-        self.assertEqual(Path("release-assets/SHA256SUMS.txt").read_text().strip(),
-                         hashlib.sha256(package.read_bytes()).hexdigest() + "  " + package.name)
+        published = Path("release-assets/publish")
+        players = published / "RDR2-COOP-Players.zip"
+        legacy = published / package.name
+        self.assertEqual(players.read_bytes(), package.read_bytes())
+        with ZipFile(players) as clean, ZipFile(legacy) as old:
+            config = "RDR2-Coop/RDR2-COOP.exe.config"
+            self.assertNotIn(config, clean.namelist())
+            self.assertEqual(old.namelist(), clean.namelist() + [config])
+            self.assertIn(b"Version=v4.8", old.read(config))
+        self.assertEqual((published / "SHA256SUMS.txt").read_text().splitlines(),
+                         [hashlib.sha256(asset.read_bytes()).hexdigest() + "  " + asset.name
+                          for asset in (players, legacy)])
         publish(True, "already published")
         env["GITHUB_SHA"] = "0" * 40
         publish(False, "points to a different commit")

@@ -16,7 +16,8 @@ public static class ReleaseUpdate
     const string Repo = "Palanti-r/RDR2-COOP-MODE";
     public const string Releases = "https://github.com/" + Repo + "/releases";
     const string Prefix = "RDR2-Coop/";
-    const string Package = "RDR2-COOP.zip";
+    const string PlayerPackage = "RDR2-COOP-Players.zip";
+    const string LegacyPackage = "RDR2-COOP.zip";
 
     [DataContract]
     sealed class Release
@@ -64,6 +65,22 @@ public static class ReleaseUpdate
         using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
     }
 
+    internal static string PackageChecksum(string sums, out string package)
+    {
+        // Prior releases published only the legacy archive. New releases keep
+        // that name for older launchers that require an .exe.config entry.
+        package = PlayerPackage;
+        Match Checksum(string file) => Regex.Match(sums, @"(?m)^([a-fA-F0-9]{64}) [ *]" + Regex.Escape(file) + @"\r?$");
+        var match = Checksum(package);
+        if (!match.Success && !sums.Contains(PlayerPackage))
+        {
+            package = LegacyPackage;
+            match = Checksum(package);
+        }
+        if (!match.Success) throw new InvalidDataException("The release is missing a ZIP checksum.");
+        return match.Groups[1].Value;
+    }
+
     internal static string Fetch(Version version, string destination)
     {
         string url = Releases + "/download/v" + version + "/";
@@ -71,21 +88,20 @@ public static class ReleaseUpdate
         using (var reader = new StreamReader(data))
         {
             Download(url + "SHA256SUMS.txt", data, 16384);
-            var match = Regex.Match(reader.ReadToEnd(), @"(?m)^([a-fA-F0-9]{64}) [ *]RDR2-COOP\.zip\r?$");
-            if (!match.Success) throw new InvalidDataException("The release is missing a ZIP checksum.");
+            string expected = PackageChecksum(reader.ReadToEnd(), out string package);
             using (var zip = new FileStream(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
-                Download(url + Package, zip, 256L << 20);
-                if (!Digest(zip).Equals(match.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+                Download(url + package, zip, 256L << 20);
+                if (!Digest(zip).Equals(expected, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("ZIP checksum mismatch. No files changed.");
             }
-            return match.Groups[1].Value;
+            return expected;
         }
     }
 
     static bool Managed(string name)
     {
-        if (name == "RDR2-COOP.exe" || name == "RDR2-COOP.exe.config" || name == "RDR2Coop.asi") return true;
+        if (name == "RDR2-COOP.exe" || name == "RDR2Coop.asi") return true;
         return name.StartsWith("RDR2Coop/", StringComparison.Ordinal)
             && !name.StartsWith("RDR2Coop/backup/", StringComparison.OrdinalIgnoreCase)
             && !name.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)
@@ -100,7 +116,7 @@ public static class ReleaseUpdate
             RDR2CoopUninstall.CheckLink(dir.FullName);
         string Target(string name) => RDR2CoopUninstall.SafePath(game, name);
         if (!File.Exists(Target("RDR2.exe")) || !File.Exists(Target("RDR2Coop/RDR2Coop.dll")))
-            throw new IOException("Choose a standard co-op installation. Use Install co-op for a fresh install.");
+            throw new IOException("Choose a standard co-op installation. For a fresh install, copy the contents of RDR2-Coop beside RDR2.exe.");
         if (File.Exists(Target("RDR2Coop/backup/hostworld-joined.txt")))
             throw new IOException("Recover your host-world save in Story Mode before updating.");
         if (File.Exists(Target("scripts/RDR2Coop.dll")) || File.Exists(Target("scripts/RDR2Coop.dll.new"))
@@ -120,20 +136,23 @@ public static class ReleaseUpdate
                     if (reader.ReadToEnd().Trim() != version) throw new InvalidDataException("Wrong release version.");
 
                 var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+                var missingLoader = zip.Entries.Any(e => e.FullName == Prefix + "vfs.asi")
+                    ? LmlInstaller.MissingFiles(Target) : Array.Empty<string>();
                 bool seedProfiles = PlayableNpcProfiles.MissingFrom(Target);
                 long remaining = 768L << 20;
                 foreach (var entry in zip.Entries)
                 {
                     if (entry.Name.Length == 0 || !entry.FullName.StartsWith(Prefix, StringComparison.Ordinal)) continue;
                     string name = entry.FullName.Substring(Prefix.Length);
-                    if (!Managed(name) && !(seedProfiles && Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)) continue;
+                    if (!Managed(name) && !missingLoader.Contains(name) && !(seedProfiles && Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)) continue;
                     if ((remaining -= entry.Length) < 0 || entries.ContainsKey(name) || Directory.Exists(Target(name)))
                         throw new InvalidDataException("Invalid package entry: " + name);
                     entries.Add(name, entry);
                 }
-                foreach (var required in new[] { "RDR2Coop/RDR2Coop.dll", "RDR2Coop.asi", "RDR2-COOP.exe", "RDR2-COOP.exe.config" })
+                foreach (var required in new[] { "RDR2Coop/RDR2Coop.dll", "RDR2Coop.asi", "RDR2-COOP.exe" })
                     if (!entries.ContainsKey(required)) throw new InvalidDataException("Missing " + required);
 
+                if (!missingLoader.All(entries.ContainsKey)) throw new InvalidDataException("Incomplete LML package.");
                 if (seedProfiles && PlayableNpcProfiles.PackageFiles.Any(entries.ContainsKey)
                     && !PlayableNpcProfiles.PackageFiles.All(entries.ContainsKey))
                     throw new InvalidDataException("Incomplete guest profile package.");
@@ -146,6 +165,8 @@ public static class ReleaseUpdate
                     foreach (var item in entries)
                     {
                         string target = Target(item.Key);
+                        if (missingLoader.Contains(item.Key) && File.Exists(target))
+                            throw new IOException("LML installation changed during update. Retry the update.");
                         if (File.Exists(target))
                         {
                             using (var old = File.OpenRead(target))
@@ -156,6 +177,7 @@ public static class ReleaseUpdate
                         Directory.CreateDirectory(Path.GetDirectoryName(staged));
                         using (var output = new FileStream(staged, FileMode.CreateNew))
                         using (var source = item.Value.Open()) source.CopyTo(output);
+                        if (missingLoader.Contains(item.Key)) LmlInstaller.VerifyFile(item.Key, staged);
                         changed.Add(item.Key);
                     }
                     var running = Process.GetProcessesByName("RDR2");
@@ -167,8 +189,8 @@ public static class ReleaseUpdate
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
                         if (File.Exists(target))
                         {
-                            if (Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)
-                                throw new IOException("Guest profiles changed during update. Retry the update.");
+                            if (missingLoader.Contains(name) || Array.IndexOf(PlayableNpcProfiles.PackageFiles, name) >= 0)
+                                throw new IOException("Shared files changed during update. Retry the update.");
                             string backup = RDR2CoopUninstall.SafePath(work, "previous/" + name);
                             Directory.CreateDirectory(Path.GetDirectoryName(backup));
                             File.Move(target, backup);

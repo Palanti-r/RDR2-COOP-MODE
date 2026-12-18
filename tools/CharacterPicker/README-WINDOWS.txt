@@ -1,13 +1,15 @@
 RDR2 Co-op - Windows copy-to-game package
 =========================================
-No separate setup executable is needed. For a fresh install or to repair
-missing files, close RDR2 and open the picker in the extracted RDR2-Coop
-folder. Click Install co-op, select the folder containing RDR2.exe and
-confirm. The picker will not overwrite different co-op binaries. Use the
-manual procedure below for installation by copying files.
+Close RDR2. For a fresh install, copy the contents of the RDR2-Coop folder
+beside RDR2.exe. Start RDR2-COOP.exe to configure your connection. Back up
+existing mods before copying any files.
 
 Updates from GitHub
 -------------------
+The new launcher downloads RDR2-COOP-Players.zip when available. Older
+launchers can still fetch RDR2-COOP.zip with the legacy startup file.
+After upgrading from v1.0.2, run Check for updates again in the new launcher
+to fill missing LML files and guest profiles.
 Close RDR2 and save settings. Click Check for updates in RDR2-COOP.exe.
 For v1.0.1, first extract the new package and run the new launcher from
 that folder. Select your game folder and confirm the update or repair.
@@ -29,11 +31,11 @@ Manual installation
    newer working ScriptHook installation when updating. For a different game
    version or a personal ZIP missing a DLL, check the author's downloads at
    https://www.dev-c.com/rdr2/scripthookrdr2/.
-3. Copy RDR2Coop.asi, the complete RDR2Coop folder, and
-   RDR2-COOP.exe plus its .exe.config beside RDR2.exe.
-   Copy lml/RDR2CoopPlayableCharacters into the game's lml folder for all
-   22 guest profiles. If you have customized this replacement, keep your
-   files and use Install character mods to merge the profiles instead.
+3. For a fresh install, copy all files and folders inside RDR2-Coop
+   beside RDR2.exe. The five LML files (vfs.asi, lml.ini, NLog.dll,
+   ModManager.Core.dll and ModManager.NativeInterop.dll) belong there.
+   Keep the lml/RDR2CoopPlayableCharacters folder intact. If you have
+   other mods, back them up and keep your working LML and custom profiles.
    For an update, back up and replace the old RDR2Coop runtime folder cleanly,
    retaining its backup subfolder. Copy scripts/RDR2Coop.ini only if it is
    missing. Keep your existing INI and RDR2Coop.character when updating.
@@ -44,10 +46,8 @@ Manual installation
    Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
 4. Open RDR2-COOP.exe in the game folder, choose Host or Guest
    and save. Connection > Test connection checks UDP and protocol, not the
-   room password. The profiles require Lenny's Mod Loader Beta 11, which
-   this ZIP embeds and installs automatically with the profiles; if
-   vfs.asi is missing beside RDR2.exe, run Install character mods once.
-   Restart the game after installing the loader or profiles.
+   room password. If any profile files are missing, copy them from
+   the full package. Restart RDR2 after repairing the loader or profiles.
 5. Start Story Mode, load a save and press F10 twice.
    Allow RDR2 through Windows Firewall if hosting; configure UDP port
    forwarding if UPnP is unavailable (default 27460).

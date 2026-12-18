@@ -97,6 +97,13 @@ static class InstallationDiagnostics
             : (legacy ? InstallationLoader.Legacy : InstallationLoader.None);
 
         Require(directory, "ScriptHookRDR2.dll", findings);
+        if (standard)
+        {
+            foreach (string file in LmlInstaller.Files.Select(f => f.name).Concat(PlayableNpcProfiles.PackageFiles))
+                if (!HasContents(Under(directory, file)))
+                    findings.Add(new InstallationFinding(InstallationSeverity.Warning, file,
+                        "Guest profile support is incomplete. Close RDR2 and copy the missing file from the full ZIP."));
+        }
         if (!HasContents(Under(directory, "dinput8.dll")))
         {
             if (HasContents(Under(directory, "version.dll")))
@@ -108,7 +115,7 @@ static class InstallationDiagnostics
 
         if (loader == InstallationLoader.None)
             findings.Add(new InstallationFinding(InstallationSeverity.Error, StandardLoader,
-                "No installed co-op loader found. Run RDR2-COOP.exe from the extracted full Windows download and select Install co-op."));
+                "No installed co-op loader found. Copy the contents of the extracted RDR2-Coop folder beside RDR2.exe."));
 
         if (standard && legacyMod && legacyHook)
             findings.Add(new InstallationFinding(InstallationSeverity.Warning, LegacyDll,

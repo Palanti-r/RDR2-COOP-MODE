@@ -90,7 +90,7 @@ From the repository root with Python 3 and the .NET 9 SDK:
 python3 tools/CharacterPicker/build-package.py
 ```
 
-The builder uses a checksum-pinned upstream Windows package as its loader/runtime base, rebuilds both fork mod DLLs and the launcher, and adds the packaged player/install documentation. The standard build also embeds the repository's pinned Lenny's Mod Loader Beta 11 copy from `third_party/lml/` as `CoopLmlBeta11.zip`, so the launcher installs the loader together with the character profiles. The standard output is `dist/RDR2-COOP.zip`; CI publishes it under **Artifacts** before any release publishing step. Both old standalone setup executables are excluded. The extracted launcher installs missing files; use a manual update when binaries differ. For an optional personal package and external prerequisites, see the [settings app guide](tools/CharacterPicker/README.md#build-the-zip-locally).
+The builder uses a checksum-pinned upstream Windows package as its loader/runtime base, rebuilds both fork mod DLLs and the launcher, and adds the packaged player/install documentation. The builder verifies the five LML Beta 11 files from `third_party/lml/` and places them beside the launcher. Confirm redistribution permission before distributing a build. The standard output is `dist/RDR2-COOP.zip`; CI publishes it under **Artifacts** before any release publishing step. Both old standalone setup executables are excluded. Copy the contents of the extracted RDR2-Coop folder into the game directory. For an optional personal package and external prerequisites, see the [settings app guide](tools/CharacterPicker/README.md#build-the-zip-locally).
 
 ### Voice in the Windows ZIP
 
@@ -144,11 +144,7 @@ Reload press. The reload task
 requires the game to have a compatible animation for that model.
 [RedM report on reloading after a model swap](https://forum.cfx.re/t/redm-guns-not-reloading/2338748/3)
 
-The Windows picker installs built-in guest weapon and health settings through
-**Install character mods**. Every installed guest gets the player weapon
-animation group, which the game needs for walking reloads on NPC models. It
-writes one complete LML population override and merges selected guest rows on
-later installs.
+The Windows ZIP includes the complete guest profile replacement and the LML loader. The model table is generated at build time.
 [Installation instructions](tools/CharacterPicker/README.md#install-the-built-in-guest-profiles)
 
 ### Select a guest character manually
@@ -197,7 +193,7 @@ The script recreates `dist/` and runs the automated tests. For a fresh standard-
 
 1. Open **Actions → Prepare Windows release → Run workflow** and select `master`. Enter a new version such as `1.0.1` or `1.0.2`, plus an optional note for players.
 2. Open the link in the run summary, click **Create pull request**, review the release notes and merge the release PR into `master` under the usual branch rules. The branch updates `VERSION`, the README badge and the [release notes](tools/release-notes/coop.md). The picker, both mod builds and the Windows package read the same version.
-3. After the merged commit passes the Windows build and uninstall tests, download `RDR2-COOP.zip` and `SHA256SUMS.txt` from **Releases → the version you prepared** (older releases retain their original ZIP name). To check a download locally, place both files in the same folder and run `sha256sum -c SHA256SUMS.txt`.
+3. After the release job passes, download `RDR2-COOP-Players.zip`, `RDR2-COOP.zip` and `SHA256SUMS.txt` into the same folder and run `sha256sum -c SHA256SUMS.txt`. The Players download is the unchanged tested ZIP. The legacy archive adds the launcher startup file required by the v1.0.2 updater.
 
 If publication is interrupted, use **Re-run failed jobs** on the **Build Windows settings app** run for the release commit. It resumes the draft for that tag. Published assets are preserved. Maintainers can also push a `vX.Y.Z` tag matching the checked-in `VERSION` and release notes to use the same build and publish checks.
 

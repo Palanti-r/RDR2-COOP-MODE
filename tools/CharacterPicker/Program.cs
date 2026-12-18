@@ -8,13 +8,12 @@ using RDR2Coop.Net;
 static class Program
 {
     [STAThread]
-    static void Main(string[] args)
+    static void Main()
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        string game = args.Length == 2 && args[0] == "--install-character-mods" ? args[1] : null;
         using (var icon = new Icon(typeof(Program), "Launcher.ico"))
-        using (var picker = new CharacterPicker(game) { Icon = icon })
+        using (var picker = new CharacterPicker() { Icon = icon })
             Application.Run(picker);
     }
 }
@@ -33,7 +32,7 @@ sealed partial class CharacterPicker : Form
     readonly Button _save = new FrontierButton { Text = "&Save settings", Accent = true, Size = new Size(166, 42), Enabled = false, Anchor = AnchorStyles.Right };
     string _iniPath;
 
-    public CharacterPicker(string installModsIn)
+    public CharacterPicker()
     {
         using (var version = new StreamReader(typeof(CharacterPicker).Assembly.GetManifestResourceStream("CoopVersion")))
             Text = "RDR2 Co-op Settings v" + version.ReadToEnd().Trim();
@@ -73,10 +72,6 @@ sealed partial class CharacterPicker : Form
         grid.Controls.Add(_tabs, 0, 3);
         grid.SetColumnSpan(_tabs, 2);
         grid.Controls.Add(_status, 0, 4);
-        var install = new FrontierButton { Text = "Install co-op…", AutoSize = true, Height = 42 };
-        install.Click += (_, __) => InstallCoop();
-        var installMods = new FrontierButton { Text = "Install character mods…", AutoSize = true, Height = 42 };
-        installMods.Click += (_, __) => InstallCharacterMods(null);
         var uninstall = new FrontierButton { Text = "Uninstall co-op…", AutoSize = true, Height = 42 };
         uninstall.Click += (_, __) =>
         {
@@ -84,7 +79,7 @@ sealed partial class CharacterPicker : Form
             if (target != null && UninstallDialog.ConfirmAndStart(this, target)) Close();
         };
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
-        actions.Controls.AddRange(new Control[] { install, uninstall, installMods, _save });
+        actions.Controls.AddRange(new Control[] { uninstall, _save });
         grid.Controls.Add(actions, 1, 4);
         Controls.Add(grid);
 
@@ -114,9 +109,7 @@ sealed partial class CharacterPicker : Form
         SetEditingEnabled(false);
 
         string folder = AppDomain.CurrentDomain.BaseDirectory;
-        if (installModsIn != null)
-            Shown += (_, __) => InstallCharacterMods(installModsIn);
-        else if (File.Exists(Path.Combine(folder, "RDR2.exe")))
+        if (File.Exists(Path.Combine(folder, "RDR2.exe")))
         {
             string path = InstallationDiagnostics.FindActiveIni(folder);
             if (path != null) OpenSettings(path);
@@ -258,53 +251,6 @@ sealed partial class CharacterPicker : Form
             return null;
         }
         return Path.GetDirectoryName(Path.GetFullPath(Path.Combine(game, "RDR2.exe")));
-    }
-
-    async void InstallCoop()
-    {
-        string game = ChooseGameDirectory(_diagnostics.GameDirectory, "Install co-op");
-        if (game == null) return;
-        string source = AppDomain.CurrentDomain.BaseDirectory;
-        if (File.Exists(Path.Combine(source, "RDR2.exe")) || !File.Exists(Path.Combine(source, "RDR2Coop.asi")))
-        {
-            using (var folder = new FolderBrowserDialog { Description = "Choose the extracted full RDR2-Coop package of this launcher version.", ShowNewFolderButton = false })
-            {
-                if (folder.ShowDialog(this) != DialogResult.OK) return;
-                source = folder.SelectedPath;
-            }
-        }
-        if (MessageBox.Show(this, "Install the modern co-op loader from:\n" + source + "\n\nInto:\n" + game
-            + "\n\nClose RDR2 and back up your saves first. Existing shared loaders and settings will be kept. Different co-op files require a manual update.",
-            "Install co-op", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
-        Enabled = false;
-        try
-        {
-            string result = await System.Threading.Tasks.Task.Run(() =>
-            {
-                if (!CoopInstaller.Same(Path.Combine(source, "RDR2-COOP.exe"), Application.ExecutablePath))
-                    throw new IOException("Use the extracted package matching this launcher version.");
-                return CoopInstaller.Install(source, game);
-            });
-            if (IsDisposed || Disposing) return;
-            SetGameFolder(game);
-            _status.Text = result;
-            MessageBox.Show(this, result, "Install co-op");
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is System.Security.SecurityException)
-        {
-            if (!IsDisposed && !Disposing) MessageBox.Show(this, ex.Message, "Installation incomplete");
-        }
-        finally { if (!IsDisposed && !Disposing) Enabled = true; }
-    }
-
-    void InstallCharacterMods(string game)
-    {
-        game = ChooseGameDirectory(game ?? _diagnostics.GameDirectory, "Install character mods");
-        if (game == null) return;
-        if (!string.Equals(game, _diagnostics.GameDirectory, StringComparison.OrdinalIgnoreCase)) SetGameFolder(game);
-        using (var dialog = new PlayableNpcDialog(game))
-            if (dialog.ShowDialog(this) == DialogResult.OK)
-                _status.Text = "Playable profiles installed. Restart RDR2 to use them.";
     }
 
     void SaveSettings()
