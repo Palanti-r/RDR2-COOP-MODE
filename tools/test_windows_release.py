@@ -159,6 +159,12 @@ esac
                          [hashlib.sha256(asset.read_bytes()).hexdigest() + "  " + asset.name
                           for asset in (players, legacy)])
         publish(True, "already published")
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                        "commit", "--allow-empty", "-qm", "Merge identical tagged sources"], check=True)
+        env["GITHUB_SHA"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        publish(True, "already published")
+        Path("draft").write_text("true")
+        publish(False, "points to a different commit")
         env["GITHUB_SHA"] = "0" * 40
         publish(False, "points to a different commit")
 
