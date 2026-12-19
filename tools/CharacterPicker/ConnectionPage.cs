@@ -19,6 +19,7 @@ sealed partial class ConnectionPage : FrontierPage
 
     readonly Button _test = new FrontierButton { Text = "Test connection", AutoSize = true };
 
+    public string PeerPassword { get; set; }
     public ServerButtons Checks => new ServerButtons(_test, _voiceTest);
     public bool Hosting => _mode.SelectedIndex >= 1;
     public event EventHandler RoleChanged;
@@ -82,8 +83,8 @@ sealed partial class ConnectionPage : FrontierPage
         _test.Text = "Testing UDP…";
         try
         {
-            string address = Hosting ? "127.0.0.1" : _guestServer.Text.Trim();
-            int port = int.Parse(Port(Hosting ? _hostPort.Text : _guestPort.Text, "UDP port"));
+            string address = PeerPassword != null || Hosting ? "127.0.0.1" : _guestServer.Text.Trim();
+            int port = PeerPassword != null ? PeerSession.Port : int.Parse(Port(Hosting ? _hostPort.Text : _guestPort.Text, "UDP port"));
             if (string.IsNullOrWhiteSpace(address))
                 throw new ArgumentException("Enter a server IP address or DNS hostname, not a room-list name.");
 

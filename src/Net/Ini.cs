@@ -14,6 +14,17 @@ namespace RDR2Coop.Net
     {
         readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        internal void UsePeer(bool host, string password)
+        {
+            _values["Coop.RunServer"] = "No";
+            _values["Coop.Server"] = "127.0.0.1";
+            _values["Coop.Port"] = PeerSession.Port.ToString();
+            _values["Coop.Password"] = password;
+            _values["Coop.PreferHost"] = host ? "Yes" : "No";
+            _values["Voice.ServerMode"] = "Local";
+            _values["Voice.Port"] = PeerSession.VoicePort.ToString();
+        }
+
         public static Ini Load(string path) => Parse(ReadText(path));
 
         public static Ini Parse(string text)

@@ -243,7 +243,7 @@ sealed class FrontierPages : UserControl
                 _selected = value;
                 _buttons[value].Active = true; _buttons[value].Invalidate();
                 value.Show(); value.BringToFront();
-                _help.Text = value.HelpText ?? "";
+                _help.Text = Words.Get(value.HelpText ?? "");
                 _help.Visible = _help.Text.Length > 0;
                 _navigation.ScrollControlIntoView(_buttons[value]);
             }
@@ -268,6 +268,8 @@ sealed class FrontierPages : UserControl
         grid.Controls.Add(_navigation, 0, 0); grid.Controls.Add(paper, 1, 0);
         Controls.Add(grid);
     }
+    public void UpdateHelp() { if (_selected != null) _help.Text = Words.Get(_selected.HelpText ?? ""); }
+
     public void AddPage(FrontierPage page, string label = null)
     {
         if (_buttons.ContainsKey(page)) return;
