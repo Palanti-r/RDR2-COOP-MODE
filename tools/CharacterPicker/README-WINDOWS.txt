@@ -4,6 +4,22 @@ Close RDR2. For a fresh install, copy the contents of the RDR2-Coop folder
 beside RDR2.exe. Start RDR2-COOP.exe to configure your connection. Back up
 existing mods before copying any files.
 
+Play with friends
+-----------------
+Use the same ZIP on each PC. Before launching the game, open RDR2-COOP.exe
+and select Play together. Click the globe to change the launcher language.
+
+1. Host: Create room > Copy invite. Send it privately to friends you trust.
+2. Friend: Copy the invite, then click Paste invite and join.
+3. When Connected appears, keep the launcher open. Host loads Story Mode
+   first, then friends load their saves. Closing the host launcher ends play.
+
+If asked for a reply, connect one friend at a time within two minutes.
+Friend clicks Copy reply and sends it to host. Host copies the message,
+clicks Have a reply? if shown, then Paste reply. Host clicks Copy reply
+and sends it back. Friend copies it and clicks Paste reply.
+Direct play shares your IP with peers. If it fails, try another host.
+
 Updates from GitHub
 -------------------
 The new launcher downloads RDR2-COOP-Players.zip when available. Older
@@ -44,7 +60,8 @@ Manual installation
    Do not copy shdn/scripts into scripts: that is the alternative legacy mod.
    Disable any older co-op DLL in scripts and avoid running two co-op loaders.
    Review other ScriptHookRDR2DotNet/enRage mods before changing their loaders.
-4. Open RDR2-COOP.exe in the game folder, choose Host or Guest
+4. For Play together follow the steps above and skip step 5. For a
+   traditional server, open RDR2-COOP.exe, choose Connection > Host or Guest
    and save. Connection > Test connection checks UDP and protocol, not the
    room password. If any profile files are missing, copy them from
    the full package. Restart RDR2 after repairing the loader or profiles.

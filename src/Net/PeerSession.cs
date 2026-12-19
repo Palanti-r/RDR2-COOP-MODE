@@ -5,6 +5,20 @@ using System.Text.RegularExpressions;
 
 namespace RDR2Coop.Net
 {
+    public sealed partial class Ini
+    {
+        internal void UsePeer(bool host, string password)
+        {
+            _values["Coop.RunServer"] = "No";
+            _values["Coop.Server"] = "127.0.0.1";
+            _values["Coop.Port"] = PeerSession.Port.ToString();
+            _values["Coop.Password"] = password;
+            _values["Coop.PreferHost"] = host ? "Yes" : "No";
+            _values["Voice.ServerMode"] = "Local";
+            _values["Voice.Port"] = PeerSession.VoicePort.ToString();
+        }
+    }
+
     // One session per installation. The launcher owns the handle for the
     // duration of play. A crash closes it too. Never rewrite saved profiles.
     public static class PeerSession
