@@ -29,6 +29,14 @@ try {
         $process.Dispose()
     }
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $root 'RDR2-Coop/RDR2-COOP.exe')))
+    $iniPath = Join-Path $root 'temporary.ini'
+    $ticket = [RDR2Coop.Net.PeerSession]::Start($iniPath, $true, ('A' * 32))
+    try {
+        $roomSettings = [RDR2Coop.Net.Ini]::Parse("[Coop]`nServer=saved")
+        [RDR2Coop.Net.PeerSession]::Apply($iniPath, $roomSettings)
+        if ($roomSettings.Get('Coop', 'Server', '') -ne '127.0.0.1') { throw 'Room settings unreadable' }
+    } finally { $ticket.Dispose() }
+    if (Test-Path "$iniPath.peer") { throw 'Room settings left behind' }
     $getStyle = [System.Windows.Forms.Control].GetMethod('GetStyle', [Reflection.BindingFlags]'Instance,NonPublic')
     $ink = [Drawing.Color]::FromArgb(33, 24, 19)
     foreach ($name in @('FrontierBanner', 'FrontierPaper', 'FrontierButton')) {
