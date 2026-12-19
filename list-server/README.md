@@ -17,3 +17,9 @@ account; review that target before deploying. Public hosts normally refresh
 once a minute, and listings expire after about three minutes. The Worker
 limits rooms per IPv4 address. A public listing exposes the room address,
 not its password.
+
+## Private invitations (operator setup)
+
+The separate WebSocket route at `/v1/p2p/<room digest>` pairs one host and up to three guests. Deploy the updated Worker from this directory with `npx wrangler deploy` in the owning Cloudflare account. Keep both migrations in wrangler.jsonc, including v2 for PAIRING. Test with two Windows PCs before advertising automatic pairing. Until deployment, players can exchange encrypted replies manually.
+
+The service sees source addresses, a digest and encrypted messages. It does not publish private rooms or carry game or voice data. Clients use Google STUN for address discovery. For another Worker, set `RDR2COOP_SIGNAL_URL` to its wss:// origin before opening the launcher, or set it to `manual` for clipboard pairing. For restrictive networks, operators can supply a TURN service via `RDR2COOP_TURN_URL`, `RDR2COOP_TURN_USER` and `RDR2COOP_TURN_PASSWORD` on both PCs. Use temporary credentials. No TURN service is bundled.

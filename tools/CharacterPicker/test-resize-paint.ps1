@@ -81,7 +81,7 @@ try {
         $tabs = $pickerType.GetField('_tabs', $fields).GetValue($picker)
         $help = $tabs.GetType().GetField('_help', $fields).GetValue($tabs)
         $pages = @($tabs.GetType().GetField('_buttons', $fields).GetValue($tabs).Keys)
-        foreach ($title in @('Connection', 'VPS server', 'Room registries', 'Diagnostics', 'Network', 'General', 'Key bindings', 'Visuals', 'Gameplay', 'Convenience', 'Games')) {
+        foreach ($title in @('Play together', 'Connection', 'VPS server', 'Room registries', 'Diagnostics', 'Network', 'General', 'Key bindings', 'Visuals', 'Gameplay', 'Convenience', 'Games')) {
             if ($pages.Text -notcontains $title) { throw "Missing page $title" }
         }
         if ($pages.Text -contains 'God Mode / Debug' -or $pages.Text -contains 'Advanced') { throw 'Developer controls still visible.' }
@@ -99,6 +99,17 @@ try {
         }
         if ($networkRows -ne 1) { throw "Expected one Network Debug control, found $networkRows." }
         $picker.Show()
+        $globe = $picker.Controls.Find('LanguagePicker', $true)[0]
+        if (!$globe.Image -or $globe.ContextMenuStrip.Items.Count -ne 10) { throw 'Language menu missing' }
+        $peer = $pickerType.GetField('_peer', $fields).GetValue($picker)
+        $create = $peer.GetType().GetField('create', $fields).GetValue($peer)
+        $translations = foreach ($item in $globe.ContextMenuStrip.Items) {
+            $item.PerformClick()
+            $create.Text
+        }
+        $globe.ContextMenuStrip.Items[0].PerformClick()
+        if ($create.Text -ne 'Create room' -or @($translations | Sort-Object -Unique).Count -lt 9) { throw 'Room translations missing' }
+        if (!(Test-Path (Join-Path $root 'RDR2-Coop/RDR2Coop/Peer/RDR2CoopPeer.exe'))) { throw 'Missing peer helper' }
         $connection = $pickerType.GetField('_connection', $fields).GetValue($picker)
         $tabs.SelectedTab = $connection
         $mode = $connection.GetType().GetField('_mode', $fields).GetValue($connection)

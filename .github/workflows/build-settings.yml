@@ -11,6 +11,8 @@ on:
       - 'src/Net/**'
       - 'src/Mod/**'
       - 'third_party/**'
+      - 'p2p/**'
+      - 'list-server/**'
       - 'voice/**'
       - 'voice-tests/**'
       - 'RDR2Coop.ini'
@@ -68,6 +70,16 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet-9
         with:
           dotnet-version: '9.0.x'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: p2p/go.mod
+          cache-dependency-path: p2p/go.sum
+      - name: Test private room signaling
+        run: node --experimental-default-type=module --test list-server/test/pairing.test.mjs
+      - name: Test encrypted peer connections and voice forwarding
+        working-directory: p2p
+        run: go test -race -timeout 60s ./...
 
       - name: Cache pinned upstream Windows package
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

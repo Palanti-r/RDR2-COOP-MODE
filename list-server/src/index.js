@@ -20,6 +20,11 @@ const MAX_PER_ADDRESS = 3;
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (/^\/v1\/p2p\/[a-f0-9]{64}$/.test(url.pathname)) {
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, {status: 426});
+      return env.PAIRING.get(env.PAIRING.idFromName(url.pathname)).fetch(request);
+    }
     const stub = env.ROOMS.get(env.ROOMS.idFromName("rooms"));
     return stub.fetch(request);
   },
@@ -113,4 +118,35 @@ export class RoomList {
     await this.storage.put(key, room);
     return json({ ok: true, address, ttl: TTL_MS / 1000 });
   }
+}
+
+// Each unlisted room has one ephemeral signaling mailbox. No room password,
+// SDP, voice or game traffic is stored. The launcher authenticates envelopes.
+export class Pairing {
+  constructor(ctx) { this.ctx = ctx; }
+  async fetch(request) {
+    const role = new URL(request.url).searchParams.get("role");
+    if (role !== "host" && role !== "guest") return new Response(null, {status: 400});
+    if (this.ctx.getWebSockets(role).length >= (role === "host" ? 1 : 3))
+      return new Response(null, {status: 409});
+    if (role === "guest" && !this.ctx.getWebSockets("host").length)
+      return new Response(null, {status: 404});
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server, [role]);
+    server.serializeAttachment({role, remaining: role === "host" ? 64 : 4});
+    return new Response(null, {status: 101, webSocket: client});
+  }
+  webSocketMessage(socket, message) {
+    const meta = socket.deserializeAttachment();
+    if (typeof message !== "string" || message.length > 32768 || !/^[a-zA-Z0-9_-]+$/.test(message) || !meta.remaining) {
+      socket.close(1008, "Invalid signal");
+      return;
+    }
+    meta.remaining--;
+    socket.serializeAttachment(meta);
+    for (const peer of this.ctx.getWebSockets(meta.role === "host" ? "guest" : "host")) {
+      try { peer.send(message); } catch { /* disconnected during delivery */ }
+    }
+  }
+  webSocketClose(socket) { socket.close(1000); }
 }

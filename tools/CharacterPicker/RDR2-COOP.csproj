@@ -23,6 +23,7 @@
     <Compile Include="../../src/Net/*.cs" Link="Net/%(Filename)%(Extension)" />
     <Compile Include="../../src/Mod/BuiltInServer.cs" Link="BuiltInServer.cs" />
     <Compile Include="../../src/Mod/VoiceProcess.cs" Link="VoiceProcess.cs" />
+    <EmbeddedResource Include="Languages.txt" LogicalName="LauncherLanguages" />
     <EmbeddedResource Include="Launcher.ico" LogicalName="Launcher.ico" />
     <EmbeddedResource Include="../../art/fonts/Oswald.ttf" LogicalName="CoopOswald" />
     <EmbeddedResource Include="../../art/fonts/Oswald-OFL.txt" LogicalName="CoopOswaldLicense" />

@@ -23,6 +23,7 @@ sealed partial class CharacterPicker : Form
     const string IniName = "RDR2Coop.ini";
     readonly TextBox _location = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Settings file" };
     readonly FrontierPages _tabs = new FrontierPages { Dock = DockStyle.Fill };
+    readonly PeerPage _peer;
     readonly ConnectionPage _connection = new ConnectionPage();
     readonly RoomRegistriesPage _registries = new RoomRegistriesPage();
     readonly DiagnosticsPage _diagnostics;
@@ -60,10 +61,11 @@ sealed partial class CharacterPicker : Form
 
         var browse = new FrontierButton { Text = "&Browse…", Size = new Size(122, 38), Anchor = AnchorStyles.Right };
         browse.Click += (_, __) => Browse();
+        _peer = new PeerPage(_connection, () => _iniPath);
         _connection.SaveForServer = SaveAndReadSettings;
         FormClosing += (_, e) =>
         {
-            if (_connection.LocalRunning && e.CloseReason == CloseReason.UserClosing &&
+            if ((_connection.LocalRunning || _peer.Running) && e.CloseReason == CloseReason.UserClosing &&
                 MessageBox.Show(this, "Closing stops the local server and disconnects all players. Continue?",
                     "Local server", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 e.Cancel = true;
@@ -100,6 +102,7 @@ sealed partial class CharacterPicker : Form
         foreach (var page in new FrontierPage[] { _connection, _registries, _connection.RemotePage, _diagnostics })
             page.HelpText = TabHelp(page.Text);
         foreach (var page in _settings) page.HelpText = TabHelp(page.Text);
+        _tabs.AddPage(_peer);
         _tabs.AddPage(_connection);
         _tabs.AddPage(_connection.RemotePage);
         _tabs.AddPage(_diagnostics);
@@ -113,6 +116,7 @@ sealed partial class CharacterPicker : Form
             if (_tabs.SelectedTab == _diagnostics) await _diagnostics.RefreshReport();
         };
         FrontierTheme.Apply(this);
+        Words.Install(this, banner, () => { _tabs.UpdateHelp(); _peer.UpdateLanguage(); });
         ActiveControl = null;
         SetEditingEnabled(false);
 
@@ -163,8 +167,8 @@ sealed partial class CharacterPicker : Form
 
     bool RequireStoppedServer()
     {
-        if (!_connection.LocalRunning) return false;
-        MessageBox.Show(this, "Stop the local server in Connection first.");
+        if (!_connection.LocalRunning && !_peer.Running) return false;
+        MessageBox.Show(this, "Disconnect Play together or stop the local server first.");
         return true;
     }
 
@@ -202,7 +206,7 @@ sealed partial class CharacterPicker : Form
 
     void SetEditingEnabled(bool enabled)
     {
-        _connection.Enabled = _registries.Enabled = _checks.Enabled = _save.Enabled = enabled;
+        _peer.Enabled = _connection.Enabled = _registries.Enabled = _checks.Enabled = _save.Enabled = enabled;
         foreach (var page in _settings) page.Enabled = enabled;
     }
 

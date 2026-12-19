@@ -83,15 +83,15 @@ sealed partial class ConnectionPage
         _voiceTest.Text = "Testing voice…";
         try
         {
-            bool follow = _follow.Checked;
-            string host = Address(follow ? (Hosting ? "127.0.0.1" : _guestServer.Text) : _voiceAddress.Text);
-            string port = VoicePort();
+            bool follow = PeerPassword != null || _follow.Checked;
+            string host = PeerPassword != null ? "127.0.0.1" : Address(follow ? (Hosting ? "127.0.0.1" : _guestServer.Text) : _voiceAddress.Text);
+            string port = PeerPassword != null ? PeerSession.VoicePort.ToString() : VoicePort();
             string secret = _voicePassword.Text.Trim();
             if (follow)
             {
-                string password = (Hosting ? _hostPassword : _guestPassword).Text.Trim();
+                string password = PeerPassword ?? (Hosting ? _hostPassword : _guestPassword).Text.Trim();
                 if (password.Length == 0) throw new ArgumentException("Enter the game room password first.");
-                secret = VoiceRoomKey.Derive(password, int.Parse(Port((Hosting ? _hostPort : _guestPort).Text, "Game port")));
+                secret = VoiceRoomKey.Derive(password, PeerPassword != null ? PeerSession.Port : int.Parse(Port((Hosting ? _hostPort : _guestPort).Text, "Game port")));
             }
             string target = host + ":" + port;
             int code = await Task.Run(() => Probe(follow, host, port, secret));

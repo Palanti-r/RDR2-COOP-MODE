@@ -60,8 +60,34 @@ static partial class NetTests
         Check(RoomProbe.ReadReply(new byte[] { 82, 68, 67, 65, 14, 0, 0, 0, 0, 4, 0 }).HasPassword, "legacy password flag");
     }
 
+    static void PrivateRoom()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "[Coop]\nServer=saved\nRunServer=Yes\n[Voice]\nEnabled=No");
+            foreach (bool host in new[] { true, false })
+            {
+                var ini = Ini.Load(path);
+                using (PeerSession.Start(path, host, new string('A', 32)))
+                {
+                    PeerSession.Apply(path, ini);
+                    Check(ini.Get("Coop","Server","") == "127.0.0.1" &&
+                        ini.Get("Coop","PreferHost","") == (host ? "Yes" : "No") &&
+                        ini.Get("Coop","RunServer","") == "No" &&
+                        ini.Get("Voice","Enabled","") == "No", "private room overrides");
+                }
+                ini = Ini.Load(path);
+                PeerSession.Apply(path, ini);
+                Check(ini.Get("Coop","Server","") == "saved" && !File.Exists(path + ".peer"), "saved server restored");
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
     static int Main()
     {
+        Run("temporary private room", PrivateRoom);
         Run("remote relay SSH controls", RemoteRelayControls);
         Run("launcher local server and mode persistence", LauncherServer);
         Run("direct read-only UDP connection probe", DirectRoomProbe);

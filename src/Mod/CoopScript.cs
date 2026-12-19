@@ -190,6 +190,7 @@ namespace RDR2Coop.Mod
             if (!File.Exists(iniPath)) iniPath = Path.Combine(BaseDirectory, "..", "scripts", "RDR2Coop.ini");   // our .NET 9 loader: the DLL is in RDR2Coop\, the settings stay in scripts\
             if (!File.Exists(iniPath)) Log("settings file not found next to the game or in scripts\\; using defaults");
             var ini = Ini.Load(iniPath);
+            PeerSession.Apply(iniPath, ini);
             _iniPath = iniPath;
             _voice = new VoiceChat(ini, iniPath, ParseKey(ini.Get("Keys", "PushToTalk", "T"), Keys.T));
             _networkDebug = ini.NetworkDebug;

@@ -13,9 +13,21 @@ An unofficial Red Dead Redemption 2 **Story Mode** co-op mod for a host and up t
 1. Download `RDR2-COOP-Players.zip` from new releases (or `RDR2-COOP.zip` for Actions builds and older releases), close RDR2 and back up your Story Mode saves. Extract the whole ZIP outside the game folder. **Releases** contains published builds (older releases keep the old ZIP name); recent fixes on `master` may only be in a successful workflow's **Artifacts**.
 2. **Fresh install** — Copy the **contents** of the extracted `RDR2-Coop` folder beside `RDR2.exe`. Check that `vfs.asi` is next to the game and that `lml/RDR2CoopPlayableCharacters/` contains both `metapeds.ymt` and `install.xml`. If you already use mods, back up your files and keep existing working loaders, settings and custom profiles. Check ScriptHook compatibility before starting RDR2.
 3. **Updating** — Close RDR2 and save launcher settings. In `RDR2-COOP.exe`, choose **Check for updates** for stable releases or **Update from master** for the [latest tested development ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/master-build/RDR2-COOP.zip). If your launcher has no updater, use the new ZIP. [Release notes](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/tag/v1.0.3) · [Update guide](GUIDE.md#launcher-updates)
-4. Open the installed settings app. Choose **Connection → Host** or **Guest**, then **Save settings**. Launch Story Mode, load a save and press **F10 twice within three seconds**. Hosts choose **Host here**; guests can find rooms in **Games**. Use compatible protocol 14 builds on every player and relay, ideally the same ZIP on both PCs.
+4. For a private game use **Play together** below. For an existing server or traditional hosting, open the installed settings app. Choose **Connection → Host** or **Guest**, then **Save settings**. Launch Story Mode, load a save and press **F10 twice within three seconds**. Hosts choose **Host here**; guests can find rooms in **Games**. Use compatible protocol 14 builds on every player and relay, ideally the same ZIP on both PCs.
 
 A LAN group can use the built-in relay. For guests outside the LAN, the host or dedicated relay must be reachable over **UDP 27460** by default. A public room listing advertises the endpoint; it does not open the port. [Connection and relay guide](GUIDE.md#dedicated-and-mock-servers)
+
+## Play together with friends
+
+Use the same build on all PCs. Open **RDR2-COOP.exe** beside the game before launching RDR2. Click the globe to change language.
+
+1. **Host** — Choose **Play together → Create room → Copy invite**. Send it privately to up to three friends.
+2. **Friends** — Copy the entire invitation, then click **Paste invite and join**.
+3. When **Connected** appears, keep the launcher open. Have the host load Story Mode first, then friends can load their saves. Closing the host launcher ends the room. To switch rooms, close the game first.
+
+**If asked for a reply**, one friend at a time clicks **Copy reply** and sends it to the host. The host copies it, selects **Have a reply?** if shown, clicks **Paste reply**, then **Copy reply** and sends the result back. The friend copies that message and clicks **Paste reply** within two minutes. This step is required until the [matching service](list-server/README.md) is deployed.
+
+Only share invitations with trusted friends. They grant access to the private room and direct connections reveal addresses to peers. No personal VPS or port setup is needed on supported networks. Some networks block direct connections. Try another host or a dedicated server if pairing fails. The globe changes the friends screen, navigation and common launcher controls. Advanced settings, diagnostics and the game can still display English.
 
 ## Host from the launcher
 
