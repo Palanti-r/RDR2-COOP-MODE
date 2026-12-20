@@ -154,12 +154,33 @@ sealed class FrontierButton : Button
     public bool NavigationItem { get; set; }
     public bool Active { get; set; }
     bool _hover, _pressed;
+    readonly Timer _marquee = new Timer { Interval = 30 };
+    readonly System.Diagnostics.Stopwatch _scrollClock = new System.Diagnostics.Stopwatch();
+
+    void ResetMarquee()
+    {
+        _marquee?.Stop();
+        _scrollClock?.Reset();
+        Invalidate();
+    }
+
+    protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); ResetMarquee(); }
+    protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); ResetMarquee(); }
+    protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); ResetMarquee(); }
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); ResetMarquee(); }
+    protected override void OnHandleDestroyed(EventArgs e) { ResetMarquee(); base.OnHandleDestroyed(e); }
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _marquee.Stop(); _marquee.Dispose(); }
+        base.Dispose(disposing);
+    }
     public FrontierButton()
     {
         SetStyle(FrontierTheme.RoundedPaintStyles, true);
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         UseVisualStyleBackColor = false;
+        _marquee.Tick += (_, __) => Invalidate();
     }
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = _pressed = false; Invalidate(); }
@@ -173,10 +194,38 @@ sealed class FrontierButton : Button
         if (_pressed && Enabled) fill = ControlPaint.Dark(fill);
         FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 9, fill);
         var bounds = Rectangle.Inflate(ClientRectangle, -13, -3);
-        TextRenderer.DrawText(e.Graphics, NavigationItem ? Text.ToUpperInvariant() : Text, Font, bounds,
-            Enabled ? FrontierTheme.Cream : Color.FromArgb(180, 164, 145),
-            (NavigationItem ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) |
-            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+        string label = NavigationItem ? Text.ToUpperInvariant() : Text;
+        Color color = Enabled ? FrontierTheme.Cream : Color.FromArgb(180, 164, 145);
+        const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+        int textWidth = TextRenderer.MeasureText(e.Graphics, label, Font,
+            new Size(int.MaxValue, int.MaxValue), flags).Width;
+        if (bounds.Width > 0 && bounds.Height > 0 && textWidth > bounds.Width && Visible && !IsDisposed && !Disposing)
+        {
+            if (!_marquee.Enabled) { _scrollClock.Restart(); _marquee.Start(); }
+            int overflow = textWidth - bounds.Width;
+            const double pause = 0.9, speed = 35.0;
+            double travel = overflow / speed;
+            double phase = _scrollClock.Elapsed.TotalSeconds % (2 * (pause + travel));
+            double offset = phase < pause ? 0 : phase < pause + travel ? (phase - pause) * speed
+                : phase < 2 * pause + travel ? overflow : overflow - (phase - 2 * pause - travel) * speed;
+            var state = e.Graphics.Save();
+            try
+            {
+                e.Graphics.SetClip(bounds, CombineMode.Intersect);
+                TextRenderer.DrawText(e.Graphics, label, Font,
+                    new Rectangle(bounds.X - (int)offset, bounds.Y, textWidth, bounds.Height),
+                    color, flags | TextFormatFlags.Left | TextFormatFlags.PreserveGraphicsClipping);
+            }
+            finally { e.Graphics.Restore(state); }
+        }
+        else
+        {
+            _marquee.Stop();
+            _scrollClock.Reset();
+            if (bounds.Width > 0 && bounds.Height > 0)
+                TextRenderer.DrawText(e.Graphics, label, Font, bounds, color, flags |
+                    (NavigationItem ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.EndEllipsis);
+        }
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -5, -5), FrontierTheme.Cream, fill);
     }
 }
