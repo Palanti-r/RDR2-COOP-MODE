@@ -81,9 +81,10 @@ try {
         $tabs = $pickerType.GetField('_tabs', $fields).GetValue($picker)
         $help = $tabs.GetType().GetField('_help', $fields).GetValue($tabs)
         $pages = @($tabs.GetType().GetField('_buttons', $fields).GetValue($tabs).Keys)
-        foreach ($title in @('Connection', 'VPS server', 'Room registries', 'Diagnostics', 'Network', 'General', 'Key bindings', 'Visuals', 'Gameplay', 'Convenience', 'Games')) {
+        foreach ($title in @('Connection', 'VPS server', 'Room registries', 'Diagnostics', 'Network', 'Key bindings', 'Visuals', 'Gameplay', 'Convenience', 'Games')) {
             if ($pages.Text -notcontains $title) { throw "Missing page $title" }
         }
+        if ($pages.Text -contains 'General' -or $pages.Text -contains 'Coop') { throw 'General settings page still visible.' }
         if ($pages.Text -contains 'God Mode / Debug' -or $pages.Text -contains 'Advanced') { throw 'Developer controls still visible.' }
         $settings = $pickerType.GetField('_settings', $fields).GetValue($picker)
         $networkRows = 0
