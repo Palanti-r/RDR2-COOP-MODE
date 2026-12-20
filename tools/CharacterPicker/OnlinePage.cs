@@ -1,0 +1,294 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using RDR2Coop.Mod;
+using RDR2Coop.Net;
+
+sealed class OnlinePage : FrontierPage
+{
+    readonly ConnectionPage connection;
+    readonly TextBox room = new TextBox { Text = "Friends", MaxLength = 32 };
+    readonly TextBox passwordBox = new TextBox { UseSystemPasswordChar = true, MaxLength = 128 };
+    readonly TextBox invite = new TextBox { MaxLength = 64 };
+    readonly CheckBox publish = new CheckBox { Text = "List my room publicly", AutoSize = true };
+    readonly ComboBox rooms = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 310 };
+    readonly Button create = new FrontierButton { Text = "Create room", Accent = true };
+    readonly Button refresh = new FrontierButton { Text = "Browse rooms" };
+    readonly Button join = new FrontierButton { Text = "Join room" };
+    readonly Button copy = new FrontierButton { Text = "Copy invite" };
+    readonly Button leave = new FrontierButton { Text = "Disconnect", AutoSize = true };
+    readonly Label state = new Label { AutoSize = true, MaximumSize = new Size(540, 0) };
+    readonly Label audio = new Label { AutoSize = true };
+    readonly Label route = new Label { AutoSize = true };
+    Process browser, peer;
+    BuiltInServer server;
+    IDisposable session;
+    bool hosting;
+    int count;
+    int generation;
+    public bool Running { get; private set; }
+    public event EventHandler Changed;
+    string Binary => Path.Combine(AppContext.BaseDirectory, "RDR2Coop", "Peer", "RDR2CoopPeer.exe");
+
+    public OnlinePage(ConnectionPage connection) : base("Online Co-op")
+    {
+        this.connection = connection;
+        var panel = ConnectionPage.CreateLayout();
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
+        scroll.Controls.Add(panel);
+        Controls.Add(scroll);
+        ConnectionPage.AddNote(panel, "Create a private room or browse public rooms. Keep the launcher open during Story Mode. Direct connections may reveal your IP to other players.");
+        ConnectionPage.AddRow(panel, "Host room name", room);
+        ConnectionPage.AddRow(panel, "", publish);
+        ConnectionPage.AddRow(panel, "Password (optional)", passwordBox);
+        ConnectionPage.AddWide(panel, new ServerButtons(create, refresh));
+        ConnectionPage.AddRow(panel, "Public rooms", rooms);
+        ConnectionPage.AddRow(panel, "Invite code", invite);
+        ConnectionPage.AddWide(panel, new ServerButtons(join, copy));
+        ConnectionPage.AddWide(panel, state);
+        ConnectionPage.AddWide(panel, route);
+        ConnectionPage.AddWide(panel, audio);
+        ConnectionPage.AddWide(panel, leave);
+        create.Click += async (_, __) => await Start(true);
+        join.Click += async (_, __) => await Start(false);
+        leave.Click += (_, __) => Stop();
+        refresh.Click += (_, __) => Browse();
+        rooms.SelectionChangeCommitted += (_, __) =>
+        {
+            if (!(rooms.SelectedItem is Entry item)) return;
+            invite.Text = "R2-" + item.Code;
+            passwordBox.Clear();
+            ShowState(item.Locked ? "Enter the room password, then join." : "Ready to join.");
+        };
+        copy.Click += (_, __) =>
+        {
+            try { Clipboard.SetText(invite.Text); ShowState("Invite copied. Share it privately."); }
+            catch (Exception) { ShowState("Clipboard unavailable. Copy the invite code manually."); }
+        };
+        Disposed += (_, __) => Stop();
+        SetRunning(false);
+        ShowState(File.Exists(Binary) ? "Select a public room or paste an invite code to join." : "Install the complete player ZIP.");
+    }
+
+    void SetRunning(bool value)
+    {
+        Running = value;
+        create.Enabled = refresh.Enabled = join.Enabled = rooms.Enabled =
+            room.Enabled = publish.Enabled = passwordBox.Enabled = !value;
+        invite.ReadOnly = leave.Enabled = value;
+        copy.Enabled = false;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    sealed class Entry
+    {
+        public string Name, Code;
+        public bool Locked;
+        public override string ToString() => Name;
+    }
+
+    void Browse()
+    {
+        rooms.Items.Clear();
+        ShowState("Loading public rooms…");
+        refresh.Enabled = false;
+        try { browser = Launch("list", true); }
+        catch (Exception) { refresh.Enabled = true; ShowState("Install the complete player ZIP."); }
+    }
+
+    void BrowseLine(string line)
+    {
+        if (line == null || line == "offline")
+        {
+            var old = browser;
+            browser = null;
+            CloseChild(old);
+            refresh.Enabled = true;
+            ShowState(line != null ? "Directory unavailable. Check the listener update or use an invite." :
+                rooms.Items.Count == 0 ? "No public rooms. Create one or use an invite." : "Choose a public room from the list.");
+            if (rooms.Items.Count > 0 && Visible && line == null) rooms.DroppedDown = true;
+            return;
+        }
+        var fields = line.Split(' ');
+        if (fields.Length != 5 || fields[0] != "room") return;
+        try
+        {
+            string encoded = fields[4].Replace('-', '+').Replace('_', '/');
+            string name = Encoding.UTF8.GetString(Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '=')));
+            bool locked = fields[3] == "true";
+            rooms.Items.Add(new Entry { Code = fields[1], Locked = locked,
+                Name = name + "  " + fields[2] + "/4" + (locked ? "  [Password]" : "") });
+        }
+        catch (FormatException) { }
+    }
+
+    Process Launch(string args, bool list)
+    {
+        var child = new Process { StartInfo = new ProcessStartInfo(Binary, args)
+            { UseShellExecute=false, CreateNoWindow=true, RedirectStandardInput=true, RedirectStandardOutput=true,
+              WorkingDirectory=Path.GetDirectoryName(Binary), StandardOutputEncoding=Encoding.UTF8 } };
+        child.OutputDataReceived += (_, line) =>
+        {
+            try { BeginInvoke((Action)(() =>
+            {
+                if (list ? browser != child : peer != child) return;
+                if (list) BrowseLine(line.Data);
+                else if (line.Data == null) Fail("Connection ended.");
+                else HandleLine(line.Data);
+            })); }
+            catch (InvalidOperationException) { }
+        };
+        try { child.Start(); child.BeginOutputReadLine(); return child; }
+        catch { CloseChild(child); throw; }
+    }
+
+    void ShowState(string text) { state.Text = text; }
+    void Fail(string message) { Stop(); ShowState(message); }
+
+    static string Encode(byte[] data) => Convert.ToBase64String(data).TrimEnd('=').Replace('+','-').Replace('/','_');
+
+    public static string RoomKey(string code, string password)
+    {
+        if (password.Length == 0) return code;
+        using (var kdf = new Rfc2898DeriveBytes(password, Encoding.ASCII.GetBytes("coop-v1:" + code), 600000, HashAlgorithmName.SHA256))
+            return Encode(kdf.GetBytes(16));
+    }
+
+    async Task Start(bool host)
+    {
+        if (Running) return;
+        if (connection.LocalRunning) { ShowState("Stop the local server first."); return; }
+        if (!File.Exists(Binary)) { ShowState("Install the complete player ZIP."); return; }
+        var path = connection.SettingsPath?.Invoke();
+        if (path == null) { ShowState("Choose your game folder first."); return; }
+        string token = invite.Text.Trim();
+        if (host)
+        {
+            if (publish.Checked && string.IsNullOrWhiteSpace(room.Text)) { ShowState("Enter a public room name."); return; }
+            var random = new byte[16];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(random);
+            token = Encode(random);
+        }
+        else
+        {
+            if (token.Length == 25 && token.StartsWith("R2-", StringComparison.Ordinal)) token = token.Substring(3);
+            if (!System.Text.RegularExpressions.Regex.IsMatch(token, @"\A[a-zA-Z0-9_-]{21}[AQgw]\z"))
+            { ShowState("Select a room or paste a valid invite code."); return; }
+        }
+        var pending = browser;
+        browser = null;
+        CloseChild(pending);
+        var attempt = ++generation;
+        SetRunning(true);
+        hosting = host;
+        invite.Text = "R2-" + token;
+        var secret = passwordBox.Text;
+        string metadata = host && publish.Checked ? token + (secret.Length == 0 ? " 0 " : " 1 ") +
+            Encode(Encoding.UTF8.GetBytes(room.Text.Trim())) : "-";
+        ShowState("Connecting…");
+        try
+        {
+            string code = await Task.Run(() => RoomKey(token, secret));
+            if (attempt != generation) return;
+            string password;
+            using (var hash = SHA256.Create())
+                password = BitConverter.ToString(hash.ComputeHash(Encoding.ASCII.GetBytes("coop-game:" + code))).Replace("-", "").Substring(0,32);
+            bool voice = true;
+            session = PeerSession.Start(path, host, password);
+            var current = session;
+            connection.PeerPassword = password;
+
+            ShowState("Connecting…");
+            if (host)
+            {
+                server = BuiltInServer.Start(PeerSession.Port, password, false, "Friends", null,
+                    out string why, voicePort: PeerSession.VoicePort, gameDirectory: AppContext.BaseDirectory, loopback: true);
+                if (server == null) throw new IOException(why);
+                for (int i=0; i<100 && server.VoiceState=="starting"; i++)
+                {
+                    await Task.Delay(100);
+                    if (current != session) return;
+                }
+                voice = server.VoiceState == "serving";
+                if (!voice) audio.Text = "Voice unavailable. Game connection still works.";
+            }
+            peer = Launch( (host ? "host " : "guest ") + (voice ? "voice" : "silent"), false);
+            peer.StandardInput.WriteLine(code);
+            peer.StandardInput.WriteLine(metadata);
+            if (!host)
+            {
+                await Task.Delay(45000);
+                if (current == session && count == 0) Fail("Connection timed out. Check signaling and TURN.");
+            }
+        }
+        catch (Exception) { if (attempt == generation) Fail("Could not start. Check the installation and local ports."); }
+    }
+
+    void HandleLine(string line)
+    {
+        switch (line)
+        {
+            case "ready":
+                if (hosting) { copy.Enabled = true; ShowState(publish.Checked ? "Room listed. Waiting for guests." : "Private room ready. Copy your invite."); }
+                else ShowState("Contacting host…");
+                break;
+            case "direct": case "relayed": case "connected":
+                count++;
+                ShowState((line == "relayed" ? "Connected via relay" : "Connected") +
+                    " · Start Story Mode" + (hosting ? " · " + count + "/3" : ""));
+                break;
+            case "disconnected":
+                count = Math.Max(0, count - 1);
+                if (!hosting) Fail("Disconnected.");
+                else ShowState("Guest left. Connected guests: " + count);
+                break;
+            case "voice-error": audio.Text = "Voice unavailable. Game connection still works."; break;
+            case "turn": route.Text = "Relay fallback available."; break;
+            case "missing": Fail("Room offline or incorrect password. Check the invite and password."); break;
+            case "upgrade": Fail("Update the listener for public rooms or create a private room."); break;
+            case "offline": Fail("Signaling unavailable. Check the room listener."); break;
+            case "full":
+                if (!hosting || !copy.Enabled) Fail("Room full or already in use.");
+                else ShowState("Room full.");
+                break;
+            case "game-error": case "timeout": case "failed":
+                if (hosting) ShowState("Guest connection failed.");
+                else Fail("Could not connect. Check signaling and TURN.");
+                break;
+        }
+    }
+
+    static void CloseChild(Process child)
+    {
+        if (child == null) return;
+        try { child.StandardInput.Close(); if (!child.WaitForExit(900)) child.Kill(); }
+        catch (Exception) { }
+        child.Dispose();
+    }
+
+    void Stop()
+    {
+        generation++;
+        var old = browser;
+        browser = null;
+        CloseChild(old);
+        old = peer;
+        peer = null;
+        CloseChild(old);
+        server?.Dispose(); server = null;
+        session?.Dispose(); session = null;
+        count = 0;
+        connection.PeerPassword = null;
+        if (IsDisposed || Disposing) return;
+        if (hosting) invite.Clear();
+        passwordBox.Clear();
+        audio.Text = route.Text = "";
+        SetRunning(false);
+        ShowState("Disconnected.");
+    }
+}

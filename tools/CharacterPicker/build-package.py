@@ -52,6 +52,8 @@ def download(url, path, expected):
 
 def peer_files():
     project = ROOT / "p2p"
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        subprocess.run(["go", "test", "-mod=readonly", "./..."], cwd=project, check=True)
     binary = ROOT / "build" / "RDR2CoopPeer.exe"
     env = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0")
     subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags=-s -w",

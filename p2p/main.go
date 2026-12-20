@@ -49,7 +49,7 @@ func newRoom(code string) (room, error) {
 }
 func (r room) seal(m signal) string {
 	data, _ := json.Marshal(m)
-	// Keep manual replies small enough to fit in a chat message.
+	// Keep encrypted offers within the signaling frame limit.
 	var buf bytes.Buffer
 	w := zlib.NewWriter(&buf)
 	w.Write(data)
@@ -106,16 +106,7 @@ func describe(ctx context.Context, pc *webrtc.PeerConnection, offer bool) (webrt
 	}
 }
 
-// The room key and TURN credentials never go to the rendezvous service.
-// Offer/answer text can also be exchanged via the launcher's clipboard.
-func rendezvous(ctx context.Context, url string, in chan<- string, out <-chan string) {
-	dial, stop := context.WithTimeout(ctx, 6*time.Second)
-	c, _, err := websocket.Dial(dial, url, nil)
-	stop()
-	if err != nil {
-		fmt.Println("manual")
-		return
-	}
+func rendezvous(ctx context.Context, c *websocket.Conn, in chan<- string, out <-chan string) {
 	defer c.CloseNow()
 	c.SetReadLimit(32768)
 	fmt.Println("ready")
@@ -134,7 +125,7 @@ func rendezvous(ctx context.Context, url string, in chan<- string, out <-chan st
 			}
 		}
 	}()
-	defer fmt.Println("manual")
+	defer fmt.Println("offline")
 	for {
 		select {
 		case <-ctx.Done():
@@ -153,6 +144,17 @@ func rendezvous(ctx context.Context, url string, in chan<- string, out <-chan st
 }
 
 func main() {
+	u := origin()
+	if u == nil {
+		fmt.Println("offline")
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "list" {
+		if browse(context.Background(), u) != nil {
+			fmt.Println("offline")
+		}
+		return
+	}
 	if len(os.Args) != 3 || (os.Args[1] != "host" && os.Args[1] != "guest") {
 		return
 	}
@@ -169,13 +171,16 @@ func main() {
 	}
 	incoming := make(chan string, 8)
 	outgoing := make(chan string, 8)
+	if !scanner.Scan() {
+		return
+	}
+	headers, err := listing(scanner.Text())
+	if err != nil {
+		fmt.Println("invalid")
+		return
+	}
 	go func() {
 		for scanner.Scan() {
-			select {
-			case incoming <- scanner.Text():
-			case <-ctx.Done():
-				return
-			}
 		}
 		cancel()
 	}()
@@ -188,18 +193,14 @@ func main() {
 	if turn := os.Getenv("RDR2COOP_TURN_URL"); strings.HasPrefix(turn, "turn:") || strings.HasPrefix(turn, "turns:") {
 		b.config.ICEServers = append(b.config.ICEServers, webrtc.ICEServer{URLs: []string{turn}, Username: os.Getenv("RDR2COOP_TURN_USER"), Credential: os.Getenv("RDR2COOP_TURN_PASSWORD")})
 	}
-	base := os.Getenv("RDR2COOP_SIGNAL_URL")
-	if base == "" {
-		base = "wss://192.144.12.248"
+	c := openRoom(ctx, u, r, os.Args[1], headers, &b)
+	if c == nil {
+		return
 	}
-	if strings.HasPrefix(base, "wss://") {
-		go rendezvous(ctx, strings.TrimSuffix(base, "/")+r.path+"?role="+os.Args[1], incoming, outgoing)
-	} else {
-		fmt.Println("manual")
-	}
+	go rendezvous(ctx, c, incoming, outgoing)
 	send := func(s signal) {
 		msg := r.seal(s)
-		fmt.Println("signal " + msg)
+
 		select {
 		case outgoing <- msg:
 		default:

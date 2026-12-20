@@ -114,15 +114,18 @@ try {
         $wasEnabled = $connection.Enabled
         $connection.Enabled = $true
         $direct = $connection.Controls.Find('DirectIpTab', $true)[0]
-        $online = $connection.Controls.Find('PlatformTab', $true)[0]
+        $online = $connection.Controls.Find('OnlineTab', $true)[0]
         $address = $connection.GetType().GetField('_guestServer', $fields).GetValue($connection)
         $savedAddress = $address.Text
         $address.Text = '192.0.2.7'
-        if (!$direct.Active -or $connection.Platform.Visible) { throw 'Expected Direct IP by default' }
+        if (!$direct.Active -or $connection.Online.Visible) { throw 'Expected Direct IP by default' }
+        if ($online.Text -ne 'Online Co-op') { throw 'Unexpected online tab title' }
+        $keyMethod = $connection.Online.GetType().GetMethod('RoomKey')
+        if ($keyMethod.Invoke($null, @(([string]('A' * 22)), 'TEST')) -ne '1I4D1qDYEMeHtNNRfqUCRg') { throw 'Room password derivation failed' }
         $online.PerformClick()
-        if (!$online.Active -or !$connection.Platform.Visible -or $address.Visible) { throw 'Platform page did not open' }
+        if (!$online.Active -or !$connection.Online.Visible -or $address.Visible) { throw 'Online page did not open' }
         $direct.PerformClick()
-        if (!$direct.Active -or $connection.Platform.Visible -or $address.Text -ne '192.0.2.7') { throw 'Direct IP profile lost' }
+        if (!$direct.Active -or $connection.Online.Visible -or $address.Text -ne '192.0.2.7') { throw 'Direct IP profile lost' }
         $address.Text = $savedAddress
         $connection.Enabled = $wasEnabled
         $mode = $connection.GetType().GetField('_mode', $fields).GetValue($connection)
