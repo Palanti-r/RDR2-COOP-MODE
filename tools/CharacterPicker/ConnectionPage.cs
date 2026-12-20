@@ -19,6 +19,10 @@ sealed partial class ConnectionPage : FrontierPage
 
     readonly Button _test = new FrontierButton { Text = "Test connection", AutoSize = true };
 
+    public string PeerPassword { get; set; }
+    public Func<string> SettingsPath { get; set; }
+    public PlatformPage Platform { get; }
+    public event EventHandler PlatformChanged;
     public ServerButtons Checks => new ServerButtons(_test, _voiceTest);
     public bool Hosting => _mode.SelectedIndex >= 1;
     public event EventHandler RoleChanged;
@@ -60,7 +64,37 @@ sealed partial class ConnectionPage : FrontierPage
         AddVoice(fields);
         AddNote(fields, "Save settings, then restart RDR2 to use the selected mode.");
         scroll.Controls.Add(fields);
-        Controls.Add(scroll);
+        var direct = new FrontierButton { Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
+        var online = new FrontierButton { Name = "PlatformTab", Text = "Steam / Epic Games", Dock = DockStyle.Fill };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var body = new Panel { Dock = DockStyle.Fill };
+        Platform = new PlatformPage(this) { Visible = false };
+        body.Controls.Add(scroll);
+        body.Controls.Add(Platform);
+        layout.Controls.Add(direct, 0, 0);
+        layout.Controls.Add(online, 1, 0);
+        layout.Controls.Add(body, 0, 1);
+        layout.SetColumnSpan(body, 2);
+        Controls.Add(layout);
+        Action<bool> select = usePlatform =>
+        {
+            HidePasswords();
+            direct.Active = scroll.Visible = !usePlatform;
+            online.Active = Platform.Visible = usePlatform;
+            direct.Invalidate();
+            online.Invalidate();
+        };
+        direct.Click += (_, __) => select(false);
+        online.Click += (_, __) => select(true);
+        Platform.Changed += (_, __) =>
+        {
+            direct.Enabled = !Platform.Running;
+            PlatformChanged?.Invoke(this, EventArgs.Empty);
+        };
 
         _mode.SelectedIndexChanged += (_, __) =>
         {
@@ -82,8 +116,8 @@ sealed partial class ConnectionPage : FrontierPage
         _test.Text = "Testing UDP…";
         try
         {
-            string address = Hosting ? "127.0.0.1" : _guestServer.Text.Trim();
-            int port = int.Parse(Port(Hosting ? _hostPort.Text : _guestPort.Text, "UDP port"));
+            string address = PeerPassword != null || Hosting ? "127.0.0.1" : _guestServer.Text.Trim();
+            int port = PeerPassword != null ? PeerSession.Port : int.Parse(Port(Hosting ? _hostPort.Text : _guestPort.Text, "UDP port"));
             if (string.IsNullOrWhiteSpace(address))
                 throw new ArgumentException("Enter a server IP address or DNS hostname, not a room-list name.");
 

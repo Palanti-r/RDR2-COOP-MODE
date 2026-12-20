@@ -85,7 +85,11 @@ Settings, character selection, saves, ScriptHook, dinput8 and unrelated mods are
 
 ## Start a co-op session
 
-In the Windows settings application, choose **Connection**.
+In the Windows settings application, choose **Connection → Direct IP** for the existing server modes.
+
+**Steam / Epic Games** is experimental. It requires a [configured platform build](platform/README.md). The regular ZIP leaves sign-in disabled until the matching provider is installed. Both players must select the same provider. Sign in before launching Story Mode. The host chooses **Create lobby**, selects a friend and clicks **Invite friend**. The guest clicks **Refresh lists**, selects the invitation and clicks **Accept invite**. Wait for Connected and keep the launcher open. Disconnect after leaving the game. Your saved IP profile stays separate.
+
+### Direct IP
 
 | Role | Settings |
 | --- | --- |
@@ -528,6 +532,8 @@ connection settings. Report fork-specific issues at
 [GitHub Issues](https://github.com/Palanti-r/RDR2-COOP-MODE/issues).
 
 ## Build from source
+
+Packaging the Windows launcher also requires Go 1.25.7 or newer for the peer helper.
 
 Requirements for the Windows package: Git, Python 3 and the .NET 9 SDK.
 

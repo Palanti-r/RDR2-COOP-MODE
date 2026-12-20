@@ -3,6 +3,7 @@
 import argparse
 from copy import copy
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,6 +48,29 @@ def download(url, path, expected):
     except (URLError, TimeoutError) as exc:
         raise SystemExit(f"Could not download {url}: {exc}") from exc
     verify_sha256(path, expected)
+
+
+def peer_files():
+    project = ROOT / "p2p"
+    binary = ROOT / "build" / "RDR2CoopPeer.exe"
+    env = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0")
+    subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags=-s -w",
+                    "-o", binary, "."], cwd=project, check=True, env=env)
+    modules = subprocess.check_output(["go", "list", "-deps", "-f",
+        "{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}", "."], cwd=project, env=env, text=True)
+    notices = ROOT / "build" / "Peer-licenses.txt"
+    with notices.open("w", encoding="utf-8") as output:
+        goroot = subprocess.check_output(["go", "env", "GOROOT"], cwd=project, text=True).strip()
+        output.write((Path(goroot) / "LICENSE").read_text())
+        for line in sorted(set(modules.splitlines())):
+            if not line.strip():
+                continue
+            name, directory = line.split(" ", 1)
+            license_file = next(file for file in (Path(directory) / "LICENSE", Path(directory) / "LICENSE.txt") if file.is_file())
+            output.write("\n\n" + name + "\n" + license_file.read_text())
+            for extra in sorted((Path(directory) / "LICENSES").glob("*.txt")):
+                output.write("\n" + extra.read_text())
+    return {"RDR2Coop/Peer/RDR2CoopPeer.exe": binary, "RDR2Coop/Peer/LICENSES.txt": notices}
 
 
 def voice_files():
@@ -236,6 +260,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     base = prepare_base()
     prepare_legacy_reference(base)
     voice = voice_files()
+    peers = peer_files()
     for target in ("net9.0", "net48"):
         run("dotnet", "build", "src/RDR2Coop.csproj", "-c", "Release", f"-p:TargetFrameworks={target}")
     # Embed the exact private runtime paths from the verified base. The uninstaller
@@ -245,6 +270,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         runtime_files = sorted(entry.filename[len(PACKAGE_ROOT):] for entry in upstream.infolist()
                                if entry.filename.startswith(prefix) and not entry.is_dir())
     runtime_files.extend(sorted(voice))
+    runtime_files.extend(sorted(peers))
     if "RDR2Coop/RDR2Coop.dll" not in runtime_files:
         raise SystemExit("The upstream package has no co-op runtime.")
     with tempfile.TemporaryDirectory() as temporary:
@@ -281,6 +307,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
         for name, path in local_files.items():
             (replacements if PACKAGE_ROOT + name in upstream_names else additions)[name] = path
     additions.update(voice)
+    additions.update(peers)
     additions.update(setup_files)
     package_name = "RDR2-COOP-Local.zip" if scripthook_dir or dinput8 or character_mods_dir else "RDR2-COOP.zip"
     package = ROOT / "dist" / package_name

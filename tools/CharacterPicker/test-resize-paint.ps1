@@ -29,6 +29,15 @@ try {
         $process.Dispose()
     }
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $root 'RDR2-Coop/RDR2-COOP.exe')))
+    if (!(Test-Path (Join-Path $root 'RDR2-Coop/RDR2Coop/Peer/RDR2CoopPeer.exe'))) { throw 'Missing peer transport' }
+    $iniPath = Join-Path $root 'temporary.ini'
+    $ticket = [RDR2Coop.Net.PeerSession]::Start($iniPath, $true, ('A' * 32))
+    try {
+        $roomSettings = [RDR2Coop.Net.Ini]::Parse("[Coop]`nServer=saved")
+        [RDR2Coop.Net.PeerSession]::Apply($iniPath, $roomSettings)
+        if ($roomSettings.Get('Coop', 'Server', '') -ne '127.0.0.1') { throw 'Room settings unreadable' }
+    } finally { $ticket.Dispose() }
+    if (Test-Path "$iniPath.peer") { throw 'Room settings left behind' }
     $getStyle = [System.Windows.Forms.Control].GetMethod('GetStyle', [Reflection.BindingFlags]'Instance,NonPublic')
     $ink = [Drawing.Color]::FromArgb(33, 24, 19)
     foreach ($name in @('FrontierBanner', 'FrontierPaper', 'FrontierButton')) {
@@ -102,6 +111,20 @@ try {
         $picker.Show()
         $connection = $pickerType.GetField('_connection', $fields).GetValue($picker)
         $tabs.SelectedTab = $connection
+        $wasEnabled = $connection.Enabled
+        $connection.Enabled = $true
+        $direct = $connection.Controls.Find('DirectIpTab', $true)[0]
+        $online = $connection.Controls.Find('PlatformTab', $true)[0]
+        $address = $connection.GetType().GetField('_guestServer', $fields).GetValue($connection)
+        $savedAddress = $address.Text
+        $address.Text = '192.0.2.7'
+        if (!$direct.Active -or $connection.Platform.Visible) { throw 'Expected Direct IP by default' }
+        $online.PerformClick()
+        if (!$online.Active -or !$connection.Platform.Visible -or $address.Visible) { throw 'Platform page did not open' }
+        $direct.PerformClick()
+        if (!$direct.Active -or $connection.Platform.Visible -or $address.Text -ne '192.0.2.7') { throw 'Direct IP profile lost' }
+        $address.Text = $savedAddress
+        $connection.Enabled = $wasEnabled
         $mode = $connection.GetType().GetField('_mode', $fields).GetValue($connection)
         $checks = $pickerType.GetField('_checks', $fields).GetValue($picker)
         $vps = $connection.RemotePage

@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace RDR2Coop.Net
 {
-    public sealed class Ini
+    public sealed partial class Ini
     {
         readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
