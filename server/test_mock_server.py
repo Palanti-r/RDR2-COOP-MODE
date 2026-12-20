@@ -1,8 +1,12 @@
 """Protocol-level tests; run from server/: python -m unittest test_mock_server."""
+import argparse
 import hashlib
 import hmac
 import struct
 import unittest
+from unittest.mock import Mock, patch
+
+import mock_server
 
 import relay
 from mock_server import StaticGuest, MOCK, STATE_SIZE, state_packet
@@ -84,6 +88,40 @@ class MockTests(unittest.TestCase):
         self.now += relay.TIMEOUT_S + 1
         self.guest.tick()
         self.assertFalse(self.room.players)
+
+
+class PublicMockTests(unittest.TestCase):
+    def test_listing_uses_origin_and_removes_on_shutdown(self):
+        origin = "https://192.144.12.248"
+        args = argparse.Namespace(port=27460, list_server=mock_server.registry_origin(
+            origin + "/v1/rooms"))
+        room = relay.Relay("example-long-password", name="SUPERTEST")
+        stop = Mock()
+        stop.wait.side_effect = [False, True]
+        with patch.object(relay, "announce", return_value=None) as post:
+            mock_server.publish(args, room, stop)
+        first, second, remove = post.call_args_list
+        self.assertEqual(first, second)
+        self.assertEqual(first[0], (origin, "/v1/announce", {
+            "name": "SUPERTEST", "port": 27460, "players": 0,
+            "max": relay.MAX_PLAYERS, "version": relay.VERSION, "hasPassword": True}))
+        self.assertEqual(remove[0], (origin, "/v1/remove", {"port": 27460}))
+        stop.wait.assert_called_with(60)
+
+    def test_local_default(self):
+        with patch("sys.argv", ["mock_server.py"]), patch.object(mock_server, "serve") as serve:
+            mock_server.main()
+        args = serve.call_args[0][0]
+        self.assertFalse(args.public)
+        self.assertEqual(args.bind, "127.0.0.1")
+        self.assertEqual(args.password, "mock-test")
+
+    def test_public_guards(self):
+        for extra in ([], ["--bind", "0.0.0.0", "--password", "TEST"],
+                      ["--bind", "0.0.0.0", "--port", "443"]):
+            with patch("sys.argv", ["mock_server.py", "--public"] + extra), patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    mock_server.main()
 
 
 if __name__ == "__main__":

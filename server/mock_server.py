@@ -8,12 +8,18 @@ Use --mock-host to join as a real guest and test runtime character changes.
 Disable HostWorld in the real client: this fake host has no story data.
 """
 import argparse
+import getpass
 import hashlib
 import hmac
+import ipaddress
 import math
+import signal
 import socket
 import struct
+import sys
+import threading
 import time
+from urllib.parse import urlsplit
 
 import relay
 
@@ -129,8 +135,25 @@ class StaticGuest:
         return self.real_only(out)
 
 
+def registry_origin(value):
+    url = urlsplit(value)
+    if (url.scheme != "https" or not url.hostname or url.username is not None
+            or url.path.rstrip("/") not in ("", "/v1/rooms") or url.query or url.fragment):
+        raise argparse.ArgumentTypeError("expected an HTTPS origin or /v1/rooms URL")
+    return "https://" + url.netloc
+
+
+def publish(args, room, stop):
+    try:
+        relay.keep_listed(args.list_server, room.name, args.port, room, stop)
+    finally:
+        error = relay.announce(args.list_server, "/v1/remove", {"port": args.port})
+        if error is not None:
+            print("Could not remove mock room:", error, flush=True)
+
+
 def serve(args):
-    room = relay.Relay(args.password, name="RDR2 Mock - Static Player",
+    room = relay.Relay(args.password, name=args.name,
                        log=lambda msg: print(time.strftime("%H:%M:%S"), msg, flush=True))
     guest = StaticGuest(room, args.model, args.distance, args.hz, args.mock_host)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -142,8 +165,14 @@ def serve(args):
         if args.mock_host:
             guest.tick()  # take the host seat before accepting real players
             print("Mock host mode: set HostWorld=No in the client before joining.", flush=True)
+        stop = threading.Event()
+        listing = None
+        if args.public:
+            listing = threading.Thread(target=publish, args=(args, room, stop), daemon=True)
         try:
-            while True:
+            if listing is not None:
+                listing.start()
+            while not stop.is_set():
                 out = []
                 try:
                     data, addr = sock.recvfrom(2048)
@@ -157,13 +186,21 @@ def serve(args):
                         pass
         except KeyboardInterrupt:
             print("\nMock server stopped.", flush=True)
+        finally:
+            stop.set()
+            if listing is not None and listing.ident is not None:
+                listing.join(timeout=22)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=27460)
-    parser.add_argument("--password", default="mock-test")
+    parser.add_argument("--password", help="prompted when public, defaults to mock-test locally")
+    parser.add_argument("--public", action="store_true", help="publish this mock room online")
+    parser.add_argument("--name", default="RDR2 Mock - Static Player")
+    parser.add_argument("--list-server", type=registry_origin,
+                        default="https://192.144.12.248", help="HTTPS registry origin or /v1/rooms URL")
     parser.add_argument("--model", default="cs_charlessmith")
     parser.add_argument("--distance", type=float, default=5.0)
     parser.add_argument("--hz", type=int, default=20)
@@ -171,12 +208,27 @@ def main():
     args = parser.parse_args()
     if not (1 <= args.port <= 65535 and 1 <= args.hz <= 60 and 1 <= args.distance <= 30):
         parser.error("port must be 1..65535, hz 1..60, distance 1..30 metres")
+    if args.public:
+        try:
+            address = ipaddress.IPv4Address(args.bind)
+        except ValueError:
+            parser.error("--public requires an IPv4 bind address")
+        if address.is_loopback or args.port < 1024:
+            parser.error("--public requires a non-loopback IPv4 --bind and port 1024..65535")
+        if not args.name.strip() or len(args.name) > 32:
+            parser.error("public room name must be 1..32 characters")
+        if args.password is None:
+            args.password = getpass.getpass("Room password (12+ characters): ")
+    elif args.password is None:
+        args.password = "mock-test"
     if args.bind != "127.0.0.1" and (args.password == "mock-test" or len(args.password) < 12):
         parser.error("non-loopback binding requires a private password of at least 12 characters")
     try:
         args.model.encode("ascii")
     except UnicodeEncodeError:
         parser.error("model must be an ASCII RDR2 model name")
+    if args.public:
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     serve(args)
 
 
