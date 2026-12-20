@@ -153,12 +153,13 @@ sealed class FrontierButton : Button
     public bool Accent { get; set; }
     public bool NavigationItem { get; set; }
     public bool Active { get; set; }
-    bool _hover, _pressed;
+    bool _hover, _pressed, _marqueeDisposed;
     readonly Timer _marquee = new Timer { Interval = 30 };
     readonly System.Diagnostics.Stopwatch _scrollClock = new System.Diagnostics.Stopwatch();
 
     void ResetMarquee()
     {
+        if (_marqueeDisposed) return;
         _marquee?.Stop();
         _scrollClock?.Reset();
         Invalidate();
@@ -171,7 +172,7 @@ sealed class FrontierButton : Button
     protected override void OnHandleDestroyed(EventArgs e) { ResetMarquee(); base.OnHandleDestroyed(e); }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _marquee.Stop(); _marquee.Dispose(); }
+        if (disposing && !_marqueeDisposed) { _marqueeDisposed = true; _marquee.Stop(); _marquee.Dispose(); }
         base.Dispose(disposing);
     }
     public FrontierButton()
