@@ -137,6 +137,7 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 | Games | Find or refresh LAN and online rooms. |
 | Visuals | Friend nicknames, distance on labels, through-walls visibility, highlight range and host mission HUD. |
 | Character | Select a supported guest character or restore the original story character. |
+| Key Bindings | Reassign or disable co-op shortcuts immediately. |
 
 Use **Q/E**, Left/Right or Tab to change tabs, Up/Down to select a row,
 Enter to activate it, and Esc to close/go back. Options depend on the session
@@ -170,7 +171,9 @@ updated host announcement. No passwords or password hashes are advertised.
 | U | Open text chat. |
 | Hold T | Speak to everyone in the voice room; release to mute. |
 
-Change keys in the Windows app or the INI. Set a shortcut to `None` to disable it; blank newly defaulted shortcuts use the default. Existing nonempty custom bindings are preserved. F12 may take a Steam screenshot; rebind it if necessary. Gameplay location pings have been removed; relay latency remains visible.
+Open **Key Bindings** in the session menu, select an action with Up/Down and press Enter. Press a letter, digit or function key. Esc cancels and Delete disables the selected shortcut. Changes apply immediately and are saved to the active INI. Free an occupied key before assigning it elsewhere. F8 and the Y/N invitation keys are reserved. Keep either Show status (double press) or Open session menu (single press) assigned.
+
+You can also change keys in the Windows app or the INI. Set a shortcut to `None` to disable it; blank newly defaulted shortcuts use the default. Existing nonempty custom bindings are preserved. F12 may take a Steam screenshot; rebind it if necessary. Gameplay location pings have been removed; relay latency remains visible.
 
 ### Network synchronization defaults
 

@@ -163,6 +163,7 @@ static partial class NetTests
         Run("guest model lease: delayed restore, reconnect cancellation, host override and ownership", GuestModelLeaseRules);
         Run("guest model: vanilla transition waits for both globals and player handle", GuestModelTransitionRules);
         Run("guest model changes survive relay forwarding", GuestModelRelay);
+        Run("live shortcuts preserve menu access and reject conflicts", LiveShortcuts);
         Run("fractional snapshot cadence and no catch-up bursts", SnapshotCadenceRules);
         Run("blocked walkers recover only after sustained fresh updates", FollowProgressRules);
         Run("UDP receive timestamps, bounded batches and event ordering", DatagramInboxRules);

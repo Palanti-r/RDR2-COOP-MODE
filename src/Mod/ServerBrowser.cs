@@ -20,7 +20,7 @@ namespace RDR2Coop.Mod
     // A row a feature adds to the co-op menu: its label now (null = not shown) and what Enter does (the menu closes first).
     sealed class MenuExtra
     {
-        public const string PlayTogether = "Play together", Visuals = "Visuals", Character = "Character";
+        public const string PlayTogether = "Play together", Visuals = "Visuals", Character = "Character", Bindings = "Key Bindings";
         public readonly Func<string> Label;
         public readonly Action Act;
         public readonly string Section;   // the tab it's listed under
@@ -54,7 +54,7 @@ namespace RDR2Coop.Mod
         readonly Func<string> _hostPassword;  // our own room's password, offered again
         readonly Func<string> _partyLabel;    // the mission party row's text, null when we don't host
         readonly Action _toggleParty;
-        readonly Keys _closeKey;
+        readonly Func<Keys> _closeKey;
         readonly Action<string> _networkLog;
         readonly Func<int> _relayPingMs;
         readonly Func<List<RosterEntry>> _sessionRoster;
@@ -130,7 +130,7 @@ namespace RDR2Coop.Mod
         long _keyboardSince;
 
         public ServerBrowser(string[] listServers, Func<Room, bool> isOwn, Func<bool> canHost, Func<string> hostPassword,
-                             Func<string> partyLabel, Action toggleParty, Keys closeKey,
+                             Func<string> partyLabel, Action toggleParty, Func<Keys> closeKey,
                              Action<string> networkLog, Func<int> relayPingMs,
                              Func<List<RosterEntry>> sessionRoster, Func<byte> hostId, Func<byte> myId, VoiceChat voice, Func<byte, bool> needsHelp)
         {
@@ -150,6 +150,7 @@ namespace RDR2Coop.Mod
             _hostPassword = hostPassword;
         }
 
+        public bool CapturingBinding { get; set; }
         public bool IsOpen => _mode != Mode.Closed;
 
         public void Toggle()
@@ -167,6 +168,7 @@ namespace RDR2Coop.Mod
         void Close()
         {
             if (_mode == Mode.Password || _mode == Mode.Search) MISC.CANCEL_ONSCREEN_KEYBOARD();
+            CapturingBinding = false;
             _moneyMenu = null;
             _mode = Mode.Closed;
         }
@@ -177,7 +179,7 @@ namespace RDR2Coop.Mod
             var actions = new List<Room>();
             if (_partyLabel() != null) actions.Add(new Room { Name = "Mission party", Version = Protocol.Version, Max = 4, Party = true });
             if (_canHost()) actions.Add(new Room { Name = "Host your own game here", Version = Protocol.Version, Max = 4, HostHere = true });
-            foreach (var section in new[] { MenuExtra.PlayTogether, MenuExtra.Visuals, MenuExtra.Character })   // grouped under their headings
+            foreach (var section in new[] { MenuExtra.PlayTogether, MenuExtra.Visuals, MenuExtra.Character, MenuExtra.Bindings })   // grouped under their headings
                 for (int i = 0; i < Extras.Count; i++)
                 {
                     if (Extras[i].Section != section) continue;
@@ -364,7 +366,7 @@ namespace RDR2Coop.Mod
         // The menu's tabs, left to right; each row sits in the one SectionOf names.
         // (27 Oct: no "Play together" tab: the mod's own mini-games are gone from the menu; future ones are the game's own,
         // like its poker. Rows that still say PlayTogether, the partner actions, are listed under Session.)
-        static readonly string[] Tabs = { Session, Games, MenuExtra.Visuals, MenuExtra.Character };
+        static readonly string[] Tabs = { Session, Games, MenuExtra.Visuals, MenuExtra.Character, MenuExtra.Bindings };
 
         static string SectionOf(Room r) => r.Party || r.HostHere ? Session
             : r.Extra >= 0 && r.Extra < Extras.Count ? (Extras[r.Extra].Section == MenuExtra.PlayTogether ? Session : Extras[r.Extra].Section) : Games;
@@ -499,7 +501,13 @@ namespace RDR2Coop.Mod
             Ui.TextAt($"MOD v{BuildInfo.Version} | Protocol {Protocol.Version}", X0 + Pad, fy + 2f, 0.30f, Cream, Ui.BodyFont);
             var keys = new List<(string what, string key)> { ("Select", "ENTER") };
             if (Tabs[_tab] == Games) { keys.Add(("Find a game", "F")); keys.Add(("Look again", "R")); }
-            keys.Add(("Close", _closeKey.ToString()));
+            if (CapturingBinding)
+            {
+                keys.Clear();
+                keys.Add(("Disable", "DEL"));
+                keys.Add(("Cancel", "ESC"));
+            }
+            else keys.Add(("Close", _closeKey().ToString()));
             float fx = X0 + W - Pad;
             if (Tabs[_tab] == Session)
             {

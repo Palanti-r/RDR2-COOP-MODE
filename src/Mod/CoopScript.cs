@@ -164,7 +164,7 @@ namespace RDR2Coop.Mod
             Interval = 0;
             Tick += OnTick;
             KeyDown += OnKeyDown;
-            KeyUp += (_, e) => { if (e.KeyCode == _nameHighlightKey) _nameHighlightHeld = false; _heldFeatureKeys.Remove(e.KeyCode); PickList.OnKeyUp(e.KeyCode); };
+            KeyUp += (_, e) => { if (e.KeyCode == _nameHighlightKey) _nameHighlightHeld = false; _heldFeatureKeys.Remove(e.KeyCode); _bindingKeysDown.Remove(e.KeyCode); PickList.OnKeyUp(e.KeyCode); };
             Aborted += OnAborted;
 
             Log($"RDR2 Co-op {BuildInfo.Version} (protocol {Protocol.Version}), ScriptHookRDR2DotNet {typeof(Script).Assembly.GetName().Version}, {Environment.OSVersion}");
@@ -257,7 +257,7 @@ namespace RDR2Coop.Mod
             _giveMoneyKey = ParseKey(ini.Get("Keys", "GiveMoney", "F3"), Keys.F3);
             _browser = new ServerBrowser(_listServers, IsOwnServer, () => _builtIn == null, () => _hostPassword,
                                          () => _link != null && _link.IAmHost ? (_party.IsHosting ? "Mission party: on (switch off)" : "Mission party: off (switch on)") : null,
-                                         () => _party.Toggle(_link), _browserKey != Keys.None ? _browserKey : _statusKey,
+                                         () => _party.Toggle(_link), () => _browserKey != Keys.None ? _browserKey : _statusKey,
                                          _networkLog.Write,
                                          () => _link?.PingMs ?? -1,
                                          () => _link != null && _link.State == LinkState.Connected ? _link.Roster : null,
@@ -304,6 +304,7 @@ namespace RDR2Coop.Mod
             _travelName = ini.Get("Testing", "TravelName", "Valentine");
             Visuals.Load(ini);
             AddVisualSettings();
+            AddKeyBindings();
             Sync.Load(ini);
             Extras.Load(ini);
             Games.Load(ini);
@@ -1386,6 +1387,7 @@ namespace RDR2Coop.Mod
 
         void OnKeyDown(object sender, KeyEventArgs e)
         {
+            if (HandleBindingKey(e)) return;
             TableGames.Answering = true;   // what our keys answer shows even at a card table
             if (_link == null)
             {
