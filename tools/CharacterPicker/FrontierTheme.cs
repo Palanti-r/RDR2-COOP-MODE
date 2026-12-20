@@ -184,7 +184,7 @@ sealed class FrontierButton : Button
         _marquee.Tick += (_, __) => Invalidate();
     }
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = _pressed = false; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = _pressed = false; ResetMarquee(); }
     protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); _pressed = e.Button == MouseButtons.Left; Invalidate(); }
     protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _pressed = false; Invalidate(); }
     protected override void OnPaint(PaintEventArgs e)
@@ -200,7 +200,7 @@ sealed class FrontierButton : Button
         const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
         int textWidth = TextRenderer.MeasureText(e.Graphics, label, Font,
             new Size(int.MaxValue, int.MaxValue), flags).Width;
-        if (bounds.Width > 0 && bounds.Height > 0 && textWidth > bounds.Width && Visible && !IsDisposed && !Disposing)
+        if (bounds.Width > 0 && bounds.Height > 0 && textWidth > bounds.Width && _hover && Visible && !IsDisposed && !Disposing)
         {
             if (!_marquee.Enabled) { _scrollClock.Restart(); _marquee.Start(); }
             int overflow = textWidth - bounds.Width;
