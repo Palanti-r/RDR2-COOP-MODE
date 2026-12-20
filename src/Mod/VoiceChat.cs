@@ -32,7 +32,7 @@ namespace RDR2Coop.Mod
         bool enabled, waitForRelease = true;
         byte myId;
         string address, secret, name;
-        public readonly Keys Key;
+        public Keys Key { get; set; }
         public string Label
         {
             get
