@@ -5,12 +5,6 @@ using System.Text.RegularExpressions;
 
 sealed class Setting
 {
-    static readonly HashSet<string> ConnectionKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        "Name", "RunServer", "Server", "Port", "Password", "PreferHost", "HostPort", "HostPassword",
-        "RoomName", "Public", "UPnP", "GuestCharacter", "AppearAs", "ListServer",
-    };
-
     public readonly string Section, Key, Default, Description;
     public string Label => Regex.Replace(Key, @"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ");
 
@@ -41,7 +35,8 @@ sealed class Setting
                 if (section.Length > 0 && equals > 0 && !line.StartsWith(";"))
                 {
                     string key = line.Substring(0, equals).Trim();
-                    if (section != "Coop" || !ConnectionKeys.Contains(key))
+                    // Connection controls are separate. Guest reload overrides remain INI-only.
+                    if (!section.Equals("Coop", StringComparison.OrdinalIgnoreCase))
                     {
                         string description = string.Join(" ", comments);
                         if (description.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase))

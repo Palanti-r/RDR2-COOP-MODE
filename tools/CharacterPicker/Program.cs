@@ -134,7 +134,6 @@ sealed partial class CharacterPicker : Form
     {
         switch (section)
         {
-            case "Coop": return "General";
             case "Keys": return "Key bindings";
             case "Net": return "Network";
             default: return section;
@@ -152,7 +151,6 @@ sealed partial class CharacterPicker : Form
             case "VPS server": return "Check the remote game relay and Mumble over SSH. Test connection and Test voice use the address in Connection.";
             case "Diagnostics": return "Check voice files, ports and installed components. Open the game folder, read recent logs or save a report.";
             case "Network": return "Configure network logging, update rates, smoothing and vehicle following. Lower the rates if CPU or network load is high.";
-            case "General": return "Configure guest reload recovery. Leave the model list blank for the default behavior.";
             case "Gameplay": return "Share the world with your partners: mission markers and steps, cutscenes, host story, world physics, explosions and mini-games.";
             case "Convenience": return "In-game conveniences: chat, waypoints, the party list, riding double, money gifts, scoreboard, spectate and the emote menu.";
             case "Key bindings": return "Assign keyboard shortcuts to co-op actions. Use None to disable a shortcut.";
