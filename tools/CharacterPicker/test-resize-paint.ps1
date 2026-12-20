@@ -116,15 +116,32 @@ try {
         $direct = $connection.Controls.Find('DirectIpTab', $true)[0]
         $online = $connection.Controls.Find('OnlineTab', $true)[0]
         $address = $connection.GetType().GetField('_guestServer', $fields).GetValue($connection)
+        $globe = $picker.Controls.Find('LanguagePicker', $true)[0]
+        if (!$globe.Visible -or !$globe.Image -or $globe.Parent -ne $tabs.LanguageSlot -or
+            $globe.ContextMenuStrip.Items.Count -ne 10) { throw 'Language control missing from left menu' }
+        $lamp = $connection.Controls.Find('GameLight', $true)[0]
+        $voiceLamp = $connection.Controls.Find('VoiceLight', $true)[0]
+        $debugLine = $connection.Controls.Find('ConnectionDebug', $true)[0]
+        if (!$lamp.Visible -or !$voiceLamp.Visible -or !$debugLine.Visible) { throw 'Connection summary missing' }
         $savedAddress = $address.Text
         $address.Text = '192.0.2.7'
+        $globe.ContextMenuStrip.Items[1].PerformClick()
+        if ($online.Text -eq 'Online Co-op' -or $lamp.Text -like '*Not tested*') { throw 'Language did not switch' }
+        $globe.ContextMenuStrip.Items[0].PerformClick()
         if (!$direct.Active -or $connection.Online.Visible) { throw 'Expected Direct IP by default' }
         if ($online.Text -ne 'Online Co-op') { throw 'Unexpected online tab title' }
         $keyMethod = $connection.Online.GetType().GetMethod('RoomKey')
         if ($keyMethod.Invoke($null, @(([string]('A' * 22)), 'TEST')) -ne '1I4D1qDYEMeHtNNRfqUCRg') { throw 'Room password derivation failed' }
         $online.PerformClick()
         if (!$online.Active -or !$connection.Online.Visible -or $address.Visible) { throw 'Online page did not open' }
+        $connection.PeerStatus('Connected', 'WebRTC DIRECT', $false)
+        $connection.PeerStatus('Failed', 'Mumble ERR', $true)
+        if ($lamp.Text -notlike '*Connected*' -or $lamp.ForeColor -ne [Drawing.Color]::DarkGreen -or
+            $voiceLamp.ForeColor -ne [Drawing.Color]::Firebrick -or $debugLine.Text -notlike '*Mumble ERR*') {
+            throw 'Game and voice results must be independent'
+        }
         $direct.PerformClick()
+        if ($lamp.Text -notlike '*Not tested*' -or $debugLine.Text -like '*Mumble ERR*') { throw 'Stale connection state' }
         if (!$direct.Active -or $connection.Online.Visible -or $address.Text -ne '192.0.2.7') { throw 'Direct IP profile lost' }
         $address.Text = $savedAddress
         $connection.Enabled = $wasEnabled

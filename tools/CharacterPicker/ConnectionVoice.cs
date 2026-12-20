@@ -33,7 +33,7 @@ sealed partial class ConnectionPage
         {
             _voiceAddress.Enabled = _voicePassword.Enabled = !_follow.Checked;
             _serveVoice.Enabled = Hosting && _follow.Checked && !LocalRunning;
-            _revision++;
+            ResetChecks();
         }
         foreach (var box in new[] { _guestServer, _guestPort, _guestPassword, _hostPort, _hostPassword, _voicePort, _voiceAddress, _voicePassword })
             box.TextChanged += (_, __) => RefreshVoice();
@@ -77,7 +77,9 @@ sealed partial class ConnectionPage
 
     async Task TestVoice()
     {
+        if (!CanProbe()) return;
         int revision = _revision;
+        Report("Checking…", "Mumble …", true);
         string message = "";
         _voiceTest.Enabled = false;
         _voiceTest.Text = "Testing voice…";
@@ -96,6 +98,8 @@ sealed partial class ConnectionPage
             string target = host + ":" + port;
             int code = await Task.Run(() => Probe(follow, host, port, secret));
             if (IsDisposed || revision != _revision) return;
+            Report(code == 0 ? "Reachable" : code == -1 ? "No response" : "Failed",
+                "Mumble · TCP " + port + " · " + (code == 0 ? "OK" : "ERR " + code), true);
             string result = code == 0 ? "Mumble login successful." :
                 code == 2 ? (follow ? "Verify the room password and game port." : "Check the TLS certificate and server name.") :
                 code == 3 ? "Login rejected. Check the password and available slots." :
@@ -105,7 +109,11 @@ sealed partial class ConnectionPage
         }
         catch (Exception ex)
         {
-            if (!IsDisposed && revision == _revision) message = "Voice test failed. " + ex.Message;
+            if (!IsDisposed && revision == _revision)
+            {
+                Report("Failed", "Mumble · " + ex.GetType().Name, true);
+                message = "Voice test failed. " + ex.Message;
+            }
         }
         finally
         {

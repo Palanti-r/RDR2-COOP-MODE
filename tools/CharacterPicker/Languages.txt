@@ -1,0 +1,78 @@
+Create room|Создать комнату|Crear sala|Criar sala|Créer un salon|Raum erstellen|Crea stanza|Utwórz pokój|创建房间|ルーム作成
+Copy invite|Копировать приглашение|Copiar invitación|Copiar convite|Copier l’invitation|Einladung kopieren|Copia invito|Kopiuj zaproszenie|复制邀请|招待をコピー
+Disconnect|Отключиться|Desconectar|Desconectar|Se déconnecter|Trennen|Disconnetti|Rozłącz|断开连接|切断
+Connecting…|Подключение…|Conectando…|Conectando…|Connexion…|Verbinden…|Connessione…|Łączenie…|正在连接…|接続中…
+Connected|Подключено|Conectado|Conectado|Connecté|Verbunden|Connesso|Połączono|已连接|接続済み
+Connected via relay|Через ретранслятор|Conectado por relé|Conectado via retransmissor|Connexion via relais|Über Relay verbunden|Connesso via relay|Połączenie przez przekaźnik|已通过中继连接|リレー経由で接続
+Start Story Mode|Запустите сюжетный режим|Inicia el modo Historia|Inicie o modo História|Lancez le mode Histoire|Story-Modus starten|Avvia la modalità Storia|Uruchom tryb fabularny|启动故事模式|ストーリーモードを開始
+Disconnected|Отключено|Desconectado|Desconectado|Déconnecté|Getrennt|Disconnesso|Rozłączono|已断开|切断しました
+Room full|Комната заполнена|Sala llena|Sala cheia|Salon complet|Raum voll|Stanza piena|Pokój pełny|房间已满|満員です
+Voice unavailable. Game connection still works.|Голосовой чат недоступен. Играть можно.|Voz no disponible. Puedes jugar.|Voz indisponível. Você pode jogar.|Voix indisponible. Le jeu reste accessible.|Sprachchat nicht verfügbar. Spielen ist möglich.|Voce non disponibile. Puoi giocare.|Czat głosowy niedostępny. Możesz grać.|语音不可用，仍可游戏。|ボイスは使えませんが、ゲームは続けられます。
+Stop the local server first.|Сначала остановите локальный сервер.|Detén primero el servidor local.|Pare o servidor local primeiro.|Arrêtez le serveur local.|Stoppe zuerst den lokalen Server.|Ferma prima il server locale.|Najpierw zatrzymaj lokalny serwer.|请先停止本地服务器。|先にローカルサーバーを停止してください。
+Connection|Подключение|Conexión|Conexão|Connexion|Verbindung|Connessione|Połączenie|连接|接続
+VPS server|Сервер VPS|Servidor VPS|Servidor VPS|Serveur VPS|VPS-Server|Server VPS|Serwer VPS|VPS 服务器|VPS サーバー
+Diagnostics|Диагностика|Diagnóstico|Diagnóstico|Diagnostic|Diagnose|Diagnostica|Diagnostyka|诊断|診断
+Room registries|Списки комнат|Salas|Salas|Salons|Raumlisten|Elenco stanze|Listy pokoi|房间列表|ルーム一覧
+Visuals|Графика|Gráficos|Gráficos|Affichage|Grafik|Grafica|Grafika|画面|表示
+Network|Сеть|Red|Rede|Réseau|Netzwerk|Rete|Sieć|网络|ネットワーク
+Gameplay|Игра|Juego|Jogabilidade|Jeu|Spiel|Gioco|Rozgrywka|玩法|ゲーム設定
+Convenience|Удобство|Comodidad|Conforto|Confort|Komfort|Comodità|Ułatwienia|便利功能|便利機能
+Key bindings|Клавиши|Teclas|Teclas|Touches|Tasten|Tasti|Klawisze|按键|キー設定
+Games|Мини-игры|Minijuegos|Minijogos|Mini-jeux|Minispiele|Minigiochi|Minigry|小游戏|ミニゲーム
+&Save settings|Сохранить|Guardar|Salvar|Enregistrer|Speichern|Salva|Zapisz|保存设置|設定を保存
+&Browse…|Обзор…|Buscar…|Procurar…|Parcourir…|Suchen…|Sfoglia…|Przeglądaj…|浏览…|参照…
+Uninstall co-op…|Удалить мод…|Quitar mod…|Remover mod…|Désinstaller…|Mod entfernen…|Rimuovi mod…|Usuń mod…|卸载模组…|MOD を削除…
+Check for updates|Обновления|Buscar versión|Atualizações|Mises à jour|Updates|Aggiornamenti|Aktualizacje|检查更新|更新を確認
+Update from master|Из master|Usar master|Usar master|Via master|Von master|Da master|Z master|更新到 master|master 版に更新
+GitHub releases|Версии GitHub|Versiones GitHub|Versões GitHub|Versions GitHub|GitHub-Versionen|Versioni GitHub|Wydania GitHub|GitHub 版本|GitHub リリース
+Test connection|Проверить связь|Probar conexión|Testar conexão|Tester la liaison|Verbindung testen|Test connessione|Test połączenia|测试连接|接続テスト
+Test voice|Проверить голос|Probar voz|Testar voz|Tester la voix|Sprachtest|Prova voce|Test głosu|测试语音|音声テスト
+Your player name|Ваше имя|Tu nombre|Seu nome|Votre nom|Spielername|Il tuo nome|Nazwa gracza|玩家名称|プレイヤー名
+Server address or room name|Адрес или комната|Dirección o sala|Endereço ou sala|Adresse ou salon|Adresse oder Raum|Indirizzo o stanza|Adres lub pokój|地址或房间名|アドレスかルーム名
+Server port|Порт сервера|Puerto del servidor|Porta do servidor|Port du serveur|Serverport|Porta server|Port serwera|服务器端口|サーバーポート
+Room password|Пароль комнаты|Clave de sala|Senha da sala|Mot de passe|Raumpasswort|Password stanza|Hasło pokoju|房间密码|ルームパスワード
+Guest connection|Подключение гостя|Invitado|Convidado|Invité|Gast|Ospite|Gość|访客连接|ゲスト接続
+Mode|Режим|Modo|Modo|Mode|Modus|Modalità|Tryb|模式|モード
+Voice chat|Голосовой чат|Chat de voz|Chat de voz|Chat vocal|Sprachchat|Chat vocale|Czat głosowy|语音聊天|ボイスチャット
+Room name|Имя комнаты|Nombre de sala|Nome da sala|Nom du salon|Raumname|Nome stanza|Nazwa pokoju|房间名|ルーム名
+Local server|Локальный сервер|Servidor local|Servidor local|Serveur local|Lokaler Server|Server locale|Serwer lokalny|本地服务器|ローカルサーバー
+Host port|Порт хоста|Puerto local|Porta local|Port hôte|Host-Port|Porta host|Port hosta|主机端口|ホストポート
+Host connection|Подключение хоста|Anfitrión|Anfitrião|Hôte|Host|Host|Gospodarz|主机连接|ホスト接続
+Show|Показать|Mostrar|Mostrar|Afficher|Zeigen|Mostra|Pokaż|显示|表示
+Hide|Скрыть|Ocultar|Ocultar|Masquer|Verbergen|Nascondi|Ukryj|隐藏|隠す
+Save and start|Сохранить и запустить|Guardar e iniciar|Salvar e iniciar|Enregistrer et lancer|Speichern und starten|Salva e avvia|Zapisz i uruchom|保存并启动|保存して開始
+Stop server|Остановить сервер|Detener servidor|Parar servidor|Arrêter le serveur|Server stoppen|Arresta server|Zatrzymaj serwer|停止服务器|サーバーを停止
+Copy address|Копировать адрес|Copiar dirección|Copiar endereço|Copier l’adresse|Adresse kopieren|Copia indirizzo|Kopiuj adres|复制地址|アドレスをコピー
+Get public IP|Узнать IP|Ver IP pública|Ver IP público|Voir l’IP publique|Öffentliche IP|IP pubblico|Publiczne IP|获取公网 IP|公開 IP を取得
+Save report|Сохранить отчёт|Guardar informe|Salvar relatório|Enregistrer|Bericht speichern|Salva rapporto|Zapisz raport|保存报告|レポートを保存
+Refresh|Обновить|Actualizar|Atualizar|Actualiser|Aktualisieren|Aggiorna|Odśwież|刷新|更新
+Copy report|Копировать отчёт|Copiar informe|Copiar relatório|Copier le rapport|Bericht kopieren|Copia rapporto|Kopiuj raport|复制报告|レポートをコピー
+Game folder|Папка игры|Carpeta del juego|Pasta do jogo|Dossier du jeu|Spielordner|Cartella del gioco|Folder gry|游戏文件夹|ゲームフォルダー
+Start|Запуск|Iniciar|Iniciar|Démarrer|Starten|Avvia|Uruchom|启动|開始
+Stop|Стоп|Detener|Parar|Arrêter|Stoppen|Arresta|Zatrzymaj|停止|停止
+Restart|Перезапуск|Reiniciar|Reiniciar|Redémarrer|Neustart|Riavvia|Uruchom ponownie|重启|再起動
+Check status|Статус|Ver estado|Ver estado|Voir l’état|Status prüfen|Verifica stato|Sprawdź stan|检查状态|状態を確認
+Use for game|Для игры|Usar en juego|Usar no jogo|Utiliser en jeu|Im Spiel nutzen|Usa nel gioco|Użyj w grze|用于游戏|ゲームで使用
+List my room online|Показывать комнату в списке|Publicar mi sala|Publicar minha sala|Publier mon salon|Raum veröffentlichen|Pubblica la stanza|Opublikuj pokój|公开房间|ルームを公開
+Prefer my story in this room|Предпочитать мой сюжет|Preferir mi historia|Preferir minha história|Préférer mon histoire|Meine Story bevorzugen|Preferisci la mia storia|Preferuj moją fabułę|优先使用我的故事|自分のストーリーを優先
+Game|Игра|Juego|Jogo|Jeu|Spiel|Gioco|Gra|游戏|ゲーム
+Voice|Голос|Voz|Voz|Voix|Sprache|Voce|Głos|语音|音声
+Player|Игрок|Jugador|Jogador|Joueur|Spieler|Giocatore|Gracz|玩家|プレイヤー
+Session|Сессия|Sesión|Sessão|Session|Sitzung|Sessione|Sesja|会话|セッション
+Direct IP|Прямой IP|IP directa|IP direto|IP directe|Direkte IP|IP diretto|Adres IP|直连 IP|IP 直接接続
+Online Co-op|Игра по сети|Coop. en línea|Coop online|Coop en ligne|Online-Koop|Coop online|Gra online|在线合作|オンライン協力
+Browse rooms|Найти комнаты|Buscar salas|Buscar salas|Voir les salons|Räume suchen|Cerca stanze|Szukaj pokoi|浏览房间|ルーム検索
+Join room|Войти|Unirse|Entrar|Rejoindre|Beitreten|Entra|Dołącz|加入房间|参加する
+Host room name|Имя комнаты|Nombre de sala|Nome da sala|Nom du salon|Raumname|Nome stanza|Nazwa pokoju|房间名|ルーム名
+List my room publicly|Показать в списке|Publicar mi sala|Publicar sala|Publier mon salon|Raum veröffentlichen|Pubblica stanza|Udostępnij pokój|公开房间|ルームを公開
+Password (optional)|Пароль (необязательно)|Clave (opcional)|Senha (opcional)|Mot de passe facultatif|Passwort (optional)|Password facoltativa|Hasło (opcjonalne)|密码（可选）|パスワード（任意）
+Public rooms|Открытые комнаты|Salas públicas|Salas públicas|Salons publics|Öffentliche Räume|Stanze pubbliche|Publiczne pokoje|公开房间|公開ルーム
+Invite code|Код приглашения|Código de invitación|Código de convite|Code d’invitation|Einladungscode|Codice invito|Kod zaproszenia|邀请码|招待コード
+Not tested|Нет проверки|Sin probar|Sem teste|Non testé|Ungeprüft|Non testato|Bez testu|未测试|未確認
+Checking…|Проверка…|Probando…|Testando…|Test…|Prüfung…|Verifica…|Test…|测试中…|確認中…
+Reachable|Доступно|Accesible|Acessível|Accessible|Erreichbar|Raggiungibile|Dostępny|可连接|応答あり
+Failed|Ошибка|Error|Falha|Échec|Fehler|Errore|Błąd|失败|失敗
+Room ready|Комната готова|Sala lista|Sala pronta|Salon prêt|Raum bereit|Stanza pronta|Pokój gotowy|房间就绪|準備完了
+No response|Нет ответа|Sin respuesta|Sem resposta|Sans réponse|Keine Antwort|Nessuna risposta|Brak odpowiedzi|无响应|応答なし
+Version mismatch|Разные версии|Versión distinta|Versão diferente|Version incorrecte|Falsche Version|Versione diversa|Inna wersja|版本不符|バージョン不一致
+Create or join a room first.|Сначала создайте комнату или войдите в неё.|Primero crea una sala o únete.|Crie ou entre numa sala primeiro.|Créez ou rejoignez un salon.|Zuerst Raum erstellen oder beitreten.|Prima crea una stanza o entra.|Najpierw utwórz pokój lub dołącz.|请先创建或加入房间。|先にルームを作成または参加してください。

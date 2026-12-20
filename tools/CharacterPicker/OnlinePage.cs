@@ -43,17 +43,25 @@ sealed class OnlinePage : FrontierPage
         scroll.Controls.Add(panel);
         Controls.Add(scroll);
         ConnectionPage.AddNote(panel, "Create a private room or browse public rooms. Keep the launcher open during Story Mode. Direct connections may reveal your IP to other players.");
-        ConnectionPage.AddRow(panel, "Host room name", room);
-        ConnectionPage.AddRow(panel, "", publish);
         ConnectionPage.AddRow(panel, "Password (optional)", passwordBox);
-        ConnectionPage.AddWide(panel, new ServerButtons(create, refresh));
-        ConnectionPage.AddRow(panel, "Public rooms", rooms);
-        ConnectionPage.AddRow(panel, "Invite code", invite);
-        ConnectionPage.AddWide(panel, new ServerButtons(join, copy));
-        ConnectionPage.AddWide(panel, state);
-        ConnectionPage.AddWide(panel, route);
-        ConnectionPage.AddWide(panel, audio);
-        ConnectionPage.AddWide(panel, leave);
+        var hostPanel = ConnectionPage.CreateLayout();
+        ConnectionPage.AddRow(hostPanel, "Host room name", room);
+        ConnectionPage.AddRow(hostPanel, "", publish);
+        ConnectionPage.AddWide(hostPanel, new ServerButtons(create, copy));
+        ConnectionPage.AddWide(panel, ConnectionPage.Group("Host connection", hostPanel));
+
+        var guestPanel = ConnectionPage.CreateLayout();
+        ConnectionPage.AddRow(guestPanel, "Public rooms", rooms);
+        ConnectionPage.AddRow(guestPanel, "Invite code", invite);
+        ConnectionPage.AddWide(guestPanel, new ServerButtons(refresh, join));
+        ConnectionPage.AddWide(panel, ConnectionPage.Group("Guest connection", guestPanel));
+
+        var sessionPanel = ConnectionPage.CreateLayout();
+        ConnectionPage.AddWide(sessionPanel, state);
+        ConnectionPage.AddWide(sessionPanel, route);
+        ConnectionPage.AddWide(sessionPanel, audio);
+        ConnectionPage.AddWide(sessionPanel, leave);
+        ConnectionPage.AddWide(panel, ConnectionPage.Group("Session", sessionPanel));
         create.Click += async (_, __) => await Start(true);
         join.Click += async (_, __) => await Start(false);
         leave.Click += (_, __) => Stop();
@@ -148,7 +156,12 @@ sealed class OnlinePage : FrontierPage
     }
 
     void ShowState(string text) { state.Text = text; }
-    void Fail(string message) { Stop(); ShowState(message); }
+    void Fail(string message)
+    {
+        Stop();
+        connection.PeerStatus("Failed", "WebRTC · ERR");
+        ShowState(message);
+    }
 
     static string Encode(byte[] data) => Convert.ToBase64String(data).TrimEnd('=').Replace('+','-').Replace('/','_');
 
@@ -185,6 +198,7 @@ sealed class OnlinePage : FrontierPage
         CloseChild(pending);
         var attempt = ++generation;
         SetRunning(true);
+        connection.PeerStatus("Connecting…", host ? "WebRTC · HOST" : "WebRTC · JOIN");
         hosting = host;
         invite.Text = "R2-" + token;
         var secret = passwordBox.Text;
@@ -215,7 +229,7 @@ sealed class OnlinePage : FrontierPage
                     if (current != session) return;
                 }
                 voice = server.VoiceState == "serving";
-                if (!voice) audio.Text = "Voice unavailable. Game connection still works.";
+                if (!voice) HandleLine("voice-error");
             }
             peer = Launch( (host ? "host " : "guest ") + (voice ? "voice" : "silent"), false);
             peer.StandardInput.WriteLine(code);
@@ -234,20 +248,23 @@ sealed class OnlinePage : FrontierPage
         switch (line)
         {
             case "ready":
+                if (hosting) connection.PeerStatus("Room ready", "WebRTC · HOST");
                 if (hosting) { copy.Enabled = true; ShowState(publish.Checked ? "Room listed. Waiting for guests." : "Private room ready. Copy your invite."); }
                 else ShowState("Contacting host…");
                 break;
             case "direct": case "relayed": case "connected":
                 count++;
+                connection.PeerStatus("Connected", "WebRTC · " + line.ToUpperInvariant() + (hosting ? " · " + count + "/3" : ""));
                 ShowState((line == "relayed" ? "Connected via relay" : "Connected") +
                     " · Start Story Mode" + (hosting ? " · " + count + "/3" : ""));
                 break;
             case "disconnected":
                 count = Math.Max(0, count - 1);
+                if (hosting) connection.PeerStatus(count == 0 ? "Room ready" : "Connected", "WebRTC · HOST · " + count + "/3");
                 if (!hosting) Fail("Disconnected.");
                 else ShowState("Guest left. Connected guests: " + count);
                 break;
-            case "voice-error": audio.Text = "Voice unavailable. Game connection still works."; break;
+            case "voice-error": connection.PeerStatus("Failed", "Mumble · ERR", true); audio.Text = "Voice unavailable. Game connection still works."; break;
             case "turn": route.Text = "Relay fallback available."; break;
             case "missing": Fail("Room offline or incorrect password. Check the invite and password."); break;
             case "upgrade": Fail("Update the listener for public rooms or create a private room."); break;
@@ -289,6 +306,7 @@ sealed class OnlinePage : FrontierPage
         passwordBox.Clear();
         audio.Text = route.Text = "";
         SetRunning(false);
+        connection.PeerStatus("Disconnected", "WebRTC · STOP");
         ShowState("Disconnected.");
     }
 }

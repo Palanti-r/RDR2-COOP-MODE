@@ -301,6 +301,7 @@ sealed class FrontierPages : UserControl
             SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+    public Panel LanguageSlot { get; } = new Panel { Dock = DockStyle.Top, Height = 52 };
     public FrontierPages()
     {
         AutoScaleMode = AutoScaleMode.None;
@@ -315,7 +316,10 @@ sealed class FrontierPages : UserControl
         _layout.Controls.Add(_help, 0, 0);
         _layout.Controls.Add(_pages, 0, 1);
         paper.Controls.Add(_layout);
-        grid.Controls.Add(_navigation, 0, 0); grid.Controls.Add(paper, 1, 0);
+        var menu = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        menu.Controls.Add(_navigation);
+        menu.Controls.Add(LanguageSlot);
+        grid.Controls.Add(menu, 0, 0); grid.Controls.Add(paper, 1, 0);
         Controls.Add(grid);
     }
     public void AddPage(FrontierPage page, string label = null)
