@@ -62,10 +62,10 @@ sealed partial class CharacterPicker : Form
         browse.Click += (_, __) => Browse();
         _connection.SaveForServer = SaveAndReadSettings;
         _connection.SettingsPath = () => _iniPath;
-        _connection.PlatformChanged += (_, __) => _save.Enabled = _iniPath != null && !_connection.Platform.Running;
+        _connection.OnlineChanged += (_, __) => _save.Enabled = _iniPath != null && !_connection.Online.Running;
         FormClosing += (_, e) =>
         {
-            if ((_connection.LocalRunning || _connection.Platform.Running) && e.CloseReason == CloseReason.UserClosing &&
+            if ((_connection.LocalRunning || _connection.Online.Running) && e.CloseReason == CloseReason.UserClosing &&
                 MessageBox.Show(this, "Closing ends your active connection or local server. Continue?",
                     "Local server", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 e.Cancel = true;
@@ -147,7 +147,7 @@ sealed partial class CharacterPicker : Form
     {
         switch (title)
         {
-            case "Connection": return "Use Direct IP for servers or Steam / Epic Games for private platform lobbies.";
+            case "Connection": return "Use Direct IP for servers or Online Co-op for public rooms and private invites.";
             case "Room registries": return "Add or remove registry URLs and pick the primary one. The Games browser searches every registry plus LAN. Remove all URLs for LAN-only play.";
             case "Visuals": return "What you see of your partners: aim, horses, stance, carrying, name tags, wear, emotes and mission objectives.";
             case "VPS server": return "Check the remote game relay and Mumble over SSH. Test connection and Test voice use the address in Connection.";
@@ -163,7 +163,7 @@ sealed partial class CharacterPicker : Form
 
     bool RequireStoppedServer()
     {
-        if (!_connection.LocalRunning && !_connection.Platform.Running) return false;
+        if (!_connection.LocalRunning && !_connection.Online.Running) return false;
         MessageBox.Show(this, "Disconnect or stop the local server in Connection first.");
         return true;
     }

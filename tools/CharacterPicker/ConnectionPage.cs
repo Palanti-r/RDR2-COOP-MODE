@@ -21,8 +21,8 @@ sealed partial class ConnectionPage : FrontierPage
 
     public string PeerPassword { get; set; }
     public Func<string> SettingsPath { get; set; }
-    public PlatformPage Platform { get; }
-    public event EventHandler PlatformChanged;
+    public OnlinePage Online { get; }
+    public event EventHandler OnlineChanged;
     public ServerButtons Checks => new ServerButtons(_test, _voiceTest);
     public bool Hosting => _mode.SelectedIndex >= 1;
     public event EventHandler RoleChanged;
@@ -65,35 +65,35 @@ sealed partial class ConnectionPage : FrontierPage
         AddNote(fields, "Save settings, then restart RDR2 to use the selected mode.");
         scroll.Controls.Add(fields);
         var direct = new FrontierButton { Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
-        var online = new FrontierButton { Name = "PlatformTab", Text = "Steam / Epic Games", Dock = DockStyle.Fill };
+        var online = new FrontierButton { Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var body = new Panel { Dock = DockStyle.Fill };
-        Platform = new PlatformPage(this) { Visible = false };
+        Online = new OnlinePage(this) { Visible = false };
         body.Controls.Add(scroll);
-        body.Controls.Add(Platform);
+        body.Controls.Add(Online);
         layout.Controls.Add(direct, 0, 0);
         layout.Controls.Add(online, 1, 0);
         layout.Controls.Add(body, 0, 1);
         layout.SetColumnSpan(body, 2);
         Controls.Add(layout);
-        Action<bool> select = usePlatform =>
+        Action<bool> select = useOnline =>
         {
             HidePasswords();
-            direct.Active = scroll.Visible = !usePlatform;
-            online.Active = Platform.Visible = usePlatform;
+            direct.Active = scroll.Visible = !useOnline;
+            online.Active = Online.Visible = useOnline;
             direct.Invalidate();
             online.Invalidate();
         };
         direct.Click += (_, __) => select(false);
         online.Click += (_, __) => select(true);
-        Platform.Changed += (_, __) =>
+        Online.Changed += (_, __) =>
         {
-            direct.Enabled = !Platform.Running;
-            PlatformChanged?.Invoke(this, EventArgs.Empty);
+            direct.Enabled = !Online.Running;
+            OnlineChanged?.Invoke(this, EventArgs.Empty);
         };
 
         _mode.SelectedIndexChanged += (_, __) =>

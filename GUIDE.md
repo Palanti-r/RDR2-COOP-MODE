@@ -87,7 +87,18 @@ Settings, character selection, saves, ScriptHook, dinput8 and unrelated mods are
 
 In the Windows settings application, choose **Connection → Direct IP** for the existing server modes.
 
-**Steam / Epic Games** is experimental. It requires a [configured platform build](platform/README.md). The regular ZIP leaves sign-in disabled until the matching provider is installed. Both players must select the same provider. Sign in before launching Story Mode. The host chooses **Create lobby**, selects a friend and clicks **Invite friend**. The guest clicks **Refresh lists**, selects the invitation and clicks **Accept invite**. Wait for Connected and keep the launcher open. Disconnect after leaving the game. Your saved IP profile stays separate.
+### Online Co-op
+
+Use **Connection → Online Co-op** before starting Story Mode. Both players need the full Windows package. No platform login is required. Save your player name on Direct IP beforehand.
+
+1. Host selects **Create room** for a private invite. For a public room, enter a name and tick **List my room publicly** first. Set a strong optional password before creating either type.
+2. Once ready, select **Copy invite** and send the code privately. Share any password separately. A public listing exposes the code to everyone.
+3. Guests paste the code or click **Browse rooms** and choose a room. Enter the password after selecting the room and click **Join room**.
+4. Wait for Connected on both PCs, then start Story Mode. Keep the launcher open. Disconnect after leaving the game. Your saved Direct IP profile stays separate.
+
+Only play with people you trust. Direct WebRTC connections can reveal IPs to peers. An unprotected public room is open to anyone. The password stays local and derives a different session key. An offline room and a wrong password can produce the same error. Voice availability is reported separately.
+
+The default signaling origin is wss://192.144.12.248. Operators can set RDR2COOP_SIGNAL_URL to an alternate WSS origin. Public listings require the updated room listener with GET /v1/online. Private invites also work with the earlier WebSocket listener. ICE can use temporary TURN credentials supplied by the updated server or a manually configured RDR2COOP_TURN_URL, RDR2COOP_TURN_USER and RDR2COOP_TURN_PASSWORD. Without TURN, some restrictive networks cannot connect. A room supports one host and three guests.
 
 ### Direct IP
 
