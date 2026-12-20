@@ -33,19 +33,19 @@ namespace RDR2Coop.Mod
         public string ListedAs { get; private set; }   // our address in the online list, once listed
         public int Port => _port;
 
-        BuiltInServer(RelayHost host, int port, bool upnp, string roomName, string listServer, Action<string> networkLog, int voicePort, string password, string gameDirectory, Action<string> log)
+        BuiltInServer(RelayHost host, int port, bool upnp, string roomName, string listServer, Action<string> networkLog, int voicePort, string password, string gameDirectory, Action<string> log, bool loopback)
         {
             _host = host;
             _log = log;
             _voicePort = voicePort;
             if (voicePort != 0 && voicePort != port)
-                _voiceServer = new VoiceProcess("host", "0.0.0.0", voicePort, "Host", VoiceRoomKey.Derive(password, port), gameDirectory, log);
+                _voiceServer = new VoiceProcess("host", loopback ? "127.0.0.1" : "0.0.0.0", voicePort, "Host", VoiceRoomKey.Derive(password, port), gameDirectory, log);
             _port = port;
             _roomName = roomName;
             _listServer = listServer;
             _networkLog = networkLog;
             Status = $"server '{roomName}' on UDP {port}";
-            if (!upnp) Note($"Co-op server running (UDP {port}). UPnP is off: forward UDP {port} to this PC for friends over the internet.");
+            if (!upnp && !loopback) Note($"Co-op server running (UDP {port}). UPnP is off: forward UDP {port} to this PC for friends over the internet.");
             if (upnp || listServer != null)
             {
                 _networkWorker = new Thread(() => Background(upnp)) { IsBackground = true, Name = "RDR2Coop.ServerNet" };
@@ -56,7 +56,7 @@ namespace RDR2Coop.Mod
         // null (and a note saying why) when it can't run.
         public static BuiltInServer Start(int port, string password, bool upnp, string roomName, string listServer, out string why,
             Action<string> networkLog = null, int voicePort = 0, LoginLimits loginLimits = null,
-            string gameDirectory = null, Action<string> log = null)
+            string gameDirectory = null, Action<string> log = null, bool loopback = false)
         {
             why = null;
             Action<string> trace = networkLog == null ? null : new Action<string>(line =>
@@ -74,9 +74,9 @@ namespace RDR2Coop.Mod
             RelayHost host = null;
             try
             {
-                host = new RelayHost(port, password, l => log?.Invoke("server: " + l), roomName, trace, loginLimits: loginLimits);
+                host = new RelayHost(port, password, l => log?.Invoke("server: " + l), roomName, trace, bindAddress: loopback ? IPAddress.Loopback : null, loginLimits: loginLimits);
                 trace?.Invoke($"component=host event=bind_success port={host.Port}");
-                return new BuiltInServer(host, host.Port, upnp, roomName, listServer, trace, voicePort, password, gameDirectory, log);
+                return new BuiltInServer(host, host.Port, upnp, roomName, listServer, trace, voicePort, password, gameDirectory, log, loopback);
             }
             catch (SocketException e)
             {

@@ -61,10 +61,12 @@ sealed partial class CharacterPicker : Form
         var browse = new FrontierButton { Text = "&Browse…", Size = new Size(122, 38), Anchor = AnchorStyles.Right };
         browse.Click += (_, __) => Browse();
         _connection.SaveForServer = SaveAndReadSettings;
+        _connection.SettingsPath = () => _iniPath;
+        _connection.PlatformChanged += (_, __) => _save.Enabled = _iniPath != null && !_connection.Platform.Running;
         FormClosing += (_, e) =>
         {
-            if (_connection.LocalRunning && e.CloseReason == CloseReason.UserClosing &&
-                MessageBox.Show(this, "Closing stops the local server and disconnects all players. Continue?",
+            if ((_connection.LocalRunning || _connection.Platform.Running) && e.CloseReason == CloseReason.UserClosing &&
+                MessageBox.Show(this, "Closing ends your active connection or local server. Continue?",
                     "Local server", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 e.Cancel = true;
         };
@@ -145,7 +147,7 @@ sealed partial class CharacterPicker : Form
     {
         switch (title)
         {
-            case "Connection": return "Join a room, host in Story Mode or run a local server here. The two test buttons use the current game and voice settings.";
+            case "Connection": return "Use Direct IP for servers or Steam / Epic Games for private platform lobbies.";
             case "Room registries": return "Add or remove registry URLs and pick the primary one. The Games browser searches every registry plus LAN. Remove all URLs for LAN-only play.";
             case "Visuals": return "What you see of your partners: aim, horses, stance, carrying, name tags, wear, emotes and mission objectives.";
             case "VPS server": return "Check the remote game relay and Mumble over SSH. Test connection and Test voice use the address in Connection.";
@@ -161,8 +163,8 @@ sealed partial class CharacterPicker : Form
 
     bool RequireStoppedServer()
     {
-        if (!_connection.LocalRunning) return false;
-        MessageBox.Show(this, "Stop the local server in Connection first.");
+        if (!_connection.LocalRunning && !_connection.Platform.Running) return false;
+        MessageBox.Show(this, "Disconnect or stop the local server in Connection first.");
         return true;
     }
 
