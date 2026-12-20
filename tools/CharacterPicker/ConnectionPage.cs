@@ -32,10 +32,11 @@ sealed partial class ConnectionPage : FrontierPage
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
         var fields = CreateLayout();
         fields.MaximumSize = new Size(980, 0);
-        AddWide(fields, new Label { Text = "CONNECTION", AutoSize = true, Font = FrontierTheme.Heading, Margin = new Padding(3, 5, 3, 18) });
+        var profile = CreateLayout();
         _mode.Items.AddRange(new object[] { "Guest — join a room", "Host — in game", "Local server — launcher" });
-        AddRow(fields, "Mode", _mode);
-        AddRow(fields, "Your player name", _name);
+        AddRow(profile, "Mode", _mode);
+        AddRow(profile, "Your player name", _name);
+        AddWide(fields, Group("Player", profile));
 
         var guest = CreateLayout();
         AddRow(guest, "Server address or room name", _guestServer);
@@ -66,10 +67,11 @@ sealed partial class ConnectionPage : FrontierPage
         scroll.Controls.Add(fields);
         var direct = new FrontierButton { Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
         var online = new FrontierButton { Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var body = new Panel { Dock = DockStyle.Fill };
         Online = new OnlinePage(this) { Visible = false };
@@ -77,12 +79,18 @@ sealed partial class ConnectionPage : FrontierPage
         body.Controls.Add(Online);
         layout.Controls.Add(direct, 0, 0);
         layout.Controls.Add(online, 1, 0);
-        layout.Controls.Add(body, 0, 1);
+        var strip = StatusStrip();
+        layout.Controls.Add(strip, 0, 1);
+        layout.SetColumnSpan(strip, 2);
+        layout.Controls.Add(body, 0, 2);
         layout.SetColumnSpan(body, 2);
         Controls.Add(layout);
         Action<bool> select = useOnline =>
         {
             HidePasswords();
+            if (onlineView == useOnline) return;
+            onlineView = useOnline;
+            ResetChecks();
             direct.Active = scroll.Visible = !useOnline;
             online.Active = Online.Visible = useOnline;
             direct.Invalidate();
@@ -92,6 +100,7 @@ sealed partial class ConnectionPage : FrontierPage
         online.Click += (_, __) => select(true);
         Online.Changed += (_, __) =>
         {
+            ResetChecks();
             direct.Enabled = !Online.Running;
             OnlineChanged?.Invoke(this, EventArgs.Empty);
         };
@@ -110,7 +119,9 @@ sealed partial class ConnectionPage : FrontierPage
 
     async System.Threading.Tasks.Task TestConnection()
     {
+        if (!CanProbe()) return;
         int revision = _revision;
+        Report("Checking…", "UDP …");
         string result = "";
         _test.Enabled = false;
         _test.Text = "Testing UDP…";
@@ -123,6 +134,7 @@ sealed partial class ConnectionPage : FrontierPage
 
             var reply = await RoomProbe.CheckAsync(address, port);
             if (IsDisposed || Disposing || revision != _revision) return;
+            ReportReply(reply, port);
             result = (reply.Version == WireProtocol.Version ? "Reachable" : "Protocol mismatch (expected " + WireProtocol.Version + ")")
                 + ": " + address + ":" + port + ", " + reply.ElapsedMs + " ms, protocol " + reply.Version
                 + ", " + reply.Players + "/" + reply.Max + " players."
@@ -132,7 +144,11 @@ sealed partial class ConnectionPage : FrontierPage
         }
         catch (Exception ex) when (ex is ArgumentException || ex is System.Net.Sockets.SocketException || ex is TimeoutException)
         {
-            if (!IsDisposed && !Disposing) result = "Test failed: " + ex.Message;
+            if (!IsDisposed && !Disposing && revision == _revision)
+            {
+                Report(ex is TimeoutException ? "No response" : "Failed", "UDP · " + ex.GetType().Name);
+                result = "Test failed: " + ex.Message;
+            }
         }
         finally
         {
@@ -223,7 +239,7 @@ sealed partial class ConnectionPage : FrontierPage
         return port.ToString();
     }
 
-    static GroupBox Group(string title, Control contents)
+    internal static GroupBox Group(string title, Control contents)
     {
         var group = new GroupBox { Text = title, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(12), Margin = new Padding(3, 16, 3, 4) };
         group.Controls.Add(contents);

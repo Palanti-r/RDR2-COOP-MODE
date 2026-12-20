@@ -115,6 +115,7 @@ sealed partial class CharacterPicker : Form
             if (_tabs.SelectedTab == _diagnostics) await _diagnostics.RefreshReport();
         };
         FrontierTheme.Apply(this);
+        Words.Install(this, _tabs.LanguageSlot, _connection.RefreshStatus);
         ActiveControl = null;
         SetEditingEnabled(false);
 

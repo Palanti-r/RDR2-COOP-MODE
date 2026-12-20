@@ -60,6 +60,7 @@ sealed partial class ConnectionPage
             if (LocalRunning)
             {
                 _poll.Stop();
+                ResetChecks();
                 _localStatus.Text = "● Stopping…";
                 _stopping = true;
                 await Task.Run(() => _server.Stop(true));
@@ -112,6 +113,7 @@ sealed partial class ConnectionPage
         {
             var reply = await RoomProbe.CheckAsync("127.0.0.1", server.Port, 1000);
             if (IsDisposed || server != _server || !_poll.Enabled) return;
+            if (!onlineView && _mode.SelectedIndex == 2) ReportReply(reply, server.Port);
             _localStatus.Text = $"● Online   UDP {server.Port}   {reply.Players}/{reply.Max} players   Voice {server.VoiceState}";
             _localStatus.ForeColor = Color.DarkGreen;
             _localNote.Text = server.TakeNote() ?? _localNote.Text;
@@ -119,6 +121,7 @@ sealed partial class ConnectionPage
         catch (Exception ex)
         {
             if (IsDisposed || server != _server || !_poll.Enabled) return;
+            if (!onlineView && _mode.SelectedIndex == 2) Report("No response", "UDP · localhost");
             _localStatus.Text = "● No local response. " + ex.Message;
             _localStatus.ForeColor = Color.Firebrick;
         }
