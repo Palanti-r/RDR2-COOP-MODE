@@ -162,3 +162,26 @@ service and room agent launch the Python backend, not C#.
 Passwords are used for room authentication; game UDP is not encrypted. Use a
 private room and a long shared password, keep the credential file private,
 and do not share raw configuration or logs that expose private information.
+
+## Share a mock room for a guest test
+
+Run this from the server directory on the machine that will receive UDP traffic.
+
+```sh
+python3 mock_server.py --mock-host --public --bind 0.0.0.0 --port 27460 --name SUPERTEST
+```
+
+Enter a unique room password of at least 12 characters at the prompt. Public mode
+advertises your source IPv4 address, room name, UDP port, protocol and player count.
+The synthetic host takes one seat. The default registry is https://192.144.12.248.
+Override it with `--list-server https://example.org` or a full HTTPS URL ending in
+`/v1/rooms`. Use a certificate trusted for the registry address.
+
+Check `curl -fsS https://192.144.12.248/v1/rooms`. Guests set
+`ListServer=https://192.144.12.248`, `RunServer=No` and `HostWorld=No` and
+join SUPERTEST in Games. Allow inbound UDP 27460 and forward it to the mock
+server if behind NAT. Use a different free port if another relay owns it.
+
+The server sends a heartbeat every minute and attempts removal on Ctrl+C or
+SIGTERM. An interrupted shutdown can leave a listing until registry expiry.
+Omit `--public` to keep the mock unlisted. This is separate from WebRTC invites.
