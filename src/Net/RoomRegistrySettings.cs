@@ -7,7 +7,7 @@ namespace RDR2Coop.Net
     // Shared by the game and Windows picker; preserve a deliberate empty list.
     public static class RoomRegistrySettings
     {
-        public const string DefaultUrl = "https://rdr2coop-rooms.beese.workers.dev";
+        public const string DefaultUrl = "https://192.144.12.248";
         public const int MaxRegistries = 8;
 
         public static bool TryNormalize(string value, out string url)

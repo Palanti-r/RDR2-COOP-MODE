@@ -14,6 +14,13 @@ sealed class RoomRegistriesPage : FrontierPage
     readonly FrontierButton _primary = new FrontierButton { Text = "Make primary", AutoSize = true, Height = 38 };
     string _loaded;
 
+    sealed class RegistryEntry
+    {
+        public readonly string Url;
+        public RegistryEntry(string url) { Url = url; }
+        public override string ToString() => Url == RoomRegistrySettings.DefaultUrl ? "Default registry" : Url;
+    }
+
     public RoomRegistriesPage() : base("Room registries")
     {
         Padding = new Padding(12);
@@ -36,7 +43,9 @@ sealed class RoomRegistriesPage : FrontierPage
         layout.Controls.Add(add, 1, 2);
         layout.Controls.Add(_list, 0, 3); layout.SetColumnSpan(_list, 2);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
-        buttons.Controls.Add(_delete); buttons.Controls.Add(_primary);
+        var useDefault = new FrontierButton { Text = "Add default", AutoSize = true, Height = 38 };
+        useDefault.Click += (_, __) => AddRegistry(RoomRegistrySettings.DefaultUrl);
+        buttons.Controls.Add(_delete); buttons.Controls.Add(_primary); buttons.Controls.Add(useDefault);
         layout.Controls.Add(buttons, 0, 4); layout.SetColumnSpan(buttons, 2);
         layout.Controls.Add(_status, 0, 5); layout.SetColumnSpan(_status, 2);
         Controls.Add(layout);
@@ -68,9 +77,14 @@ sealed class RoomRegistriesPage : FrontierPage
     {
         if (!RoomRegistrySettings.TryNormalize(_url.Text, out string url))
         { _status.Text = "Enter an HTTP or HTTPS registry URL without credentials or query parameters."; return; }
-        if (_list.Items.Contains(url)) { _status.Text = "This URL is already listed."; return; }
+        AddRegistry(url);
+    }
+
+    void AddRegistry(string url)
+    {
+        if (_list.Items.Cast<RegistryEntry>().Any(entry => entry.Url == url)) { _status.Text = "This URL is already listed."; return; }
         if (_list.Items.Count >= RoomRegistrySettings.MaxRegistries) { _status.Text = "Maximum eight registries."; return; }
-        _list.Items.Add(url); _list.SelectedIndex = _list.Items.Count - 1; _url.Clear();
+        _list.Items.Add(new RegistryEntry(url)); _list.SelectedIndex = _list.Items.Count - 1; _url.Clear();
         RefreshStatus();
     }
 
@@ -90,7 +104,7 @@ sealed class RoomRegistriesPage : FrontierPage
     public void LoadSettings(Ini ini)
     {
         string[] urls = RoomRegistrySettings.Read(ini.Get("Coop", "ListServer", ""), out string warning);
-        _list.Items.Clear(); _list.Items.AddRange(urls); _url.Clear();
+        _list.Items.Clear(); _list.Items.AddRange(urls.Select(url => new RegistryEntry(url)).ToArray()); _url.Clear();
         if (_list.Items.Count > 0) _list.SelectedIndex = 0;
         _loaded = RoomRegistrySettings.Write(urls);
         RefreshStatus();
@@ -99,7 +113,7 @@ sealed class RoomRegistriesPage : FrontierPage
 
     public void ExportChanges(IDictionary<string, IDictionary<string, string>> sections)
     {
-        string value = RoomRegistrySettings.Write(_list.Items.Cast<string>());
+        string value = RoomRegistrySettings.Write(_list.Items.Cast<RegistryEntry>().Select(entry => entry.Url));
         if (value == _loaded) return;
         sections["Coop"]["ListServer"] = value;
     }

@@ -3783,7 +3783,7 @@ static partial class NetTests
     static void ListServerSetting()
     {
         const string D = "https://list.example";
-        Check(RoomRegistrySettings.Read("", out _).SequenceEqual(new[] { RoomRegistrySettings.DefaultUrl }), "default registry");
+        Check(RoomRegistrySettings.Read("", out _).SequenceEqual(new[] { "https://192.144.12.248" }), "default registry");
         Check(RoomRegistrySettings.Read("off", out _).Length == 0 && RoomRegistrySettings.Write(Array.Empty<string>()) == "off", "empty list persists as disabled");
         var registries = RoomRegistrySettings.Read("https://a.example/;https://a.example;http://b.example/v1/rooms;bad", out var warning);
         Check(registries.SequenceEqual(new[] { "https://a.example", "http://b.example" }) && warning != null, "normalize, deduplicate, reject bad URLs in order");
