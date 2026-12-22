@@ -109,6 +109,12 @@ try {
         }
         if ($networkRows -ne 1) { throw "Expected one Network Debug control, found $networkRows." }
         $picker.Show()
+        $registryPage = $pickerType.GetField('_registries', $fields).GetValue($picker)
+        $registryPage.LoadSettings([RDR2Coop.Net.Ini]::Parse("[Coop]`nListServer="))
+        $registryList = $registryPage.GetType().GetField('_list', $fields).GetValue($registryPage)
+        $registryStatus = $registryPage.GetType().GetField('_status', $fields).GetValue($registryPage)
+        if ($registryList.Items.Count -ne 1 -or $registryList.Items[0].ToString() -ne 'Default registry' -or
+            $registryStatus.Text.Contains('192.144.12.248')) { throw 'Default registry must hide its address' }
         $connection = $pickerType.GetField('_connection', $fields).GetValue($picker)
         $tabs.SelectedTab = $connection
         $wasEnabled = $connection.Enabled

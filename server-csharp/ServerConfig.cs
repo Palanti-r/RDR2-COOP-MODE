@@ -8,7 +8,7 @@ namespace RDR2Coop.Server;
 
 public sealed class ServerConfig
 {
-    public const string DefaultRegistry = "https://rdr2coop-rooms.beese.workers.dev";
+    public const string DefaultRegistry = "https://192.144.12.248";
     public RDR2Coop.Net.LoginLimits LoginLimits { get; private set; }
     public int Port { get; private set; } = 27460;
     public IPAddress Bind { get; private set; } = IPAddress.Any;
