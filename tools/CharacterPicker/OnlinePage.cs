@@ -25,7 +25,9 @@ sealed class OnlinePage : FrontierPage
     readonly Label state = new Label { AutoSize = true, MaximumSize = new Size(540, 0) };
     readonly Label audio = new Label { AutoSize = true };
     readonly Label route = new Label { AutoSize = true };
-    Process browser, peer;
+    readonly Timer gameWatch = new Timer { Interval = 1000 };
+    Process browser, peer, game;
+    string gamePath;
     BuiltInServer server;
     IDisposable session;
     bool hosting;
@@ -38,6 +40,7 @@ sealed class OnlinePage : FrontierPage
     public OnlinePage(ConnectionPage connection) : base("Online Co-op")
     {
         this.connection = connection;
+        gameWatch.Tick += (_, __) => CheckHostGame();
         var panel = ConnectionPage.CreateLayout();
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
         scroll.Controls.Add(panel);
@@ -47,6 +50,7 @@ sealed class OnlinePage : FrontierPage
         var hostPanel = ConnectionPage.CreateLayout();
         ConnectionPage.AddRow(hostPanel, "Host room name", room);
         ConnectionPage.AddRow(hostPanel, "", publish);
+        ConnectionPage.AddNote(hostPanel, "Public WebRTC rooms appear in Browse rooms. Anyone can join unless you set a password. Exiting RDR2 closes the room.");
         ConnectionPage.AddWide(hostPanel, new ServerButtons(create, copy));
         ConnectionPage.AddWide(panel, ConnectionPage.Group("Host connection", hostPanel));
 
@@ -88,7 +92,7 @@ sealed class OnlinePage : FrontierPage
             try { Clipboard.SetText(invite.Text); ShowState("Invite copied. Share it privately."); }
             catch (Exception) { ShowState("Clipboard unavailable. Copy the invite code manually."); }
         };
-        Disposed += (_, __) => Stop();
+        Disposed += (_, __) => { Stop(); gameWatch.Dispose(); };
         SetRunning(false);
         ShowState(File.Exists(Binary) ? "Select a public room or paste an invite code to join." : "Install the complete player ZIP.");
     }
@@ -223,6 +227,10 @@ sealed class OnlinePage : FrontierPage
         if (host)
         {
             if (publish.Checked && string.IsNullOrWhiteSpace(room.Text)) { ShowState("Enter a public room name."); return; }
+            if (publish.Checked && passwordBox.Text.Length == 0 &&
+                MessageBox.Show(this, "Anyone browsing public rooms can join without a password. Direct connections may reveal your IP. Open this room to everyone?",
+                    "Public WebRTC room", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
             var random = new byte[16];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(random);
             token = Encode(random);
@@ -242,8 +250,7 @@ sealed class OnlinePage : FrontierPage
         hosting = host;
         invite.Text = "R2-" + token;
         var secret = passwordBox.Text;
-        string metadata = host && publish.Checked ? token + (secret.Length == 0 ? " 0 " : " 1 ") +
-            Encode(Encoding.UTF8.GetBytes(room.Text.Trim())) : "-";
+        string metadata = Listing(host, token, secret);
         ShowState("Connecting…");
         try
         {
@@ -260,6 +267,7 @@ sealed class OnlinePage : FrontierPage
             ShowState("Connecting…");
             if (host)
             {
+                WatchHostGame(InstallationDiagnostics.GameDirectoryForIni(path));
                 server = BuiltInServer.Start(PeerSession.Port, password, false, "Friends", null,
                     out string why, voicePort: PeerSession.VoicePort, gameDirectory: AppContext.BaseDirectory, loopback: true);
                 if (server == null) throw new IOException(why);
@@ -281,6 +289,45 @@ sealed class OnlinePage : FrontierPage
             }
         }
         catch (Exception) { if (attempt == generation) Fail("Could not start. Check the installation and local ports."); }
+    }
+
+    string Listing(bool host, string token, string password)
+    {
+        if (!host || !publish.Checked) return "-";
+        return token + (password.Length == 0 ? " 0 " : " 1 ") + Encode(Encoding.UTF8.GetBytes(room.Text.Trim()));
+    }
+
+    void WatchHostGame(string directory)
+    {
+        gamePath = Path.GetFullPath(Path.Combine(directory, "RDR2.exe"));
+        gameWatch.Start();
+        CheckHostGame();
+    }
+
+    // Hosting starts in the launcher before Story Mode. Only close after observing
+    // this installation's game process, even if the player changes launcher tabs.
+    void CheckHostGame()
+    {
+        if (!Running || !hosting) return;
+        if (game == null)
+        {
+            foreach (var candidate in Process.GetProcessesByName("RDR2"))
+            {
+                try
+                {
+                    if (game == null && string.Equals(candidate.MainModule?.FileName, gamePath, StringComparison.OrdinalIgnoreCase))
+                        game = candidate;
+                }
+                catch (InvalidOperationException) { } // Exited during enumeration.
+                catch (System.ComponentModel.Win32Exception) { } // Retry next tick.
+                finally { if (candidate != game) candidate.Dispose(); }
+            }
+            return;
+        }
+        try { if (!game.HasExited) return; }
+        catch (System.ComponentModel.Win32Exception) { return; }
+        Stop();
+        ShowState("RDR2 exited. Host room closed.");
     }
 
     void HandleLine(string line)
@@ -308,7 +355,10 @@ sealed class OnlinePage : FrontierPage
             case "turn": route.Text = "Relay fallback available."; break;
             case "missing": Fail("Room offline or incorrect password. Check the invite and password."); break;
             case "upgrade": Fail("Update the listener for public rooms or create a private room."); break;
-            case "offline": Fail("Signaling unavailable. Check the room listener."); break;
+            case "offline":
+                if (!hosting && count > 0) { Stop(); ShowState("Room connection ended."); }
+                else Fail("Signaling unavailable. Check the room listener.");
+                break;
             case "full":
                 if (!hosting || !copy.Enabled) Fail("Room full or already in use.");
                 else ShowState("Room full.");
@@ -323,26 +373,42 @@ sealed class OnlinePage : FrontierPage
     static void CloseChild(Process child)
     {
         if (child == null) return;
-        try { child.StandardInput.Close(); if (!child.WaitForExit(900)) child.Kill(); }
+        try { child.StandardInput.Close(); }
         catch (Exception) { }
-        child.Dispose();
+        try
+        {
+            if (!child.WaitForExit(1500)) { child.Kill(); child.WaitForExit(500); }
+        }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+        finally { child.Dispose(); }
     }
 
     void Stop()
     {
         generation++;
+        gameWatch.Stop();
+        game?.Dispose();
+        game = null;
         var old = browser;
         browser = null;
         CloseChild(old);
         old = peer;
         peer = null;
         CloseChild(old);
-        server?.Dispose(); server = null;
-        session?.Dispose(); session = null;
+        try { server?.Dispose(); }
+        finally
+        {
+            server = null;
+            session?.Dispose();
+            session = null;
+        }
         count = 0;
         connection.PeerPassword = null;
         if (IsDisposed || Disposing) return;
         if (hosting) invite.Clear();
+        hosting = false;
+        publish.Checked = false;
         passwordBox.Clear();
         audio.Text = route.Text = "";
         SetRunning(false);

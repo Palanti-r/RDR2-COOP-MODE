@@ -151,6 +151,35 @@ try {
         if (!$direct.Active -or $connection.Online.Visible -or $address.Text -ne '192.0.2.7') { throw 'Direct IP profile lost' }
         $online.PerformClick()
         $page = $connection.Online
+        # No production signaling or installed game is needed for room lifecycle tests.
+        $pageType = $page.GetType()
+        $publish = $pageType.GetField('publish', $fields).GetValue($page)
+        $listing = $pageType.GetMethod('Listing', $fields)
+        if ($publish.Checked -or $listing.Invoke($page, @($true, 'token', '')) -ne '-') { throw 'Room must start private' }
+        $publish.Checked = $true
+        if ($listing.Invoke($page, @($true, 'token', '')) -ne 'token 0 RnJpZW5kcw' -or
+            $listing.Invoke($page, @($true, 'token', 'secret')) -ne 'token 1 RnJpZW5kcw' -or
+            $listing.Invoke($page, @($false, 'token', '')) -ne '-') { throw 'Unexpected public listing metadata' }
+        $pageType.GetField('hosting', $fields).SetValue($page, $true)
+        $pageType.GetMethod('SetRunning', $fields).Invoke($page, @($true))
+        $ticket = [RDR2Coop.Net.PeerSession]::Start($iniPath, $true, ('A' * 32))
+        $pageType.GetField('session', $fields).SetValue($page, $ticket)
+        $pageType.GetMethod('WatchHostGame', $fields).Invoke($page, @([string]$root))
+        if (!$page.Running) { throw 'Room closed while waiting for game startup' }
+        $dummy = Join-Path $root 'RDR2.exe'
+        Copy-Item "$env:SystemRoot\System32\PING.EXE" $dummy
+        $gameProcess = Start-Process $dummy -ArgumentList '-n 30 127.0.0.1' -WindowStyle Hidden -PassThru
+        try {
+            $checkGame = $pageType.GetMethod('CheckHostGame', $fields)
+            $checkGame.Invoke($page, $null)
+            if (!$page.Running -or !$pageType.GetField('game', $fields).GetValue($page)) { throw 'Host game not tracked' }
+        } finally {
+            if (!$gameProcess.HasExited) { $gameProcess.Kill() }
+            $gameProcess.WaitForExit()
+            $gameProcess.Dispose()
+        }
+        $checkGame.Invoke($page, $null)
+        if ($page.Running -or $publish.Checked -or (Test-Path "$iniPath.peer")) { throw 'Game exit left a live host session' }
         $browseLine = $page.GetType().GetMethod('BrowseLine', $fields)
         $roomBox = $page.GetType().GetField('rooms', $fields).GetValue($page)
         $inviteBox = $page.GetType().GetField('invite', $fields).GetValue($page)
