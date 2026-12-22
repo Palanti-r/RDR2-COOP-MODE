@@ -143,6 +143,23 @@ try {
         $direct.PerformClick()
         if ($lamp.Text -notlike '*Not tested*' -or $debugLine.Text -like '*Mumble ERR*') { throw 'Stale connection state' }
         if (!$direct.Active -or $connection.Online.Visible -or $address.Text -ne '192.0.2.7') { throw 'Direct IP profile lost' }
+        $online.PerformClick()
+        $page = $connection.Online
+        $browseLine = $page.GetType().GetMethod('BrowseLine', $fields)
+        $roomBox = $page.GetType().GetField('rooms', $fields).GetValue($page)
+        $inviteBox = $page.GetType().GetField('invite', $fields).GetValue($page)
+        $browseLine.Invoke($page, @('room AAAAAAAAAAAAAAAAAAAAAA 1 true VGVzdA'))
+        $browseLine.Invoke($page, @('udp 203.0.113.42 27460 14 1 4 false U1VQRVJURVNU'))
+        if ($roomBox.Items.Count -ne 2) { throw 'Expected both room types' }
+        $roomBox.SelectedIndex = 0
+        if ($inviteBox.Text -ne 'R2-AAAAAAAAAAAAAAAAAAAAAA') { throw 'Missing P2P invite' }
+        $roomBox.SelectedIndex = 1
+        if ($inviteBox.Text -or !$roomBox.Text.Contains('SUPERTEST')) { throw 'UDP selection kept P2P invite' }
+        $page.GetType().GetField('passwordBox', $fields).GetValue($page).Text = 'fixture-password'
+        $page.GetType().GetField('join', $fields).GetValue($page).PerformClick()
+        $guest = $connection.Read()
+        if (!$direct.Active -or $guest.Hosting -or $guest.GuestPreferHost -or $guest.GuestServer -ne '203.0.113.42' -or
+            $guest.GuestPort -ne '27460' -or $guest.GuestPassword -ne 'fixture-password') { throw 'Wrong UDP guest profile' }
         $address.Text = $savedAddress
         $connection.Enabled = $wasEnabled
         $mode = $connection.GetType().GetField('_mode', $fields).GetValue($connection)

@@ -62,3 +62,46 @@ func TestPrivateListing(t *testing.T) {
 		t.Fatal("insecure origin")
 	}
 }
+
+func TestBothDirectories(t *testing.T) {
+	const code = "AAAAAAAAAAAAAAAAAAAAAA"
+	const udp = "udp 203.0.113.42 27460 14 1 4 false U1VQRVJURVNU\n"
+	const peer = "room " + code + " 1 true VGVzdA\n"
+	for _, tc := range []struct {
+		fail string
+		want string
+	}{
+		{"", peer + udp},
+		{"/v1/online", "unavailable p2p\n" + udp},
+		{"/v1/rooms", "unavailable udp\n" + peer},
+		{"both", ""},
+	} {
+		t.Run(tc.fail, func(t *testing.T) {
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case tc.fail == "both" || r.URL.Path == tc.fail:
+					w.WriteHeader(404)
+				case r.URL.Path == "/v1/online":
+					w.Write([]byte(`[{"name":"Test","code":"` + code + `","players":1,"locked":true}]`))
+				case r.URL.Path == "/v1/rooms":
+					w.Write([]byte(`{"rooms":[
+						{"name":"SUPERTEST","address":"203.0.113.42","port":27460,"players":1,"max":4,"version":14},
+						{"name":"invalid","address":"127.0.0.1","port":27460,"players":1,"max":4,"version":14}
+					]}`))
+				default:
+					t.Errorf("unexpected path %s", r.URL.Path)
+				}
+			}))
+			defer srv.Close()
+			prev := httpClient
+			httpClient = srv.Client()
+			defer func() { httpClient = prev }()
+			u, _ := url.Parse("wss" + strings.TrimPrefix(srv.URL, "https"))
+			var got strings.Builder
+			err := writeRooms(context.Background(), u, &got)
+			if (err != nil) != (tc.fail == "both") || got.String() != tc.want {
+				t.Fatalf("got %q, err=%v", got.String(), err)
+			}
+		})
+	}
+}
