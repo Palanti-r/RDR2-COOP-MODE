@@ -91,10 +91,10 @@ In the Windows settings application, choose **Connection → Direct IP** for the
 
 Use **Connection → Online Co-op** before starting Story Mode. Both players need the full Windows package. No platform login is required. Save your player name on Direct IP beforehand.
 
-1. Host selects **Create room** for a private invite. For a public room, enter a name and tick **List my room publicly** first. Set a strong optional password before creating either type.
+1. Host selects **Create room** for a private invite. For a public room, enter a name and tick **List my room publicly** first. Choose a strong password to restrict access. With no password, confirm that anyone can join the public WebRTC room.
 2. Once ready, select **Copy invite** and send the code privately. Share any password separately. A public listing exposes the code to everyone.
 3. Guests paste the code or click **Browse rooms** and choose a room. Enter the password after selecting the room and click **Join room**.
-4. Wait for Connected on both PCs, then start Story Mode. Keep the launcher open. Disconnect after leaving the game. Your saved Direct IP profile stays separate.
+4. Wait for Connected on both PCs, then start Story Mode. Keep the launcher open. The launcher watches the host’s RDR2.exe. After that process exits, it disconnects guests and closes the listing. Use **Disconnect** to close the room earlier, including while waiting for the game to start. Each new room defaults to private. Your saved Direct IP profile stays separate.
 
 Only play with people you trust. Direct WebRTC connections can reveal IPs to peers. An unprotected public room is open to anyone. The password stays local and derives a different session key. An offline room and a wrong password can produce the same error. Voice availability is reported separately.
 

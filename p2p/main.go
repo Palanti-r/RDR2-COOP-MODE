@@ -197,7 +197,12 @@ func main() {
 	if c == nil {
 		return
 	}
-	go rendezvous(ctx, c, incoming, outgoing)
+	signalingDone := make(chan struct{})
+	go func() {
+		defer close(signalingDone)
+		defer cancel()
+		rendezvous(ctx, c, incoming, outgoing)
+	}()
 	send := func(s signal) {
 		msg := r.seal(s)
 
@@ -207,6 +212,15 @@ func main() {
 		}
 	}
 	peers := make(map[string]*webrtc.PeerConnection)
+	// Closing launcher stdin or losing signaling ends the entire room.
+	// Let the listener release the listing before the helper exits.
+	defer func() {
+		cancel()
+		<-signalingDone
+		for _, pc := range peers {
+			_ = pc.Close()
+		}
+	}()
 	connect := func(id string, remote *webrtc.SessionDescription) error {
 		pc, err := b.peer(ctx)
 		if err != nil {
