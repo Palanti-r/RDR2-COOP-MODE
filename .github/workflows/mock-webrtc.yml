@@ -1,0 +1,36 @@
+name: Linux WebRTC mock host
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'p2p/**'
+      - 'server/*.py'
+      - '.github/workflows/mock-webrtc.yml'
+permissions:
+  contents: read
+jobs:
+  mock-host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: p2p/go.mod
+          cache-dependency-path: p2p/go.sum
+      - name: Test mock host and launcher compatibility
+        working-directory: server
+        run: python3 -m unittest test_mock_server test_mock_webrtc
+      - name: Build and verify WebRTC gameplay transport
+        working-directory: p2p
+        run: |
+          CGO_ENABLED=0 go build -mod=readonly -trimpath -o ../server/RDR2CoopPeer .
+          TEST_MOCK_HOST=1 go test -mod=readonly -v ./...
+      - name: Bundle Linux x86-64 mock host
+        run: tar -czf mock-webrtc-linux-amd64.tar.gz -C server RDR2CoopPeer mock_server.py mock_webrtc.py relay.py README-SERVER.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mock-webrtc-linux-amd64
+          path: mock-webrtc-linux-amd64.tar.gz
