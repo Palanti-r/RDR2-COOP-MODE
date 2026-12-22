@@ -152,7 +152,7 @@ def publish(args, room, stop):
             print("Could not remove mock room:", error, flush=True)
 
 
-def serve(args):
+def serve(args, peer=None):
     room = relay.Relay(args.password, name=args.name,
                        log=lambda msg: print(time.strftime("%H:%M:%S"), msg, flush=True))
     guest = StaticGuest(room, args.model, args.distance, args.hz, args.mock_host)
@@ -170,6 +170,8 @@ def serve(args):
         if args.public:
             listing = threading.Thread(target=publish, args=(args, room, stop), daemon=True)
         try:
+            if peer is not None:
+                peer.start(stop)
             if listing is not None:
                 listing.start()
             while not stop.is_set():
@@ -194,6 +196,7 @@ def serve(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--webrtc", action="store_true", help="host a WebRTC mock via the bundled Linux peer (implies --mock-host)")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=27460)
     parser.add_argument("--password", help="prompted when public, defaults to mock-test locally")
@@ -208,7 +211,17 @@ def main():
     args = parser.parse_args()
     if not (1 <= args.port <= 65535 and 1 <= args.hz <= 60 and 1 <= args.distance <= 30):
         parser.error("port must be 1..65535, hz 1..60, distance 1..30 metres")
-    if args.public:
+    if args.webrtc:
+        if args.bind != "127.0.0.1" or args.port != 27460:
+            parser.error("--webrtc uses 127.0.0.1:27460 internally. Omit --bind and --port.")
+        args.mock_host = True
+        if args.public and (not args.name.strip() or len(args.name) > 32 or not args.name.isprintable()):
+            parser.error("public room name must be 1..32 printable characters")
+        if args.password is None:
+            args.password = getpass.getpass("Invite password (12+ characters, blank for private invite only): ")
+        if (args.public or args.password) and not 12 <= len(args.password) <= 128:
+            parser.error("use a 12..128 character password for protected rooms")
+    elif args.public:
         try:
             address = ipaddress.IPv4Address(args.bind)
         except ValueError:
@@ -227,9 +240,24 @@ def main():
         args.model.encode("ascii")
     except UnicodeEncodeError:
         parser.error("model must be an ASCII RDR2 model name")
-    if args.public:
+    if args.public or args.webrtc:
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    serve(args)
+    if args.webrtc:
+        from mock_webrtc import MockPeer
+        peer = MockPeer(args)
+        # WebRTC advertises through signaling only. Never publish the UDP socket.
+        args.public = False
+        args.password = peer.game_password
+        try:
+            serve(args, peer)
+        except OSError as exc:
+            sys.exit("WebRTC mock: " + str(exc))
+        finally:
+            peer.close()
+        if peer.error:
+            sys.exit(peer.error)
+    else:
+        serve(args)
 
 
 if __name__ == "__main__":

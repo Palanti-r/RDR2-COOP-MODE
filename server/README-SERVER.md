@@ -1,5 +1,21 @@
 # Choose and run a dedicated relay
 
+## Linux WebRTC mock host
+
+Use this to test the Windows Online Co-op launcher from a second computer without a second game installation. Linux x86-64, Python 3.10+ and the native Linux peer are required. No Mumble or story simulation. The mock listens only on 127.0.0.1:27460. Stop any previous mock on that port.
+
+Unzip the **Linux WebRTC mock host** Actions artifact, extract the tarball into its own folder and run there. Alternatively, in a source checkout with the Go toolchain from p2p/go.mod, run `cd server` then `(cd ../p2p && CGO_ENABLED=0 go build -mod=readonly -o ../server/RDR2CoopPeer .)`.
+
+```bash
+python3 mock_server.py --mock-host --webrtc --name SUPERTEST
+```
+
+Enter a password (12–128 characters) or press Enter for a private invite without a password. Keep the printed R2- invite private. In **Connection → Online Co-op** paste it, enter the matching password and click **Join room**. Wait for Connected before starting Story Mode. Keep the launcher open. Use HostWorld=No. Stand on flat ground for MockStatic. Stop with Ctrl+C.
+
+For a password-protected public **P2P** listing, append `--public` and set a strong password at the prompt. Select the P2P entry in Browse rooms. This uses WebSocket signaling, never the direct UDP directory. Use `--list-server https://hostname` to override the default signaling origin on the mock. The launcher must use the same origin.
+
+DIRECT means peer-to-peer, RELAYED means TURN. TURN available alone does not identify the chosen route. Direct connections may reveal addresses to peers. Use separate internet connections to test NAT traversal. Signaling still requires a reachable listener, and restrictive NAT can require TURN. No UPnP or port forwarding is requested.
+
 The host's game can run the built-in relay for most groups. A dedicated relay
 keeps one room (up to four players) reachable while the story host's game is
 closed. It forwards UDP traffic; it does not run RDR2, simulate the story or
