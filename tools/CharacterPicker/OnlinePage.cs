@@ -16,7 +16,7 @@ sealed class OnlinePage : FrontierPage
     readonly TextBox passwordBox = new TextBox { UseSystemPasswordChar = true, MaxLength = 128 };
     readonly TextBox invite = new TextBox { MaxLength = 64 };
     readonly CheckBox publish = new CheckBox { Text = "List my room publicly", AutoSize = true };
-    readonly ComboBox rooms = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 310 };
+    readonly ComboBox rooms = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 310, DropDownWidth = 510 };
     readonly Button create = new FrontierButton { Text = "Create room", Accent = true };
     readonly Button refresh = new FrontierButton { Text = "Browse rooms" };
     readonly Button join = new FrontierButton { Text = "Join room" };
@@ -66,11 +66,21 @@ sealed class OnlinePage : FrontierPage
         join.Click += async (_, __) => await Start(false);
         leave.Click += (_, __) => Stop();
         refresh.Click += (_, __) => Browse();
-        rooms.SelectionChangeCommitted += (_, __) =>
+        invite.TextChanged += (_, __) =>
+        {
+            if (rooms.SelectedItem is Entry selected && invite.Text != selected.Invite)
+                rooms.SelectedIndex = -1;
+        };
+        rooms.SelectedIndexChanged += (_, __) =>
         {
             if (!(rooms.SelectedItem is Entry item)) return;
-            invite.Text = "R2-" + item.Code;
+            invite.Text = item.Invite;
             passwordBox.Clear();
+            if (item.Address != null)
+            {
+                ShowState("Direct UDP " + item.Address + ":" + item.Port + ". Enter the server password if required. Join opens Direct IP. Save settings and restart RDR2.");
+                return;
+            }
             ShowState(item.Locked ? "Enter the room password, then join." : "Ready to join.");
         };
         copy.Click += (_, __) =>
@@ -95,13 +105,23 @@ sealed class OnlinePage : FrontierPage
 
     sealed class Entry
     {
-        public string Name, Code;
+        public string Name, Code, Address;
+        public int Port, Version;
+        public string Invite => Address == null ? "R2-" + Code : "";
         public bool Locked;
         public override string ToString() => Name;
     }
 
+    string unavailable;
+
     void Browse()
     {
+        unavailable = "";
+        if (rooms.SelectedIndex >= 0)
+        {
+            invite.Clear();
+            passwordBox.Clear();
+        }
         rooms.Items.Clear();
         ShowState("Loading public rooms…");
         refresh.Enabled = false;
@@ -118,19 +138,31 @@ sealed class OnlinePage : FrontierPage
             CloseChild(old);
             refresh.Enabled = true;
             ShowState(line != null ? "Directory unavailable. Check the listener update or use an invite." :
-                rooms.Items.Count == 0 ? "No public rooms. Create one or use an invite." : "Choose a public room from the list.");
+                unavailable + (rooms.Items.Count == 0 ? "No public rooms. Create one or use an invite." : "Choose a public room from the list."));
             if (rooms.Items.Count > 0 && Visible && line == null) rooms.DroppedDown = true;
             return;
         }
+        if (line == "unavailable p2p") { unavailable = "P2P directory unavailable. "; return; }
+        if (line == "unavailable udp") { unavailable = "UDP directory unavailable. "; return; }
         var fields = line.Split(' ');
-        if (fields.Length != 5 || fields[0] != "room") return;
+        bool udp = fields.Length == 8 && fields[0] == "udp";
+        if (!udp && (fields.Length != 5 || fields[0] != "room")) return;
         try
         {
-            string encoded = fields[4].Replace('-', '+').Replace('_', '/');
+            string encoded = fields[fields.Length - 1].Replace('-', '+').Replace('_', '/');
             string name = Encoding.UTF8.GetString(Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '=')));
-            bool locked = fields[3] == "true";
+            bool locked = fields[fields.Length - 2] == "true";
+            if (udp)
+            {
+                if (!int.TryParse(fields[2], out int port) || port < 1024 || port > 65535 ||
+                    !int.TryParse(fields[3], out int version)) return;
+                rooms.Items.Add(new Entry { Address = fields[1], Port = port, Version = version, Locked = locked,
+                    Name = "[UDP] " + name + "  " + fields[4] + "/" + fields[5] + (locked ? "  [Password]" : "") +
+                        (version == WireProtocol.Version ? "" : "  [v" + version + "]") });
+                return;
+            }
             rooms.Items.Add(new Entry { Code = fields[1], Locked = locked,
-                Name = name + "  " + fields[2] + "/4" + (locked ? "  [Password]" : "") });
+                Name = "[P2P] " + name + "  " + fields[2] + "/4" + (locked ? "  [Password]" : "") });
         }
         catch (FormatException) { }
     }
@@ -176,6 +208,14 @@ sealed class OnlinePage : FrontierPage
     {
         if (Running) return;
         if (connection.LocalRunning) { ShowState("Stop the local server first."); return; }
+        if (!host && rooms.SelectedItem is Entry selected && selected.Address != null)
+        {
+            if (selected.Version != WireProtocol.Version) { ShowState("Different game protocol. Update the server or client."); return; }
+            if (selected.Locked && string.IsNullOrWhiteSpace(passwordBox.Text)) { ShowState("Enter the server password."); return; }
+            connection.UseDirectRoom(selected.Address, selected.Port, passwordBox.Text);
+            passwordBox.Clear();
+            return;
+        }
         if (!File.Exists(Binary)) { ShowState("Install the complete player ZIP."); return; }
         var path = connection.SettingsPath?.Invoke();
         if (path == null) { ShowState("Choose your game folder first."); return; }

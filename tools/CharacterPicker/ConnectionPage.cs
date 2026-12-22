@@ -21,6 +21,7 @@ sealed partial class ConnectionPage : FrontierPage
 
     public string PeerPassword { get; set; }
     public Func<string> SettingsPath { get; set; }
+    readonly Action<bool> select;
     public OnlinePage Online { get; }
     public event EventHandler OnlineChanged;
     public ServerButtons Checks => new ServerButtons(_test, _voiceTest);
@@ -85,7 +86,7 @@ sealed partial class ConnectionPage : FrontierPage
         layout.Controls.Add(body, 0, 2);
         layout.SetColumnSpan(body, 2);
         Controls.Add(layout);
-        Action<bool> select = useOnline =>
+        select = useOnline =>
         {
             HidePasswords();
             if (onlineView == useOnline) return;
@@ -156,6 +157,16 @@ sealed partial class ConnectionPage : FrontierPage
         }
         if (!IsDisposed && !Disposing && revision == _revision)
             MessageBox.Show(FindForm(), result, "Game connection");
+    }
+
+    internal void UseDirectRoom(string address, int port, string password)
+    {
+        _mode.SelectedIndex = 0;
+        _guestServer.Text = address;
+        _guestPort.Text = port.ToString();
+        _guestPassword.Text = password;
+        _guestPreferHost.Checked = false;
+        select(false);
     }
 
     public void LoadSettings(Ini ini)

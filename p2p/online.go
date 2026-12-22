@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -39,10 +40,14 @@ func origin() *url.URL {
 
 var httpClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-func browse(ctx context.Context, u *url.URL) error {
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", "https://"+u.Host+u.EscapedPath()+"/v1/online", nil)
+type directRoom struct {
+	Name, Address               string
+	Players, Max, Port, Version int
+	HasPassword                 bool
+}
+
+func fetchDirectory(ctx context.Context, u *url.URL, path string, target any) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", "https://"+u.Host+u.EscapedPath()+path, nil)
 	if err != nil {
 		return err
 	}
@@ -54,15 +59,49 @@ func browse(ctx context.Context, u *url.URL) error {
 	if res.StatusCode != 200 {
 		return fmt.Errorf("directory unavailable")
 	}
+	return json.NewDecoder(io.LimitReader(res.Body, 512*1024)).Decode(target)
+}
+
+func browse(ctx context.Context, u *url.URL) error {
+	return writeRooms(ctx, u, os.Stdout)
+}
+
+func writeRooms(ctx context.Context, u *url.URL, out io.Writer) error {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
 	var rooms []onlineRoom
-	if err = json.NewDecoder(io.LimitReader(res.Body, 512*1024)).Decode(&rooms); err != nil {
-		return err
+	var direct struct{ Rooms []directRoom }
+	done := make(chan error, 1)
+	go func() { done <- fetchDirectory(ctx, u, "/v1/online", &rooms) }()
+	udpErr := fetchDirectory(ctx, u, "/v1/rooms", &direct)
+	peerErr := <-done
+	if peerErr != nil && udpErr != nil {
+		return fmt.Errorf("both directories unavailable")
+	}
+	if peerErr != nil {
+		fmt.Fprintln(out, "unavailable p2p")
+		rooms = nil
+	}
+	if udpErr != nil {
+		fmt.Fprintln(out, "unavailable udp")
+		direct.Rooms = nil
 	}
 	for _, item := range rooms {
 		if _, err := newRoom(item.Code); err != nil || len(item.Name) > 128 || item.Name == "" || item.Players < 1 || item.Players > 4 {
 			continue
 		}
-		fmt.Printf("room %s %d %t %s\n", item.Code, item.Players, item.Locked, encoding.EncodeToString([]byte(item.Name)))
+		fmt.Fprintf(out, "room %s %d %t %s\n", item.Code, item.Players, item.Locked, encoding.EncodeToString([]byte(item.Name)))
+	}
+	for _, item := range direct.Rooms {
+		ip, err := netip.ParseAddr(item.Address)
+		if err != nil || !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() ||
+			item.Port < 1024 || item.Port > 65535 || item.Version < 1 || item.Players < 0 ||
+			item.Players > item.Max || item.Max < 1 || item.Max > 255 ||
+			len(item.Name) > 128 || strings.TrimSpace(item.Name) == "" || strings.ContainsAny(item.Name, "\r\n\x00") {
+			continue
+		}
+		fmt.Fprintf(out, "udp %s %d %d %d %d %t %s\n", ip, item.Port, item.Version, item.Players, item.Max,
+			item.HasPassword, encoding.EncodeToString([]byte(item.Name)))
 	}
 	return nil
 }
