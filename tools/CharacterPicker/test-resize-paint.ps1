@@ -256,7 +256,8 @@ try {
                 $side = $photo.GetType().GetProperty('QrSide', $fields).GetValue($photo)
                 if (!$photo.Visible -or $photo.Width -lt 230 -or $side -lt 128 -or $side -gt $photo.Width -or
                     $photo.Top -ne 0 -or $photo.Right -ne $picker.ClientSize.Width -or
-                    $photo.Height -ne $picker.ClientSize.Height -or $tabs.Parent.Right -gt $photo.Left -or
+                    $photo.Height -ne $picker.ClientSize.Height -or $tabs.Parent.Parent.Right -ne $photo.Left -or
+                    ($tabs.Parent.Parent.Width -lt 960 -and !$tabs.Parent.Parent.HorizontalScroll.Visible) -or
                     $tabs.Parent.Width -lt 960) {
                     throw "Invalid photo on $($page.Text), requested $width client $($picker.ClientSize) photo $($photo.Bounds) grid $($tabs.Parent.Bounds) QR $side"
                 }

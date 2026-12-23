@@ -93,16 +93,22 @@ sealed partial class CharacterPicker : Form
         grid.Controls.Add(actions, 1, 4);
         var photo = new FrontierPhoto();
         grid.Dock = DockStyle.None;
-        Controls.Add(grid);
+        // Windows may constrain the form to a smaller desktop than MinimumSize.
+        // Scroll settings independently so the fixed photo never covers a control.
+        var viewport = new Panel { AutoScroll = true };
+        viewport.Controls.Add(grid);
+        Controls.Add(viewport);
         Controls.Add(photo);
         void SizePhoto()
         {
             // Reserve the launcher's original minimum usable width for settings.
-            int available = FrontierPhoto.MinimumPanelWidth + Math.Max(0, Width - MinimumSize.Width);
+            int available = ClientSize.Width - 960;
             int width = Math.Min(available, Math.Min(ClientSize.Width / 4, ClientSize.Height * 42 / 100));
             width = Math.Max(FrontierPhoto.MinimumPanelWidth, width);
             int split = ClientSize.Width - width;
-            grid.SetBounds(0, 0, split, ClientSize.Height);
+            viewport.SetBounds(0, 0, split, ClientSize.Height);
+            int scrollBar = split < 960 ? SystemInformation.HorizontalScrollBarHeight : 0;
+            grid.Size = new Size(Math.Max(960, split), Math.Max(0, ClientSize.Height - scrollBar));
             photo.SetBounds(split, 0, width, ClientSize.Height);
         }
         ClientSizeChanged += (_, __) => SizePhoto();
