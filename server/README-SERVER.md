@@ -189,13 +189,10 @@ python3 mock_server.py --mock-host --public --bind 0.0.0.0 --port 27460 --name S
 
 Enter a unique room password of at least 12 characters at the prompt. Public mode
 advertises your source IPv4 address, room name, UDP port, protocol and player count.
-The synthetic host takes one seat. The default registry is https://192.144.12.248.
-Override it with `--list-server https://example.org` or a full HTTPS URL ending in
-`/v1/rooms`. Use a certificate trusted for the registry address.
-
-Check `curl -fsS https://192.144.12.248/v1/rooms`. Guests set
-`ListServer=https://192.144.12.248`, `RunServer=No` and `HostWorld=No` and
-join SUPERTEST in Games. Allow inbound UDP 27460 and forward it to the mock
+The synthetic host takes one seat. Guests leave the room list at its default,
+set `RunServer=No` and `HostWorld=No`, and join SUPERTEST in Games.
+For a custom registry, start the mock with `--list-server https://rooms.example.com`
+and configure guests to use the same base URL. Allow inbound UDP 27460 and forward it to the mock
 server if behind NAT. Use a different free port if another relay owns it.
 
 The server sends a heartbeat every minute and attempts removal on Ctrl+C or

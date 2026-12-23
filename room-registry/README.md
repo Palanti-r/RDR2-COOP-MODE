@@ -85,7 +85,7 @@ On a built-in host also set Public=Yes. For a dedicated relay:
 python3 server/relay.py --password-file password.txt --public --list-server https://rooms.example.com
 ```
 
-Run the Python command from the repository root. In the Windows launcher, add the same base URL under **Room registries** and select **Make primary** on the built-in host if this registry should receive announcements. Save settings, restart and refresh **F10 twice → Games**. The browser searches all configured registries plus LAN; removing all URLs selects LAN-only discovery. Dedicated relays announce to the single URL supplied by their CLI. The upstream Worker stays the default unless configured otherwise.
+Run the Python command from the repository root. In the Windows launcher, add the same base URL under **Room registries** and select **Make primary** on the built-in host if this registry should receive announcements. Save settings, restart and refresh **F10 twice → Games**. The browser searches all configured registries plus LAN; removing all URLs selects LAN-only discovery. Dedicated relays announce to the single URL supplied by their CLI.
 
 ## Limitations
 
