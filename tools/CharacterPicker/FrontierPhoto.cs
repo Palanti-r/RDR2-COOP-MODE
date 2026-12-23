@@ -7,6 +7,12 @@ using System.Windows.Forms;
 // A shared right edge for the entire form, independent of the selected tab.
 sealed class FrontierPhoto : Control
 {
+    internal const int MinimumPanelWidth = 230;
+    const int MinimumQrSide = 128;
+
+    internal int QrSide => Math.Max(MinimumQrSide,
+        builtIn ? Width * 56 / 100 : Math.Min(Width / 2, Height / 5));
+
     readonly Bitmap photo;
     readonly Bitmap qr;
     readonly bool builtIn;
@@ -82,8 +88,7 @@ sealed class FrontierPhoto : Control
             g.FillRectangle(fade, edge);
         }
 
-        int side = builtIn ? Width * 56 / 100 : Math.Min(Width / 2, Height / 5);
-        if (side < 64) return;
+        int side = QrSide;
         // The paper in the bundled 725 x 2170 image is centered at (380, 1190).
         var box = builtIn
             ? new Rectangle(Width * 380 / 725 - side / 2, top + portraitHeight * 1190 / 2170 - side / 2, side, side)

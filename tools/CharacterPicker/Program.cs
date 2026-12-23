@@ -43,7 +43,7 @@ sealed partial class CharacterPicker : Form
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(1260, 820);
-        MinimumSize = SizeFromClientSize(new Size(960, 680));
+        MinimumSize = SizeFromClientSize(new Size(960 + FrontierPhoto.MinimumPanelWidth, 680));
 
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18, 16, 18, 12), ColumnCount = 2, RowCount = 5 };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -98,13 +98,12 @@ sealed partial class CharacterPicker : Form
         void SizePhoto()
         {
             // Reserve the launcher's original minimum usable width for settings.
-            int available = Width - MinimumSize.Width;
+            int available = FrontierPhoto.MinimumPanelWidth + Math.Max(0, Width - MinimumSize.Width);
             int width = Math.Min(available, Math.Min(ClientSize.Width / 4, ClientSize.Height * 42 / 100));
-            if (width < 160) width = 0;
+            width = Math.Max(FrontierPhoto.MinimumPanelWidth, width);
             int split = ClientSize.Width - width;
             grid.SetBounds(0, 0, split, ClientSize.Height);
             photo.SetBounds(split, 0, width, ClientSize.Height);
-            photo.Visible = width > 0;
         }
         ClientSizeChanged += (_, __) => SizePhoto();
         Shown += (_, __) => SizePhoto();

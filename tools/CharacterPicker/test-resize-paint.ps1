@@ -248,17 +248,18 @@ try {
         $mode.SelectedIndex = 0
         $photo = $picker.Controls.Find('FrontierPhoto', $true)[0]
         if (!$photo) { throw 'Launcher photo missing' }
-        foreach ($width in @(960, 1260, 1440, 1000)) {
+        foreach ($width in @(960, 1190, 1260, 1440, 1200)) {
             $picker.ClientSize = [Drawing.Size]::new($width, 720)
             foreach ($page in $pages) {
                 $tabs.SelectedTab = $page
                 [System.Windows.Forms.Application]::DoEvents()
-                if (($picker.Width - $picker.MinimumSize.Width) -ge 160) {
-                    if (!$photo.Visible -or $photo.Top -ne 0 -or $photo.Right -ne $picker.ClientSize.Width -or
-                        $photo.Height -ne $picker.ClientSize.Height -or $tabs.Parent.Right -gt $photo.Left) {
-                        throw "Invalid photo on $($page.Text), requested $width client $($picker.ClientSize) photo $($photo.Bounds) grid $($tabs.Parent.Bounds) visible $($photo.Visible)"
-                    }
-                } elseif ($photo.Visible) { throw 'Small window must preserve space for settings' }
+                $side = $photo.GetType().GetProperty('QrSide', $fields).GetValue($photo)
+                if (!$photo.Visible -or $photo.Width -lt 230 -or $side -lt 128 -or $side -gt $photo.Width -or
+                    $photo.Top -ne 0 -or $photo.Right -ne $picker.ClientSize.Width -or
+                    $photo.Height -ne $picker.ClientSize.Height -or $tabs.Parent.Right -gt $photo.Left -or
+                    $tabs.Parent.Width -lt 960) {
+                    throw "Invalid photo on $($page.Text), requested $width client $($picker.ClientSize) photo $($photo.Bounds) grid $($tabs.Parent.Bounds) QR $side"
+                }
                 if (!$checks.Visible -or $checks.Controls.Count -ne 2) { throw "Connection tests missing on $($page.Text)" }
                 foreach ($button in $checks.Controls) {
                     if (!$button.Visible -or $button.Right -gt $checks.Width -or $button.Bottom -gt $checks.Height) { throw "Clipped test button on $($page.Text)" }
@@ -275,7 +276,7 @@ try {
                 }
             }
         }
-        Write-Output "Verified help on $($pages.Count) tabs at three window widths."
+        Write-Output "Verified help on $($pages.Count) tabs at five requested window widths."
     } finally { $picker.Dispose() }
 } finally {
     if ([IO.Directory]::Exists($root)) { Remove-Item -LiteralPath $root -Recurse -Force }
