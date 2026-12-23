@@ -25,6 +25,7 @@ sealed class OnlinePage : FrontierPage
         RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, Height = 190, Dock = DockStyle.Top
     };
+    bool addingRoom;
     Entry SelectedRoom => rooms.SelectedRows.Count == 1 ? rooms.SelectedRows[0].Tag as Entry : null;
     readonly Button create = new FrontierButton { Text = "Create room", Accent = true };
     readonly Button refresh = new FrontierButton { Text = "Browse rooms" };
@@ -92,7 +93,7 @@ sealed class OnlinePage : FrontierPage
         };
         rooms.SelectionChanged += (_, __) =>
         {
-            if (!(SelectedRoom is Entry item)) return;
+            if (addingRoom || !(SelectedRoom is Entry item)) return;
             invite.Text = item.Invite;
             passwordBox.Clear();
             if (item.Address != null)
@@ -133,11 +134,21 @@ sealed class OnlinePage : FrontierPage
 
     void AddRoom(Entry item, string players)
     {
-        int index = rooms.Rows.Add(item.Name, item.Address == null ? "WebRTC" : "Direct IP",
-            players, item.Locked ? "Locked" : "Open");
-        // A refresh must never replace a typed invite with the first result.
-        if (index == 0) rooms.CurrentCell = null;
-        rooms.Rows[index].Tag = item;
+        bool keepEmpty = SelectedRoom == null;
+        addingRoom = true;
+        try
+        {
+            int index = rooms.Rows.Add(item.Name, item.Address == null ? "WebRTC" : "Direct IP",
+                players, item.Locked ? "Locked" : "Open");
+            rooms.Rows[index].Tag = item;
+            // Keep incoming results from replacing a typed invite or password.
+            if (keepEmpty)
+            {
+                rooms.CurrentCell = null;
+                rooms.ClearSelection();
+            }
+        }
+        finally { addingRoom = false; }
     }
 
     string unavailable;

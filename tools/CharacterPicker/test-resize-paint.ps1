@@ -153,8 +153,8 @@ try {
         if (!$online.Active -or !$connection.Online.Visible -or $address.Visible) { throw 'Online page did not open' }
         $connection.PeerStatus('Connected', 'WebRTC DIRECT', $false)
         $connection.PeerStatus('Failed', 'Mumble ERR', $true)
-        if ($lamp.Text -notlike '*Connected*' -or $lamp.ForeColor -ne [Drawing.Color]::DarkGreen -or
-            $voiceLamp.ForeColor -ne [Drawing.Color]::Firebrick -or $debugLine.Text -notlike '*Mumble ERR*') {
+        if ($lamp.Text -notlike '*Connected*' -or $lamp.ForeColor -ne [Drawing.Color]::FromArgb(158, 218, 158) -or
+            $voiceLamp.ForeColor -ne [Drawing.Color]::FromArgb(255, 149, 128) -or $debugLine.Text -notlike '*Mumble ERR*') {
             throw 'Game and voice results must be independent'
         }
         $direct.PerformClick()
