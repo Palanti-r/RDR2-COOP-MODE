@@ -246,11 +246,19 @@ try {
         $mode.SelectedIndex = 1
         if ($remote.Visible -or $local.Visible) { throw 'In-game hosting should hide both server panels.' }
         $mode.SelectedIndex = 0
-        foreach ($width in @(960, 1440, 1000)) {
+        $photo = $picker.Controls.Find('FrontierPhoto', $true)[0]
+        if (!$photo) { throw 'Launcher photo missing' }
+        foreach ($width in @(960, 1260, 1440, 1000)) {
             $picker.ClientSize = [Drawing.Size]::new($width, 720)
             foreach ($page in $pages) {
                 $tabs.SelectedTab = $page
                 [System.Windows.Forms.Application]::DoEvents()
+                if ($width -ge 1260) {
+                    if (!$photo.Visible -or $photo.Top -ne 0 -or $photo.Right -ne $picker.ClientSize.Width -or
+                        $photo.Height -ne $picker.ClientSize.Height -or $tabs.Parent.Right -gt $photo.Left) {
+                        throw "Photo is clipped or overlaps controls on $($page.Text)"
+                    }
+                } elseif ($photo.Visible) { throw 'Small window must preserve space for settings' }
                 if (!$checks.Visible -or $checks.Controls.Count -ne 2) { throw "Connection tests missing on $($page.Text)" }
                 foreach ($button in $checks.Controls) {
                     if (!$button.Visible -or $button.Right -gt $checks.Width -or $button.Bottom -gt $checks.Height) { throw "Clipped test button on $($page.Text)" }

@@ -42,7 +42,7 @@ sealed partial class CharacterPicker : Form
         Font = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Point);
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1200, 820);
+        ClientSize = new Size(1260, 820);
         MinimumSize = SizeFromClientSize(new Size(960, 680));
 
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18, 16, 18, 12), ColumnCount = 2, RowCount = 5 };
@@ -92,6 +92,18 @@ sealed partial class CharacterPicker : Form
         actions.Controls.AddRange(new Control[] { uninstall, _save });
         grid.Controls.Add(actions, 1, 4);
         Controls.Add(grid);
+        var photo = new FrontierPhoto();
+        Controls.Add(photo);
+        void SizePhoto()
+        {
+            // Reserve the launcher's original minimum usable width for settings.
+            int available = Width - MinimumSize.Width;
+            int width = Math.Min(available, Math.Min(ClientSize.Width / 4, ClientSize.Height * 42 / 100));
+            photo.Visible = width >= 160;
+            photo.Width = Math.Max(0, width);
+        }
+        ClientSizeChanged += (_, __) => SizePhoto();
+        SizePhoto();
 
         var supported = Setting.FromTemplate(DefaultSettings.ReadTemplate())
             .Concat(Setting.Additional()).Where(s => s.Section != "Voice");
