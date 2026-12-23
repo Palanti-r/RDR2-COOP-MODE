@@ -253,10 +253,10 @@ try {
             foreach ($page in $pages) {
                 $tabs.SelectedTab = $page
                 [System.Windows.Forms.Application]::DoEvents()
-                if ($width -ge 1260) {
+                if (($picker.Width - $picker.MinimumSize.Width) -ge 160) {
                     if (!$photo.Visible -or $photo.Top -ne 0 -or $photo.Right -ne $picker.ClientSize.Width -or
                         $photo.Height -ne $picker.ClientSize.Height -or $tabs.Parent.Right -gt $photo.Left) {
-                        throw "Photo is clipped or overlaps controls on $($page.Text)"
+                        throw "Invalid photo on $($page.Text), requested $width client $($picker.ClientSize) photo $($photo.Bounds) grid $($tabs.Parent.Bounds) visible $($photo.Visible)"
                     }
                 } elseif ($photo.Visible) { throw 'Small window must preserve space for settings' }
                 if (!$checks.Visible -or $checks.Controls.Count -ne 2) { throw "Connection tests missing on $($page.Text)" }

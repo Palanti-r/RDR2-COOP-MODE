@@ -13,7 +13,6 @@ sealed class FrontierPhoto : Control
     public FrontierPhoto()
     {
         Name = "FrontierPhoto";
-        Dock = DockStyle.Right;
         TabStop = false;
         SetStyle(FrontierTheme.RoundedPaintStyles, true);
         photo = ReadOptional("LauncherPhoto.jpg", false);

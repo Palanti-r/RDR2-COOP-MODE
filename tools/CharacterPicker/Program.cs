@@ -91,18 +91,23 @@ sealed partial class CharacterPicker : Form
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
         actions.Controls.AddRange(new Control[] { uninstall, _save });
         grid.Controls.Add(actions, 1, 4);
-        Controls.Add(grid);
         var photo = new FrontierPhoto();
+        grid.Dock = DockStyle.None;
+        Controls.Add(grid);
         Controls.Add(photo);
         void SizePhoto()
         {
             // Reserve the launcher's original minimum usable width for settings.
             int available = Width - MinimumSize.Width;
             int width = Math.Min(available, Math.Min(ClientSize.Width / 4, ClientSize.Height * 42 / 100));
-            photo.Visible = width >= 160;
-            photo.Width = Math.Max(0, width);
+            if (width < 160) width = 0;
+            int split = ClientSize.Width - width;
+            grid.SetBounds(0, 0, split, ClientSize.Height);
+            photo.SetBounds(split, 0, width, ClientSize.Height);
+            photo.Visible = width > 0;
         }
         ClientSizeChanged += (_, __) => SizePhoto();
+        Shown += (_, __) => SizePhoto();
         SizePhoto();
 
         var supported = Setting.FromTemplate(DefaultSettings.ReadTemplate())
