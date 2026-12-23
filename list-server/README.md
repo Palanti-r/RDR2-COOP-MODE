@@ -6,10 +6,6 @@ NAT traversal service or test of UDP reachability. The mod combines
 configured registries with LAN discovery; built-in hosts announce only to
 their selected primary registry. The standalone relays use one registry URL.
 
-The game and launcher default to `https://192.144.12.248`.
-They use `https://rdr2coop-rooms.beese.workers.dev` automatically only as a
-read-only backup for public UDP searches during outages. See the
-[room registry guide](../GUIDE.md#room-registries) for details.
 For a self-hosted alternative, see the [Go registry](../room-registry/README.md).
 Keep the existing client defaults unless intentionally deploying a different
 service. Users can add a base URL in **Room registries** without a mod rebuild.
