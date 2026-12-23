@@ -4,7 +4,9 @@ import hashlib
 import os
 from pathlib import Path
 import secrets
+import socket
 import subprocess
+import time
 import threading
 
 
@@ -29,14 +31,28 @@ class MockPeer:
         self.origin = "wss://" + args.list_server[len("https://"):]
         self.process = self.reader = self.error = None
         self.closing = threading.Event()
+        self.voice = None
+
+    def wait_for_voice(self):
+        # The Go host connects to this local TCP endpoint for each voice stream.
+        deadline = time.monotonic() + 10
+        while self.voice.poll() is None and time.monotonic() < deadline:
+            try:
+                with socket.create_connection(("127.0.0.1", 64738), timeout=0.25):
+                    print("Mumble ready on loopback. Guests connect through WebRTC.", flush=True)
+                    return
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError("Mumble could not start. Check mumble-server 1.5 and local port 64738.")
 
     def start(self, stop):
         binary = Path(__file__).resolve().with_name("RDR2CoopPeer")
         if not binary.is_file():
             raise FileNotFoundError("missing RDR2CoopPeer. From server/ run: "
                                     "(cd ../p2p && go build -mod=readonly -o ../server/RDR2CoopPeer .)")
-        print("WebRTC signaling:", self.origin, "(game only, no Mumble)", flush=True)
-        self.process = subprocess.Popen([str(binary), "host", "silent"], stdin=subprocess.PIPE,
+        mode = "voice" if self.voice is not None else "silent"
+        print("WebRTC signaling:", self.origin, mode, flush=True)
+        self.process = subprocess.Popen([str(binary), "host", mode], stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, env=dict(os.environ, RDR2COOP_SIGNAL_URL=self.origin))
         self.process.stdin.write(self.input)
         self.process.stdin.flush()
