@@ -315,6 +315,32 @@ try {
                     $tabs.Parent.Width -lt 960) {
                     throw "Invalid photo on $($page.Text), requested $width client $($picker.ClientSize) photo $($photo.Bounds) grid $($tabs.Parent.Bounds) QR $side"
                 }
+                if ($page.Text -eq 'Diagnostics') {
+                    $detailButtons = @('InstallationTab', 'RecentLogsTab', 'NetworkLogTab') | ForEach-Object {
+                        $page.Controls.Find($_, $true)[0]
+                    }
+                    $detailViews = @('_files', '_logs', '_networkLog') | ForEach-Object {
+                        $page.GetType().GetField($_, $fields).GetValue($page)
+                    }
+                    foreach ($index in @(1, 2, 0)) {
+                        $button = $detailButtons[$index]
+                        $button.PerformClick()
+                        [System.Windows.Forms.Application]::DoEvents()
+                        Assert-SelectedTabColor $button
+                        for ($i = 0; $i -lt 3; $i++) {
+                            $tab = $detailButtons[$i]
+                            $view = $detailViews[$i]
+                            if (!$tab.Visible -or !$tab.Parent.ClientRectangle.Contains($tab.Bounds) -or
+                                $tab.Active -ne ($i -eq $index) -or $view.Visible -ne ($i -eq $index)) {
+                                throw "Wrong diagnostic tab or content at width $width for $($tab.Name)"
+                            }
+                            if ($i -gt 0 -and (!$view.ReadOnly -or $view.BorderStyle -ne 'None' -or
+                                $view.BackColor.ToArgb() -ne [Drawing.Color]::FromArgb(46,33,26).ToArgb())) {
+                                throw "Unexpected log viewer style on $($tab.Name)"
+                            }
+                        }
+                    }
+                }
                 $isConnection = $page -eq $connection
                 foreach ($button in @($gameTest, $voiceTest)) {
                     if ($button.Visible -ne $isConnection) { throw "Unexpected test button visibility on $($page.Text)" }

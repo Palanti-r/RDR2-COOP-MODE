@@ -67,7 +67,12 @@ static class FrontierTheme
         else if (control is TextBoxBase || control is ListBox || control is ComboBox)
         {
             control.BackColor = Ink; control.ForeColor = Cream;
-            if (control is TextBoxBase edit) edit.BorderStyle = BorderStyle.FixedSingle;
+            if (control is TextBoxBase edit)
+            {
+                bool viewer = edit.Multiline && edit.ReadOnly && edit.Parent is FrontierPaper;
+                edit.BorderStyle = viewer ? BorderStyle.None : BorderStyle.FixedSingle;
+                if (viewer) edit.BackColor = Surface;
+            }
             if (control is ComboBox combo) combo.FlatStyle = FlatStyle.Flat;
             if (control is ListBox list) list.BorderStyle = BorderStyle.None;
         }

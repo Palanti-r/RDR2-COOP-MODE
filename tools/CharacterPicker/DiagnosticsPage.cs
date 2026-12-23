@@ -14,7 +14,7 @@ sealed class DiagnosticsPage : FrontierPage
     readonly Button _copy = new FrontierButton { Text = "Copy report", AutoSize = true, Enabled = false };
     readonly Button _export = new FrontierButton { Text = "Save report", Enabled = false };
     readonly Button _open = new FrontierButton { Text = "Game folder", Enabled = false };
-    readonly Button _copyNetwork = new Button { Text = "Copy network log", AutoSize = true, Enabled = false };
+    readonly Button _copyNetwork = new FrontierButton { Text = "Copy network log", AutoSize = true, Enabled = false };
     readonly DataGridView _files = new DataGridView
     {
         Dock = DockStyle.Fill,
@@ -27,16 +27,17 @@ sealed class DiagnosticsPage : FrontierPage
         MultiSelect = false,
         AccessibleName = "Installation checks",
     };
-    readonly TextBox _logs = new TextBox
+    readonly TextBox _logs = LogViewer("Recent RDR2 logs");
+    readonly TextBox _networkLog = LogViewer("Recent RDR2 Co-op network log");
+    readonly FrontierButton[] _detailTabs = new FrontierButton[3];
+    int _selectedDetail;
+
+    static TextBox LogViewer(string caption) => new TextBox
     {
         Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, WordWrap = false,
-        ScrollBars = ScrollBars.Both, AccessibleName = "Recent RDR2 logs",
+        ScrollBars = ScrollBars.Both, AccessibleName = caption, Font = new Font("Consolas", 10.5f)
     };
-    readonly TextBox _networkLog = new TextBox
-    {
-        Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, WordWrap = false,
-        ScrollBars = ScrollBars.Both, AccessibleName = "Recent RDR2 Co-op network log",
-    };
+
     string _gameDirectory, _reportText;
     int _refreshId;
 
@@ -50,7 +51,7 @@ sealed class DiagnosticsPage : FrontierPage
         for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var choose = new Button { Text = "Choose game folder…", AutoSize = true };
+        var choose = new FrontierButton { Text = "Choose game folder…", AutoSize = true };
         choose.Click += (_, __) =>
         {
             using (var dialog = new FolderBrowserDialog { Description = "Choose the folder containing RDR2.exe.", ShowNewFolderButton = false })
@@ -85,30 +86,7 @@ sealed class DiagnosticsPage : FrontierPage
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Result", FillWeight = 19, MinimumWidth = 70 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "File or check", FillWeight = 47 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", FillWeight = 44 });
-        var details = new TabControl { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed,
-            Padding = new Point(15, 8), Name = "DiagnosticTabs" };
-        details.DrawItem += (_, e) =>
-        {
-            if (e.Index < 0 || e.Index >= details.TabCount) return;
-            Color fill = e.Index == details.SelectedIndex ? FrontierTheme.Red : FrontierTheme.Leather;
-            using (var brush = new SolidBrush(fill)) e.Graphics.FillRectangle(brush, e.Bounds);
-            TextRenderer.DrawText(e.Graphics, details.TabPages[e.Index].Text, details.Font, e.Bounds, FrontierTheme.Cream,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
-            if ((e.State & DrawItemState.Focus) != 0) e.DrawFocusRectangle();
-        };
-        details.SelectedIndexChanged += (_, __) => details.Invalidate();
-        var files = new TabPage("Installation");
-        files.Controls.Add(_files);
-        var logs = new TabPage("Recent logs");
-        logs.Controls.Add(_logs);
-        var network = new TabPage("Network log");
-        var networkTools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        networkTools.Controls.Add(_copyNetwork);
-        network.Controls.Add(_networkLog);
-        network.Controls.Add(networkTools);
-        details.TabPages.Add(files);
-        details.TabPages.Add(logs);
-        details.TabPages.Add(network);
+        var details = CreateDetails();
 
         layout.Controls.Add(_folder, 0, 0);
         layout.Controls.Add(choose, 1, 0);
@@ -120,6 +98,65 @@ sealed class DiagnosticsPage : FrontierPage
         layout.SetColumnSpan(details, 2);
         Controls.Add(layout);
         _summary.Text = "Choose the game folder to check essential installed files and read local logs.";
+    }
+
+    Control CreateDetails()
+    {
+        var layout = new TableLayoutPanel { Name = "DiagnosticTabs", Dock = DockStyle.Fill,
+            ColumnCount = 3, RowCount = 2, Margin = Padding.Empty };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var logs = new FrontierPaper();
+        logs.Controls.Add(_logs);
+        var network = new FrontierPaper();
+        var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        tools.Controls.Add(_copyNetwork);
+        network.Controls.Add(_networkLog);
+        network.Controls.Add(tools);
+
+        var body = new Panel { Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
+        Control[] views = { _files, logs, network };
+        string[] titles = { "Installation", "Recent logs", "Network log" };
+        string[] names = { "InstallationTab", "RecentLogsTab", "NetworkLogTab" };
+        void SelectDetail(int index)
+        {
+            _selectedDetail = index;
+            for (int i = 0; i < views.Length; i++)
+            {
+                _detailTabs[i].Active = i == index;
+                _detailTabs[i].Invalidate();
+                views[i].Visible = i == index;
+            }
+        }
+
+        for (int i = 0; i < views.Length; i++)
+        {
+            int index = i;
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / views.Length));
+            var tab = new FrontierButton { Text = titles[i], Name = names[i], Dock = DockStyle.Fill, TabIndex = i };
+            tab.Click += (_, __) => SelectDetail(index);
+            _detailTabs[i] = tab;
+            layout.Controls.Add(tab, i, 0);
+            body.Controls.Add(views[i]);
+        }
+        layout.Controls.Add(body, 0, 1);
+        layout.SetColumnSpan(body, views.Length);
+        SelectDetail(0);
+        return layout;
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.Tab) || keyData == (Keys.Control | Keys.Shift | Keys.Tab))
+        {
+            int step = (keyData & Keys.Shift) == 0 ? 1 : -1;
+            var next = _detailTabs[(_selectedDetail + step + _detailTabs.Length) % _detailTabs.Length];
+            next.Focus();
+            next.PerformClick();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     public void SetTarget(string gameDirectory)
