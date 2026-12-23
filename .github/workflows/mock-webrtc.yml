@@ -23,11 +23,17 @@ jobs:
       - name: Test mock host and launcher compatibility
         working-directory: server
         run: python3 -m unittest test_mock_server test_mock_webrtc
-      - name: Build and verify WebRTC gameplay transport
+      - name: Install Mumble for loopback integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mumble-server openssl
+          sudo systemctl stop mumble-server.service
+          command -v mumble-server
+      - name: Build and verify WebRTC gameplay and Mumble transport
         working-directory: p2p
         run: |
           CGO_ENABLED=0 go build -mod=readonly -trimpath -o ../server/RDR2CoopPeer .
-          TEST_MOCK_HOST=1 go test -mod=readonly -v ./...
+          TEST_MOCK_HOST=1 TEST_MOCK_MUMBLE=1 go test -mod=readonly -v ./...
       - name: Bundle Linux x86-64 mock host
         run: tar -czf mock-webrtc-linux-amd64.tar.gz -C server RDR2CoopPeer mock_server.py mock_webrtc.py relay.py README-SERVER.md
       - uses: actions/upload-artifact@v4

@@ -8,6 +8,7 @@ Use --mock-host to join as a real guest and test runtime character changes.
 Disable HostWorld in the real client: this fake host has no story data.
 """
 import argparse
+import subprocess
 import getpass
 import hashlib
 import hmac
@@ -175,6 +176,8 @@ def serve(args, peer=None):
             if listing is not None:
                 listing.start()
             while not stop.is_set():
+                if peer is not None and peer.voice is not None and peer.voice.poll() is not None:
+                    raise RuntimeError("Mumble exited. Closing the room to release the voice endpoint.")
                 out = []
                 try:
                     data, addr = sock.recvfrom(2048)
@@ -196,6 +199,7 @@ def serve(args, peer=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mumble", action="store_true", help="start private Mumble voice inside the WebRTC session")
     parser.add_argument("--webrtc", action="store_true", help="host a WebRTC mock via the bundled Linux peer (implies --mock-host)")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=27460)
@@ -211,6 +215,8 @@ def main():
     args = parser.parse_args()
     if not (1 <= args.port <= 65535 and 1 <= args.hz <= 60 and 1 <= args.distance <= 30):
         parser.error("port must be 1..65535, hz 1..60, distance 1..30 metres")
+    if args.mumble and not args.webrtc:
+        parser.error("--mumble requires --webrtc")
     if args.webrtc:
         if args.bind != "127.0.0.1" or args.port != 27460:
             parser.error("--webrtc uses 127.0.0.1:27460 internally. Omit --bind and --port.")
@@ -249,11 +255,26 @@ def main():
         args.public = False
         args.password = peer.game_password
         try:
-            serve(args, peer)
-        except OSError as exc:
+            if args.mumble:
+                # Do not forward guests to an unrelated local Mumble instance.
+                for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+                    with socket.socket(socket.AF_INET, kind) as check:
+                        if kind == socket.SOCK_STREAM:
+                            check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                        try:
+                            check.bind((args.bind, 64738))
+                        except OSError as exc:
+                            raise RuntimeError("Port 64738 is busy. Check existing Mumble services.") from exc
+            with relay.voice_room(args.bind, 64738 if args.mumble else None, args.password, args.port) as voice:
+                peer.voice = voice
+                if voice is not None:
+                    peer.wait_for_voice()
+                try:
+                    serve(args, peer)
+                finally:
+                    peer.close()
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             sys.exit("WebRTC mock: " + str(exc))
-        finally:
-            peer.close()
         if peer.error:
             sys.exit(peer.error)
     else:

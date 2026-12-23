@@ -2,13 +2,21 @@
 
 ## Linux WebRTC mock host
 
-Use this to test the Windows Online Co-op launcher from a second computer without a second game installation. Linux x86-64, Python 3.10+ and the native Linux peer are required. No Mumble or story simulation. The mock listens only on 127.0.0.1:27460. Stop any previous mock on that port.
+Use this to test the Windows Online Co-op launcher from a second computer without a second game installation. Linux x86-64, Python 3.10+ and the native Linux peer are required. MockStatic does not simulate story or speak. The mock listens only on 127.0.0.1:27460. Stop any previous mock on that port.
 
 Unzip the **Linux WebRTC mock host** Actions artifact, extract the tarball into its own folder and run there. Alternatively, in a source checkout with the Go toolchain from p2p/go.mod, run `cd server` then `(cd ../p2p && CGO_ENABLED=0 go build -mod=readonly -o ../server/RDR2CoopPeer .)`.
 
 ```bash
 python3 mock_server.py --mock-host --webrtc --name SUPERTEST
 ```
+
+For optional voice, add `--mumble` to the WebRTC command. Install Mumble Server 1.5 and OpenSSL on the mock PC. Leave TCP and UDP port 64738 free on loopback. A standalone system service may already own the port. Run as your regular user. The mock creates a temporary local voice server with session credentials and stops it on exit. If the requested server fails, the test stops. Omit the flag for game only.
+
+```bash
+python3 mock_server.py --webrtc --mock-host --mumble --name SUPERTEST
+```
+
+Connect through Online Co-op with voice enabled. Two real guests are needed to talk to each other. No port forwarding is required for voice.
 
 Enter a password (12–128 characters) or press Enter for a private invite without a password. Keep the printed R2- invite private. In **Connection → Online Co-op** paste it, enter the matching password and click **Join room**. Wait for Connected before starting Story Mode. Keep the launcher open. Use HostWorld=No. Stand on flat ground for MockStatic. Stop with Ctrl+C.
 
