@@ -3783,6 +3783,26 @@ static partial class NetTests
     static void ListServerSetting()
     {
         const string D = "https://list.example";
+        var defaults = RoomRegistrySettings.Read("", out _);
+        var calls = new List<string>();
+        RoomList.FetchRegistries(defaults, null, out int failures, (url, log) =>
+        {
+            calls.Add(url);
+            return new List<Room>();
+        });
+        Check(failures == 0 && calls.SequenceEqual(defaults), "healthy empty list skips reserve");
+        calls.Clear();
+        Func<string, Action<string>, List<Room>> offline = (url, log) =>
+        {
+            calls.Add(url);
+            if (url != RoomRegistrySettings.ReserveUrl) throw new WebException("offline", WebExceptionStatus.Timeout);
+            return new List<Room> { new Room { Address = "example.test", Port = 27460 } };
+        };
+        var backup = RoomList.FetchRegistries(defaults, null, out failures, offline);
+        Check(failures == 0 && backup.Count == 1 && calls.SequenceEqual(new[] { RoomRegistrySettings.DefaultUrl, RoomRegistrySettings.ReserveUrl }), "retry default lookup on timeout");
+        calls.Clear();
+        RoomList.FetchRegistries(new[] { D }, null, out failures, offline);
+        Check(failures == 1 && calls.SequenceEqual(new[] { D }), "custom registry never contacts reserve");
         Check(RoomRegistrySettings.Read("", out _).SequenceEqual(new[] { "https://192.144.12.248" }), "default registry");
         Check(RoomRegistrySettings.Read("off", out _).Length == 0 && RoomRegistrySettings.Write(Array.Empty<string>()) == "off", "empty list persists as disabled");
         var registries = RoomRegistrySettings.Read("https://a.example/;https://a.example;http://b.example/v1/rooms;bad", out var warning);

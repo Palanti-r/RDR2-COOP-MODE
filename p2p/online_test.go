@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +11,57 @@ import (
 
 	"github.com/coder/websocket"
 )
+
+type directoryTransport func(*http.Request) (*http.Response, error)
+
+func (f directoryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestReserveDirectory(t *testing.T) {
+	prev := httpClient
+	defer func() { httpClient = prev }()
+	for _, tc := range []struct {
+		name, origin       string
+		udp, peer, reserve int
+		want               string
+	}{
+		{"empty", "", 200, 200, 0, ""},
+		{"peer only down", "", 200, 503, 0, "unavailable p2p"},
+		{"denied", "", 403, 200, 0, "unavailable udp"},
+		{"custom", "wss://example.test", 503, 200, 0, "unavailable udp"},
+		{"offline", "", 503, 503, 200, "reserve udp\nunavailable p2p\nudp 8.8.8.8"},
+		{"reserve down", "", 503, 200, 503, "unavailable udp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("RDR2COOP_SIGNAL_URL", tc.origin)
+			u := origin()
+			calls := 0
+			httpClient = &http.Client{Transport: directoryTransport(func(req *http.Request) (*http.Response, error) {
+				status, body := tc.udp, `{"rooms":[]}`
+				switch req.URL.String() {
+				case "https://" + u.Host + "/v1/online":
+					status, body = tc.peer, "[]"
+				case "https://" + u.Host + "/v1/rooms":
+				case "https://rdr2coop-rooms.beese.workers.dev/v1/rooms":
+					calls++
+					status, body = tc.reserve, `{"rooms":[{"name":"Test","address":"8.8.8.8","port":27460,"max":4,"version":14}]}`
+				default:
+					t.Error(req.URL)
+				}
+				if req.Method != "GET" {
+					t.Error(req.Method)
+				}
+				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			var out strings.Builder
+			err := writeRooms(context.Background(), u, &out)
+			if err != nil || calls > 1 || (calls == 1) != (tc.reserve != 0) || !strings.HasPrefix(out.String(), tc.want) || (tc.want == "" && out.Len() != 0) {
+				t.Fatalf("reserve calls=%d output=%q error=%v", calls, out.String(), err)
+			}
+		})
+	}
+}
 
 func TestOnlineUpgrade(t *testing.T) {
 	t.Setenv("RDR2COOP_TURN_URL", "")

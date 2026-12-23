@@ -211,6 +211,17 @@ An upgrade keeps explicit INI values. Set the keys above on both machines if you
 
 ### Room registries
 
+The launcher and in-game browser try `https://192.144.12.248` first by default.
+If the default UDP directory times out, is unreachable or returns HTTP 5xx,
+they retry the public room search once at `https://rdr2coop-rooms.beese.workers.dev`.
+This independent directory may list different rooms. Its operator can see your
+IP when the browser requests `GET /v1/rooms`. An empty result is a success.
+Each refresh starts with the primary again. Custom sources skip automatic fallback.
+
+Automatic fallback never publishes your room or sends passwords, invites,
+WebRTC signaling or voice to the backup. If the primary is down, a room
+published only there will remain unavailable through the directory.
+
 In the Windows settings app, open **Room registries** to add or delete base URLs.
 The browser searches every configured registry plus LAN, and combines duplicate
 endpoints. The first registry is used when announcing a public hosted room.

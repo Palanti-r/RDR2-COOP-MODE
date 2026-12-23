@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -25,10 +26,15 @@ type onlineRoom struct {
 	Players int
 }
 
+const defaultSignalURL = "wss://192.144.12.248"
+const reserveDirectoryHost = "rdr2coop-rooms.beese.workers.dev"
+
+var errDirectoryOffline = errors.New("directory offline")
+
 func origin() *url.URL {
 	raw := os.Getenv("RDR2COOP_SIGNAL_URL")
 	if raw == "" {
-		raw = "wss://192.144.12.248"
+		raw = defaultSignalURL
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "wss" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
@@ -53,9 +59,16 @@ func fetchDirectory(ctx context.Context, u *url.URL, path string, target any) er
 	}
 	res, err := httpClient.Do(req)
 	if err != nil {
+		var op *net.OpError
+		if errors.As(err, &op) || errors.Is(err, io.EOF) {
+			return errDirectoryOffline
+		}
 		return err
 	}
 	defer res.Body.Close()
+	if res.StatusCode >= 500 && res.StatusCode < 600 {
+		return errDirectoryOffline
+	}
 	if res.StatusCode != 200 {
 		return fmt.Errorf("directory unavailable")
 	}
@@ -73,7 +86,22 @@ func writeRooms(ctx context.Context, u *url.URL, out io.Writer) error {
 	var direct struct{ Rooms []directRoom }
 	done := make(chan error, 1)
 	go func() { done <- fetchDirectory(ctx, u, "/v1/online", &rooms) }()
-	udpErr := fetchDirectory(ctx, u, "/v1/rooms", &direct)
+	// Leave time within the shared browser deadline for a read-only retry.
+	primary := ctx
+	useReserve := u.String() == defaultSignalURL
+	if useReserve {
+		var stop context.CancelFunc
+		primary, stop = context.WithTimeout(ctx, 5*time.Second)
+		defer stop()
+	}
+	udpErr := fetchDirectory(primary, u, "/v1/rooms", &direct)
+	if useReserve && ctx.Err() == nil && (errors.Is(udpErr, errDirectoryOffline) || errors.Is(udpErr, context.DeadlineExceeded)) {
+		direct.Rooms = nil
+		udpErr = fetchDirectory(ctx, &url.URL{Host: reserveDirectoryHost}, "/v1/rooms", &direct)
+		if udpErr == nil {
+			fmt.Fprintln(out, "reserve udp")
+		}
+	}
 	peerErr := <-done
 	if peerErr != nil && udpErr != nil {
 		return fmt.Errorf("both directories unavailable")
