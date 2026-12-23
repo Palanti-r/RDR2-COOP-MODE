@@ -40,13 +40,9 @@ try {
     if (Test-Path "$iniPath.peer") { throw 'Room settings left behind' }
     $getStyle = [System.Windows.Forms.Control].GetMethod('GetStyle', [Reflection.BindingFlags]'Instance,NonPublic')
     $ink = [Drawing.Color]::FromArgb(33, 24, 19)
-    foreach ($name in @('FrontierBanner', 'FrontierPaper', 'FrontierButton')) {
+    foreach ($name in @('FrontierCard', 'FrontierPaper', 'FrontierButton', 'FrontierToggle')) {
         $type = $assembly.GetType($name, $true)
-        if ($name -eq 'FrontierBanner') {
-            $control = [Activator]::CreateInstance($type, [object[]]@('Resize test'))
-        } else {
-            $control = [Activator]::CreateInstance($type)
-        }
+        $control = [Activator]::CreateInstance($type)
         try {
             foreach ($flag in @('UserPaint', 'AllPaintingInWmPaint', 'OptimizedDoubleBuffer', 'ResizeRedraw')) {
                 $style = [Enum]::Parse([System.Windows.Forms.ControlStyles], $flag)
@@ -58,9 +54,10 @@ try {
             # Check fresh painting at small, expanded and contracted client sizes.
             # The style checks above guard the invalidation behavior; these bitmap
             # checks guard the rounded shape, not live desktop drag rendering.
-            if ($name -eq 'FrontierBanner' -or $name -eq 'FrontierPaper') {
+            if ($name -eq 'FrontierCard' -or $name -eq 'FrontierPaper') {
                 $control.BackColor = $ink
-                $fill = if ($name -eq 'FrontierBanner') { [Drawing.Color]::FromArgb(139, 34, 30) } else { [Drawing.Color]::FromArgb(235, 219, 184) }
+                $fill = [Drawing.Color]::FromArgb(46, 33, 26)
+                if ($name -eq 'FrontierCard') { $control.BackColor = $fill; $control.Parent = [Windows.Forms.Panel]::new(); $control.Parent.BackColor = $ink }
                 foreach ($width in @(200, 800, 320)) {
                     $control.Size = [Drawing.Size]::new($width, 112)
                     $bitmap = [Drawing.Bitmap]::new($width, 112)
@@ -82,6 +79,20 @@ try {
     }
     Write-Output 'Windows rounded-control paint checks passed.'
 
+    $ensure = $assembly.GetType('InstallationDiagnostics', $true).GetMethod('EnsureActiveIni')
+    $fixture = Join-Path $root 'settings-test'
+    [void][IO.Directory]::CreateDirectory((Join-Path $fixture 'RDR2Coop'))
+    $rejected = $false
+    try { [void]$ensure.Invoke($null, @($fixture)) } catch { $rejected = $true }
+    if (!$rejected -or (Get-ChildItem $fixture -Recurse -Filter '*.ini')) { throw 'Wrote settings outside a game directory' }
+    [IO.File]::WriteAllText((Join-Path $fixture 'RDR2.exe'), 'fixture')
+    $created = $ensure.Invoke($null, @($fixture))
+    if ($created -ne [IO.Path]::GetFullPath((Join-Path $fixture 'RDR2Coop/scripts/RDR2Coop.ini')) -or
+        [IO.File]::ReadAllText($created) -notmatch '\[Coop\]') { throw 'Missing default settings' }
+    [IO.File]::WriteAllText($created, 'keep me')
+    if ($ensure.Invoke($null, @($fixture)) -ne $created -or [IO.File]::ReadAllText($created) -ne 'keep me') {
+        throw 'Overwrote existing settings'
+    }
     # Exercise selection and layout on the tabs in the actual packaged launcher.
     $pickerType = $assembly.GetType('CharacterPicker', $true)
     $picker = [Activator]::CreateInstance($pickerType)
@@ -185,13 +196,14 @@ try {
         $inviteBox = $page.GetType().GetField('invite', $fields).GetValue($page)
         $browseLine.Invoke($page, @('room AAAAAAAAAAAAAAAAAAAAAA 1 true VGVzdA'))
         $browseLine.Invoke($page, @('udp 203.0.113.42 27460 14 1 4 false U1VQRVJURVNU'))
-        if ($roomBox.Items.Count -ne 2) { throw 'Expected both room types' }
+        if ($roomBox.Rows.Count -ne 2) { throw 'Expected both room types' }
         $hostSecret = $pageType.GetField('hostPassword', $fields).GetValue($page)
         $hostSecret.Text = 'host-only'
-        $roomBox.SelectedIndex = 0
+        if ($roomBox.SelectedRows.Count) { throw 'Auto-selected a public room' }
+        $roomBox.CurrentCell = $roomBox.Rows[0].Cells[0]
         if ($inviteBox.Text -ne 'R2-AAAAAAAAAAAAAAAAAAAAAA') { throw 'Missing P2P invite' }
-        $roomBox.SelectedIndex = 1
-        if ($inviteBox.Text -or !$roomBox.Text.Contains('SUPERTEST')) { throw 'UDP selection kept P2P invite' }
+        $roomBox.CurrentCell = $roomBox.Rows[1].Cells[0]
+        if ($inviteBox.Text -or $roomBox.Rows[1].Cells[0].Value -ne 'SUPERTEST') { throw 'UDP selection kept P2P invite' }
         $page.GetType().GetField('passwordBox', $fields).GetValue($page).Text = 'fixture-password'
         $page.GetType().GetField('join', $fields).GetValue($page).PerformClick()
         if ($hostSecret.Text -ne 'host-only') { throw 'Guest selection modified host password' }

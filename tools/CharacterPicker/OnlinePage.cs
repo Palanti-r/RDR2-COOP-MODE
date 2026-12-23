@@ -17,8 +17,15 @@ sealed class OnlinePage : FrontierPage
     readonly TextBox hostInvite = new TextBox { ReadOnly = true };
     readonly TextBox passwordBox = new TextBox { UseSystemPasswordChar = true, MaxLength = 128 };
     readonly TextBox invite = new TextBox { MaxLength = 64 };
-    readonly CheckBox publish = new CheckBox { Text = "List my room publicly", AutoSize = true };
-    readonly ComboBox rooms = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 310, DropDownWidth = 510 };
+    readonly CheckBox publish = new FrontierToggle { Text = "List my room publicly", AutoSize = true };
+    readonly DataGridView rooms = new DataGridView
+    {
+        AccessibleName = "Public rooms", ReadOnly = true, MultiSelect = false,
+        AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false,
+        RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, Height = 190, Dock = DockStyle.Top
+    };
+    Entry SelectedRoom => rooms.SelectedRows.Count == 1 ? rooms.SelectedRows[0].Tag as Entry : null;
     readonly Button create = new FrontierButton { Text = "Create room", Accent = true };
     readonly Button refresh = new FrontierButton { Text = "Browse rooms" };
     readonly Button join = new FrontierButton { Text = "Join room" };
@@ -44,7 +51,7 @@ sealed class OnlinePage : FrontierPage
         this.connection = connection;
         gameWatch.Tick += (_, __) => CheckHostGame();
         var panel = ConnectionPage.CreateLayout();
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(6) };
         scroll.Controls.Add(panel);
         Controls.Add(scroll);
         var hostPanel = ConnectionPage.GroupLayout("Private by default. List the room to let others find it. Set a password to restrict access.");
@@ -53,15 +60,20 @@ sealed class OnlinePage : FrontierPage
         ConnectionPage.AddRow(hostPanel, "Password (optional)", hostPassword);
         ConnectionPage.AddRow(hostPanel, "Invite code", hostInvite);
         ConnectionPage.AddWide(hostPanel, new ServerButtons(create, copy));
-        ConnectionPage.AddWide(panel, ConnectionPage.Group("Host connection", hostPanel));
+
 
         var guestPanel = ConnectionPage.GroupLayout("Browse or paste an invite, then enter the password. UDP rooms open Direct IP.");
-        ConnectionPage.AddRow(guestPanel, "Public rooms", rooms);
+        foreach (var title in new[] { "Room name", "Connection", "Players", "Access" })
+            rooms.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = title,
+                FillWeight = title == "Room name" ? 36 : title == "Connection" ? 26 : 19,
+                SortMode = DataGridViewColumnSortMode.NotSortable });
+        ConnectionPage.AddWide(guestPanel, rooms);
         ConnectionPage.AddRow(guestPanel, "Invite code", invite);
         ConnectionPage.AddRow(guestPanel, "Room password", passwordBox);
         ConnectionPage.AddWide(guestPanel, new ServerButtons(refresh, join));
         ConnectionPage.AddWide(panel, ConnectionPage.Group("Guest connection", guestPanel));
 
+        ConnectionPage.AddWide(panel, ConnectionPage.Group("Host connection", hostPanel));
         var sessionPanel = ConnectionPage.GroupLayout("Wait for Connected before Story Mode. Keep the launcher open. Exiting RDR2 closes your hosted room.");
         ConnectionPage.AddWide(sessionPanel, state);
         ConnectionPage.AddWide(sessionPanel, route);
@@ -75,12 +87,12 @@ sealed class OnlinePage : FrontierPage
         refresh.Click += (_, __) => Browse();
         invite.TextChanged += (_, __) =>
         {
-            if (rooms.SelectedItem is Entry selected && invite.Text != selected.Invite)
-                rooms.SelectedIndex = -1;
+            if (SelectedRoom is Entry selected && invite.Text != selected.Invite)
+                rooms.ClearSelection();
         };
-        rooms.SelectedIndexChanged += (_, __) =>
+        rooms.SelectionChanged += (_, __) =>
         {
-            if (!(rooms.SelectedItem is Entry item)) return;
+            if (!(SelectedRoom is Entry item)) return;
             invite.Text = item.Invite;
             passwordBox.Clear();
             if (item.Address != null)
@@ -119,17 +131,26 @@ sealed class OnlinePage : FrontierPage
         public override string ToString() => Name;
     }
 
+    void AddRoom(Entry item, string players)
+    {
+        int index = rooms.Rows.Add(item.Name, item.Address == null ? "WebRTC" : "Direct IP",
+            players, item.Locked ? "Locked" : "Open");
+        // A refresh must never replace a typed invite with the first result.
+        if (index == 0) rooms.CurrentCell = null;
+        rooms.Rows[index].Tag = item;
+    }
+
     string unavailable;
 
     void Browse()
     {
         unavailable = "";
-        if (rooms.SelectedIndex >= 0)
+        if (SelectedRoom != null)
         {
             invite.Clear();
             passwordBox.Clear();
         }
-        rooms.Items.Clear();
+        rooms.Rows.Clear();
         ShowState("Loading public rooms…");
         refresh.Enabled = false;
         try { browser = Launch("list", true); }
@@ -145,8 +166,7 @@ sealed class OnlinePage : FrontierPage
             CloseChild(old);
             refresh.Enabled = true;
             ShowState(line != null ? "Directory unavailable. Check the listener update or use an invite." :
-                unavailable + (rooms.Items.Count == 0 ? "No public rooms. Create one or use an invite." : "Choose a public room from the list."));
-            if (rooms.Items.Count > 0 && Visible && line == null) rooms.DroppedDown = true;
+                unavailable + (rooms.Rows.Count == 0 ? "No public rooms. Create one or use an invite." : "Choose a public room from the list."));
             return;
         }
         if (line == "reserve udp") { unavailable += "Using backup UDP list. "; return; }
@@ -164,13 +184,11 @@ sealed class OnlinePage : FrontierPage
             {
                 if (!int.TryParse(fields[2], out int port) || port < 1024 || port > 65535 ||
                     !int.TryParse(fields[3], out int version)) return;
-                rooms.Items.Add(new Entry { Address = fields[1], Port = port, Version = version, Locked = locked,
-                    Name = "[UDP] " + name + "  " + fields[4] + "/" + fields[5] + (locked ? "  [Password]" : "") +
-                        (version == WireProtocol.Version ? "" : "  [v" + version + "]") });
+                AddRoom(new Entry { Address = fields[1], Port = port, Version = version, Locked = locked,
+                    Name = name + (version == WireProtocol.Version ? "" : "  [v" + version + "]") }, fields[4] + "/" + fields[5]);
                 return;
             }
-            rooms.Items.Add(new Entry { Code = fields[1], Locked = locked,
-                Name = "[P2P] " + name + "  " + fields[2] + "/4" + (locked ? "  [Password]" : "") });
+            AddRoom(new Entry { Code = fields[1], Locked = locked, Name = name }, fields[2] + "/4");
         }
         catch (FormatException) { }
     }
@@ -216,7 +234,7 @@ sealed class OnlinePage : FrontierPage
     {
         if (Running) return;
         if (connection.LocalRunning) { ShowState("Stop the local server first."); return; }
-        if (!host && rooms.SelectedItem is Entry selected && selected.Address != null)
+        if (!host && SelectedRoom is Entry selected && selected.Address != null)
         {
             if (selected.Version != WireProtocol.Version) { ShowState("Different game protocol. Update the server or client."); return; }
             if (selected.Locked && string.IsNullOrWhiteSpace(passwordBox.Text)) { ShowState("Enter the server password."); return; }

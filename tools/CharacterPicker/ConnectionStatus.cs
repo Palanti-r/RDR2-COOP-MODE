@@ -43,12 +43,12 @@ sealed partial class ConnectionPage
         switch (state)
         {
             case "Connected": case "Reachable": case "Room ready":
-                label.ForeColor = Color.DarkGreen; break;
+                label.ForeColor = FrontierTheme.Success; break;
             case "Failed": case "No response": case "Version mismatch":
-                label.ForeColor = Color.Firebrick; break;
+                label.ForeColor = FrontierTheme.Error; break;
             case "Checking…": case "Connecting…": case "Room full":
-                label.ForeColor = Color.SaddleBrown; break;
-            default: label.ForeColor = Color.DarkSlateGray; break;
+                label.ForeColor = FrontierTheme.AccentText; break;
+            default: label.ForeColor = FrontierTheme.Muted; break;
         }
     }
 
@@ -56,7 +56,7 @@ sealed partial class ConnectionPage
     {
         PaintLamp(gameLight, "Game", peerState ?? gameState);
         PaintLamp(voiceLight, "Voice", voiceState);
-        debugLine.ForeColor = FrontierTheme.Leather;
+        debugLine.ForeColor = FrontierTheme.Muted;
         debugLine.Text = "DEBUG  " + (detail.Length == 0
             ? Words.Get(onlineView ? "Online Co-op" : "Direct IP") + " · " + Words.Get("Not tested")
             : detail);

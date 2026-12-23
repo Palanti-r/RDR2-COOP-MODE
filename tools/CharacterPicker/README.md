@@ -24,7 +24,7 @@ python3 tools/CharacterPicker/build-package.py
 
 On Windows, use `py` in place of `python3` if needed. The builder verifies the upstream Windows ZIP against its pinned SHA-256 and uses the included ScriptHookRDR2DotNet API to compile the legacy DLL. It rebuilds the two mod DLLs, updates the packaged settings and instructions, adds the settings app, excludes the two setup EXE files, and verifies every retained file in `dist/RDR2-COOP.zip`. All other unmodified upstream files are preserved byte-for-byte. [Matching upstream release](https://github.com/BigCheeseThe3st/rdr2-coop/releases/tag/v0.9.0-beta.8.7)
 
-Place `RDR2-COOP.exe` next to `RDR2.exe` to find the installed INI automatically. If you open the app from another folder, select the game directory under **Diagnostics** or click **Browse** and select the INI inside your game installation.
+Place `RDR2-COOP.exe` beside `RDR2.exe`. The launcher loads the active settings or creates them from the bundled defaults if missing. From another location, choose the game folder in **Diagnostics**.
 
 ### Personal all-in-one Windows ZIP
 
@@ -100,7 +100,7 @@ If the co-op menu gives no response, open **Diagnostics** and choose the folder 
 2. Load Story Mode and try the menu shortcut again.
 3. Return to the picker, click **Refresh diagnostics**, and open **Recent logs**. You can use **Copy report** to copy the checks and recent log lines for troubleshooting.
 
-- If the app opens with empty settings, use **Browse** and check that the path points to the game's INI. The repository's sample INI is a separate file.
+- If settings cannot be loaded, check the selected game folder and write permissions in **Diagnostics**.
 - If an in-game character choice appears saved but the model stays the same, confirm that the updated mod DLL is installed and that you are a guest on foot outside a mission or cutscene.
 - If you prefer to select a guest character manually, remove `RDR2Coop.character` and use the `GuestCharacter` setting in the [mod configuration](../../RDR2Coop.ini).
 

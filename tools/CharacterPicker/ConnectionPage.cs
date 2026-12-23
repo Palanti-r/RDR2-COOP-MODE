@@ -9,13 +9,13 @@ sealed partial class ConnectionPage : FrontierPage
     readonly TextBox _name = new TextBox();
     readonly TextBox _guestServer = new TextBox(), _guestPort = new TextBox(), _guestPassword = new TextBox { UseSystemPasswordChar = true };
     readonly TextBox _hostRoom = new TextBox(), _hostPort = new TextBox(), _hostPassword = new TextBox { UseSystemPasswordChar = true };
-    readonly CheckBox _guestPreferHost = new CheckBox { Text = "Prefer my story in this room", AutoSize = true };
-    readonly CheckBox _hostPreferHost = new CheckBox { Text = "Prefer my story in this room", AutoSize = true };
-    readonly CheckBox _publicRoom = new CheckBox { Text = "List my room online", AutoSize = true };
-    readonly CheckBox _upnp = new CheckBox { Text = "Ask the router to forward the port (UPnP)", AutoSize = true };
+    readonly CheckBox _guestPreferHost = new FrontierToggle { Text = "Prefer my story in this room", AutoSize = true };
+    readonly CheckBox _hostPreferHost = new FrontierToggle { Text = "Prefer my story in this room", AutoSize = true };
+    readonly CheckBox _publicRoom = new FrontierToggle { Text = "List my room online", AutoSize = true };
+    readonly CheckBox _upnp = new FrontierToggle { Text = "Ask the router to forward the port (UPnP)", AutoSize = true };
     readonly GroupBox _guestGroup, _hostGroup;
-    readonly Button _showGuestPassword = new Button { AutoSize = true, Text = "Show", AccessibleName = "Show guest room password" };
-    readonly Button _showHostPassword = new Button { AutoSize = true, Text = "Show", AccessibleName = "Show host room password" };
+    readonly Button _showGuestPassword = new FrontierButton { AutoSize = true, Text = "Show", AccessibleName = "Show guest room password" };
+    readonly Button _showHostPassword = new FrontierButton { AutoSize = true, Text = "Show", AccessibleName = "Show host room password" };
 
     readonly Button _test = new FrontierButton { Text = "Test connection", AutoSize = true };
 
@@ -30,26 +30,23 @@ sealed partial class ConnectionPage : FrontierPage
 
     public ConnectionPage() : base("Connection")
     {
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(6) };
         var fields = CreateLayout();
         fields.MaximumSize = new Size(980, 0);
         var profile = GroupLayout("Choose your role and player name. Save and restart RDR2 to apply changes.");
         _mode.Items.AddRange(new object[] { "Guest — join a room", "Host — in game", "Local server — launcher" });
-        AddRow(profile, "Mode", _mode);
-        AddRow(profile, "Your player name", _name);
+        AddPair(profile, "Mode", _mode, "Your player name", _name, 50);
         AddWide(fields, Group("Player", profile));
 
         var guest = GroupLayout("Enter the host address and UDP port, or leave the address blank to browse in game.");
-        AddRow(guest, "Server address or room name", _guestServer);
-        AddRow(guest, "Server port", _guestPort);
+        AddPair(guest, "Server address or room name", _guestServer, "Server port", _guestPort, 74);
         AddPasswordRow(guest, _guestPassword, _showGuestPassword, "guest");
         AddRow(guest, "", _guestPreferHost);
         AddRemoteServer();
         _guestGroup = Group("Guest connection", guest);
 
         var host = GroupLayout("Public rooms share your address. Give guests the password privately.");
-        AddRow(host, "Room name", _hostRoom);
-        AddRow(host, "Host port", _hostPort);
+        AddPair(host, "Room name", _hostRoom, "Host port", _hostPort, 74);
         AddPasswordRow(host, _hostPassword, _showHostPassword, "host");
         AddRow(host, "", _hostPreferHost);
         AddRow(host, "", _publicRoom);
@@ -63,8 +60,8 @@ sealed partial class ConnectionPage : FrontierPage
         _test.Click += async (_, __) => await TestConnection();
         AddVoice(fields);
         scroll.Controls.Add(fields);
-        var direct = new FrontierButton { Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
-        var online = new FrontierButton { Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
+        var direct = new FrontierButton { Underline = true, Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
+        var online = new FrontierButton { Underline = true, Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -249,7 +246,7 @@ sealed partial class ConnectionPage : FrontierPage
 
     internal static GroupBox Group(string title, Control contents)
     {
-        var group = new GroupBox { Text = title, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(12), Margin = new Padding(3, 16, 3, 4) };
+        var group = new FrontierCard { Text = title, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(16, 18, 16, 12), Margin = new Padding(3, 10, 3, 4) };
         group.Controls.Add(contents);
         return group;
     }
@@ -276,6 +273,24 @@ sealed partial class ConnectionPage : FrontierPage
         return layout;
     }
 
+    static void AddPair(TableLayoutPanel layout, string left, Control first, string right, Control second, int percent)
+    {
+        var pair = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, Dock = DockStyle.Top, Margin = Padding.Empty };
+        pair.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, percent));
+        pair.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100 - percent));
+        void Field(int column, string caption, Control field)
+        {
+            field.AccessibleName = caption;
+            field.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            field.Margin = new Padding(3, 3, column == 0 ? 14 : 3, 9);
+            pair.Controls.Add(new Label { Text = caption, AutoSize = true }, column, 0);
+            pair.Controls.Add(field, column, 1);
+        }
+        Field(0, left, first);
+        Field(1, right, second);
+        AddWide(layout, pair);
+    }
+
     internal static void AddRow(TableLayoutPanel layout, string title, Control field)
     {
         int row = layout.RowCount++;
@@ -286,7 +301,12 @@ sealed partial class ConnectionPage : FrontierPage
         }
         field.Margin = new Padding(3, 7, 3, 7);
         field.Anchor = field is TextBox ? AnchorStyles.Left | AnchorStyles.Right : AnchorStyles.Left;
-        layout.Controls.Add(field, 1, row);
+        if (title.Length == 0)
+        {
+            layout.Controls.Add(field, 0, row);
+            layout.SetColumnSpan(field, 2);
+        }
+        else layout.Controls.Add(field, 1, row);
     }
 
     internal static void AddWide(TableLayoutPanel layout, Control control)
