@@ -83,14 +83,14 @@ try {
     $fixture = Join-Path $root 'settings-test'
     [void][IO.Directory]::CreateDirectory((Join-Path $fixture 'RDR2Coop'))
     $rejected = $false
-    try { [void]$ensure.Invoke($null, @($fixture)) } catch { $rejected = $true }
+    try { [void]$ensure.Invoke($null, @([string]$fixture)) } catch { $rejected = $_.Exception.GetBaseException() -is [IO.IOException] }
     if (!$rejected -or (Get-ChildItem $fixture -Recurse -Filter '*.ini')) { throw 'Wrote settings outside a game directory' }
     [IO.File]::WriteAllText((Join-Path $fixture 'RDR2.exe'), 'fixture')
-    $created = $ensure.Invoke($null, @($fixture))
+    $created = $ensure.Invoke($null, @([string]$fixture))
     if ($created -ne [IO.Path]::GetFullPath((Join-Path $fixture 'RDR2Coop/scripts/RDR2Coop.ini')) -or
         [IO.File]::ReadAllText($created) -notmatch '\[Coop\]') { throw 'Missing default settings' }
     [IO.File]::WriteAllText($created, 'keep me')
-    if ($ensure.Invoke($null, @($fixture)) -ne $created -or [IO.File]::ReadAllText($created) -ne 'keep me') {
+    if ($ensure.Invoke($null, @([string]$fixture)) -ne $created -or [IO.File]::ReadAllText($created) -ne 'keep me') {
         throw 'Overwrote existing settings'
     }
     # Exercise selection and layout on the tabs in the actual packaged launcher.
