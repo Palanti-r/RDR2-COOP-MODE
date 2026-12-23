@@ -8,6 +8,7 @@ namespace RDR2Coop.Net
     public static class RoomRegistrySettings
     {
         public const string DefaultUrl = "https://192.144.12.248";
+        public const string ReserveUrl = "https://rdr2coop-rooms.beese.workers.dev";
         public const int MaxRegistries = 8;
 
         public static bool TryNormalize(string value, out string url)

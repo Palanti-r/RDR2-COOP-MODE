@@ -155,13 +155,31 @@ namespace RDR2Coop.Net
 
         // Run independent registries concurrently on the browser's background worker.
         // Failure of one source must not hide rooms from the others.
-        public static List<Room> FetchRegistries(string[] servers, Action<string> networkLog, out int failed)
+        public static List<Room> FetchRegistries(string[] servers, Action<string> networkLog, out int failed) =>
+            FetchRegistries(servers, networkLog, out failed, FetchOnline);
+
+        static bool Unavailable(WebException error) =>
+            error.Status == WebExceptionStatus.Timeout || error.Status == WebExceptionStatus.ConnectFailure ||
+            error.Status == WebExceptionStatus.NameResolutionFailure || error.Status == WebExceptionStatus.ConnectionClosed ||
+            (error.Response is HttpWebResponse response && (int)response.StatusCode >= 500 && (int)response.StatusCode < 600);
+
+        internal static List<Room> FetchRegistries(string[] servers, Action<string> networkLog, out int failed,
+            Func<string, Action<string>, List<Room>> fetch)
         {
             servers = servers ?? Array.Empty<string>();
             var results = new List<Room>[servers.Length];
             Parallel.For(0, servers.Length, i =>
             {
-                try { results[i] = FetchOnline(servers[i], networkLog); }
+                try
+                {
+                    try { results[i] = fetch(servers[i], networkLog); }
+                    catch (WebException e) when (servers.Length == 1 && servers[i] == RoomRegistrySettings.DefaultUrl && Unavailable(e))
+                    {
+                        e.Response?.Close();
+                        networkLog?.Invoke("component=discovery event=reserve_list_requested");
+                        results[i] = fetch(RoomRegistrySettings.ReserveUrl, networkLog);
+                    }
+                }
                 catch (Exception) { /* FetchOnline records the failure; retain other lists. */ }
             });
             failed = results.Count(result => result == null);
@@ -182,6 +200,7 @@ namespace RDR2Coop.Net
             try
             {
                 var req = (HttpWebRequest)WebRequest.Create(listServer.TrimEnd('/') + "/v1/rooms");
+                if (listServer == RoomRegistrySettings.ReserveUrl) req.AllowAutoRedirect = false;
                 req.Timeout = req.ReadWriteTimeout = 5000;
                 using (var resp = req.GetResponse())
                 using (var s = resp.GetResponseStream())

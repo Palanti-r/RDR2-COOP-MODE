@@ -149,7 +149,8 @@ sealed class OnlinePage : FrontierPage
             if (rooms.Items.Count > 0 && Visible && line == null) rooms.DroppedDown = true;
             return;
         }
-        if (line == "unavailable p2p") { unavailable = "P2P directory unavailable. "; return; }
+        if (line == "reserve udp") { unavailable += "Using backup UDP list. "; return; }
+        if (line == "unavailable p2p") { unavailable += "P2P directory unavailable. "; return; }
         if (line == "unavailable udp") { unavailable = "UDP directory unavailable. "; return; }
         var fields = line.Split(' ');
         bool udp = fields.Length == 8 && fields[0] == "udp";
