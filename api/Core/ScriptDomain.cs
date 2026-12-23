@@ -2,8 +2,10 @@
 // Copyright (C) 2015 crosire & contributors
 // License: https://github.com/crosire/ScriptHookvDotNet#license
 //
-// RDR2 Co-op port: scripts load from <game>\RDR2Coop\*.dll into a collectible AssemblyLoadContext (from bytes, so the
-// file stays unlocked for the in-game updater); the AppDomain, shadow copy, CodeDom and console code is gone.
+// RDR2 Co-op port: scripts load from <game>\RDR2Coop\*.dll into a collectible AssemblyLoadContext (the patched bytes
+// load from a copy in %TEMP% by path: the file stays unlocked for the in-game updater, and the load skips the
+// runtime's in-memory AMSI scan, which see LoadScriptsFromAssembly); the AppDomain, shadow copy, CodeDom and console
+// code is gone.
 // ScriptHookRDR2DotNet scripts in <game>\scripts (enRage) run here too when ScriptHookRDRDotNet.asi isn't installed,
 // through RDR2Coop\ScriptHookRDRNetAPI.dll and System.Windows.Forms.dll, which forward their types to this API (api/Compat).
 
@@ -241,12 +243,28 @@ namespace RDR2DN
 
 			try
 			{
-				// Load from bytes so the file stays unlocked: the mod's updater overwrites it in place while the game runs
+				// The patched bytes load from a copy in %TEMP% by path, not straight from memory: the original file stays
+				// unlocked for the mod's updater (it overwrites it in place while the game runs), and a path load skips
+				// the runtime's in-memory AMSI scan. LoadFromStream hands every byte to Defender inside the process
+				// (coreclr's FlatImageLayout -> Amsi::IsBlockedByAmsiScan); when Lenny's Mod Loader's .NET Framework CLR
+				// shares the process, a Defender scan exception reaches clr.dll's vectored exception handler, which
+				// force-crashes the game with a stack overflow (0xc00000fd) while the first script assembly loads. A path
+				// load goes through the OS loader instead (LoadedImageLayout), the same way RDR2Coop.Api.dll loads, which
+				// Defender instruments on disk access without an in-process callback.
 				string pdb = Path.ChangeExtension(filename, ".pdb");
 				byte[] dll = EnragePatch.ForLoad(filename, File.ReadAllBytes(filename), Path.Combine(ScriptPath, "enrage-coop-patch"), m => Log.Message(Log.Level.Info, m));
-				using var dllStream = new MemoryStream(dll);
-				using var pdbStream = File.Exists(pdb) ? new MemoryStream(File.ReadAllBytes(pdb)) : null;
-				assembly = _alc.LoadFromStream(dllStream, pdbStream);
+				string tempDll = WriteTempCopy(dll, pdb, filename);
+				try
+				{
+					assembly = _alc.LoadFromAssemblyPath(tempDll);
+				}
+				finally
+				{
+					// The loader maps the copy for the domain's lifetime; removing the name now makes the file go with the
+					// mapping (delete pending), the pdb with it
+					TryDelete(tempDll);
+					TryDelete(Path.ChangeExtension(tempDll, ".pdb"));
+				}
 			}
 			catch (Exception ex)
 			{
@@ -255,6 +273,40 @@ namespace RDR2DN
 			}
 
 			return LoadScriptsFromAssembly(assembly, filename);
+		}
+
+		// Where a script's patched bytes wait to load: %TEMP%\RDR2Coop, never the scripts folder (Start scans that for *.dll)
+		static string TempCopyDirectory => Path.Combine(Path.GetTempPath(), "RDR2Coop");
+
+		// The bytes (and the pdb beside them, when there is one) into a unique file; returns its path. A copy whose delete
+		// was refused stays; the sweep removes those a day later.
+		static string WriteTempCopy(byte[] dll, string pdb, string filename)
+		{
+			Directory.CreateDirectory(TempCopyDirectory);
+			string tempDll = Path.Combine(TempCopyDirectory, $"RDR2Coop.{Path.GetFileNameWithoutExtension(filename)}.{Guid.NewGuid():N}.dll");
+			File.WriteAllBytes(tempDll, dll);
+			if (File.Exists(pdb))
+				File.Copy(pdb, Path.ChangeExtension(tempDll, ".pdb"));
+			CleanOldTempCopies();
+			return tempDll;
+		}
+
+		static void CleanOldTempCopies()
+		{
+			try
+			{
+				var cutoff = DateTime.UtcNow.AddHours(-24);
+				foreach (var file in Directory.GetFiles(TempCopyDirectory, "RDR2Coop.*.dll").Concat(Directory.GetFiles(TempCopyDirectory, "RDR2Coop.*.pdb")))
+					try { if (File.GetLastWriteTimeUtc(file) < cutoff) File.Delete(file); }
+					catch (Exception) { }   // in use or no permission: the next sweep tries again
+			}
+			catch (Exception) { }
+		}
+
+		static void TryDelete(string path)
+		{
+			try { File.Delete(path); }
+			catch (Exception) { }
 		}
 		/// <summary>
 		/// Loads scripts from the specified assembly object.
