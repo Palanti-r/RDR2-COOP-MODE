@@ -26,12 +26,12 @@ sealed partial class ConnectionPage
 
     void AddLocalServer(TableLayoutPanel fields)
     {
-        var panel = CreateLayout();
+        var panel = GroupLayout("Start the server before Story Mode and keep this window open.");
         AddWide(panel, _localStatus);
         AddWide(panel, new ServerButtons(_localToggle, _lookup, _copy));
         AddRow(panel, "Friends join", _endpoint);
         AddWide(panel, _localNote);
-        AddNote(panel, "Start before Story Mode and keep this window open. Get public IP contacts api.ipify.org. Online checks this PC only. Forward the game UDP port for internet play.");
+        AddNote(panel, "Get public IP contacts api.ipify.org. Online checks this PC only. Forward the game UDP port for internet play.");
         _localGroup = Group("Local server", panel);
         AddWide(fields, _localGroup);
         _localToggle.Click += async (_, __) => await ToggleLocal();

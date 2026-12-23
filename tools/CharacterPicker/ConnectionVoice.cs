@@ -19,14 +19,14 @@ sealed partial class ConnectionPage
 
     void AddVoice(TableLayoutPanel fields)
     {
-        var voice = CreateLayout();
+        var voice = GroupLayout("Use the game server for voice unless you have a separate Mumble server.");
         AddRow(voice, "", _joinVoice);
         AddRow(voice, "", _follow);
         AddRow(voice, "", _serveVoice);
         AddRow(voice, "Custom IP or hostname", _voiceAddress);
         AddRow(voice, "Custom voice password", _voicePassword);
         AddRow(voice, "Voice port (TCP)", _voicePort);
-        AddNote(voice, "Use the game address and room password for managed voice. For a separate Mumble server, clear the checkbox and use an address covered by its trusted TLS certificate.");
+        AddNote(voice, "For custom voice, use a hostname covered by the server's TLS certificate.");
         AddNote(voice, "The test briefly joins without a microphone. Start the server first. Hold T in game to speak.");
         AddWide(fields, Group("Voice chat", voice));
         void RefreshVoice()

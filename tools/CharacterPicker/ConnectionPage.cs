@@ -33,29 +33,27 @@ sealed partial class ConnectionPage : FrontierPage
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
         var fields = CreateLayout();
         fields.MaximumSize = new Size(980, 0);
-        var profile = CreateLayout();
+        var profile = GroupLayout("Choose your role and player name. Save and restart RDR2 to apply changes.");
         _mode.Items.AddRange(new object[] { "Guest — join a room", "Host — in game", "Local server — launcher" });
         AddRow(profile, "Mode", _mode);
         AddRow(profile, "Your player name", _name);
         AddWide(fields, Group("Player", profile));
 
-        var guest = CreateLayout();
+        var guest = GroupLayout("Enter the host address and UDP port, or leave the address blank to browse in game.");
         AddRow(guest, "Server address or room name", _guestServer);
         AddRow(guest, "Server port", _guestPort);
         AddPasswordRow(guest, _guestPassword, _showGuestPassword, "guest");
         AddRow(guest, "", _guestPreferHost);
-        AddNote(guest, "Leave the address blank to join from the in-game co-op menu.");
         AddRemoteServer();
         _guestGroup = Group("Guest connection", guest);
 
-        var host = CreateLayout();
+        var host = GroupLayout("Public rooms share your address. Give guests the password privately.");
         AddRow(host, "Room name", _hostRoom);
         AddRow(host, "Host port", _hostPort);
         AddPasswordRow(host, _hostPassword, _showHostPassword, "host");
         AddRow(host, "", _hostPreferHost);
         AddRow(host, "", _publicRoom);
         AddRow(host, "", _upnp);
-        AddNote(host, "A public room shares your address in the online list. Players still need the password to join.");
         _hostGroup = Group("Host connection", host);
 
         AddWide(fields, _guestGroup);
@@ -64,7 +62,6 @@ sealed partial class ConnectionPage : FrontierPage
         AddNote(fields, "Test connection checks the UDP port without joining. Start the relay first. Both hosting modes test this PC.");
         _test.Click += async (_, __) => await TestConnection();
         AddVoice(fields);
-        AddNote(fields, "Save settings, then restart RDR2 to use the selected mode.");
         scroll.Controls.Add(fields);
         var direct = new FrontierButton { Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
         var online = new FrontierButton { Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
@@ -255,6 +252,20 @@ sealed partial class ConnectionPage : FrontierPage
         var group = new GroupBox { Text = title, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(12), Margin = new Padding(3, 16, 3, 4) };
         group.Controls.Add(contents);
         return group;
+    }
+
+    internal static TableLayoutPanel GroupLayout(string hint)
+    {
+        var panel = CreateLayout();
+        var label = new Label { Name = "GroupHint", AutoSize = true, Text = hint,
+            MaximumSize = new Size(540, 0), Margin = new Padding(3, 4, 3, 9) };
+        panel.SizeChanged += (_, __) =>
+        {
+            int width = Math.Max(120, panel.ClientSize.Width - label.Margin.Horizontal);
+            if (width != label.MaximumSize.Width) label.MaximumSize = new Size(width, 0);
+        };
+        AddWide(panel, label);
+        return panel;
     }
 
     internal static TableLayoutPanel CreateLayout()

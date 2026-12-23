@@ -13,6 +13,8 @@ sealed class OnlinePage : FrontierPage
 {
     readonly ConnectionPage connection;
     readonly TextBox room = new TextBox { Text = "Friends", MaxLength = 32 };
+    readonly TextBox hostPassword = new TextBox { UseSystemPasswordChar = true, MaxLength = 128 };
+    readonly TextBox hostInvite = new TextBox { ReadOnly = true };
     readonly TextBox passwordBox = new TextBox { UseSystemPasswordChar = true, MaxLength = 128 };
     readonly TextBox invite = new TextBox { MaxLength = 64 };
     readonly CheckBox publish = new CheckBox { Text = "List my room publicly", AutoSize = true };
@@ -45,26 +47,27 @@ sealed class OnlinePage : FrontierPage
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
         scroll.Controls.Add(panel);
         Controls.Add(scroll);
-        ConnectionPage.AddNote(panel, "Create a private room or browse public rooms. Keep the launcher open during Story Mode. Direct connections may reveal your IP to other players.");
-        ConnectionPage.AddRow(panel, "Password (optional)", passwordBox);
-        var hostPanel = ConnectionPage.CreateLayout();
+        var hostPanel = ConnectionPage.GroupLayout("Private by default. List the room to let others find it. Set a password to restrict access.");
         ConnectionPage.AddRow(hostPanel, "Host room name", room);
         ConnectionPage.AddRow(hostPanel, "", publish);
-        ConnectionPage.AddNote(hostPanel, "Public WebRTC rooms appear in Browse rooms. Anyone can join unless you set a password. Exiting RDR2 closes the room.");
+        ConnectionPage.AddRow(hostPanel, "Password (optional)", hostPassword);
+        ConnectionPage.AddRow(hostPanel, "Invite code", hostInvite);
         ConnectionPage.AddWide(hostPanel, new ServerButtons(create, copy));
         ConnectionPage.AddWide(panel, ConnectionPage.Group("Host connection", hostPanel));
 
-        var guestPanel = ConnectionPage.CreateLayout();
+        var guestPanel = ConnectionPage.GroupLayout("Browse or paste an invite, then enter the password. UDP rooms open Direct IP.");
         ConnectionPage.AddRow(guestPanel, "Public rooms", rooms);
         ConnectionPage.AddRow(guestPanel, "Invite code", invite);
+        ConnectionPage.AddRow(guestPanel, "Room password", passwordBox);
         ConnectionPage.AddWide(guestPanel, new ServerButtons(refresh, join));
         ConnectionPage.AddWide(panel, ConnectionPage.Group("Guest connection", guestPanel));
 
-        var sessionPanel = ConnectionPage.CreateLayout();
+        var sessionPanel = ConnectionPage.GroupLayout("Wait for Connected before Story Mode. Keep the launcher open. Exiting RDR2 closes your hosted room.");
         ConnectionPage.AddWide(sessionPanel, state);
         ConnectionPage.AddWide(sessionPanel, route);
         ConnectionPage.AddWide(sessionPanel, audio);
         ConnectionPage.AddWide(sessionPanel, leave);
+        ConnectionPage.AddNote(sessionPanel, "Direct connections may reveal your IP to other players.");
         ConnectionPage.AddWide(panel, ConnectionPage.Group("Session", sessionPanel));
         create.Click += async (_, __) => await Start(true);
         join.Click += async (_, __) => await Start(false);
@@ -89,7 +92,7 @@ sealed class OnlinePage : FrontierPage
         };
         copy.Click += (_, __) =>
         {
-            try { Clipboard.SetText(invite.Text); ShowState("Invite copied. Share it privately."); }
+            try { Clipboard.SetText(hostInvite.Text); ShowState("Invite copied. Share it privately."); }
             catch (Exception) { ShowState("Clipboard unavailable. Copy the invite code manually."); }
         };
         Disposed += (_, __) => { Stop(); gameWatch.Dispose(); };
@@ -101,7 +104,7 @@ sealed class OnlinePage : FrontierPage
     {
         Running = value;
         create.Enabled = refresh.Enabled = join.Enabled = rooms.Enabled =
-            room.Enabled = publish.Enabled = passwordBox.Enabled = !value;
+            room.Enabled = publish.Enabled = hostPassword.Enabled = passwordBox.Enabled = !value;
         invite.ReadOnly = leave.Enabled = value;
         copy.Enabled = false;
         Changed?.Invoke(this, EventArgs.Empty);
@@ -227,7 +230,7 @@ sealed class OnlinePage : FrontierPage
         if (host)
         {
             if (publish.Checked && string.IsNullOrWhiteSpace(room.Text)) { ShowState("Enter a public room name."); return; }
-            if (publish.Checked && passwordBox.Text.Length == 0 &&
+            if (publish.Checked && hostPassword.Text.Length == 0 &&
                 MessageBox.Show(this, "Anyone browsing public rooms can join without a password. Direct connections may reveal your IP. Open this room to everyone?",
                     "Public WebRTC room", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
@@ -248,8 +251,9 @@ sealed class OnlinePage : FrontierPage
         SetRunning(true);
         connection.PeerStatus("Connecting…", host ? "WebRTC · HOST" : "WebRTC · JOIN");
         hosting = host;
-        invite.Text = "R2-" + token;
-        var secret = passwordBox.Text;
+        if (host) hostInvite.Text = "R2-" + token;
+        else invite.Text = "R2-" + token;
+        var secret = host ? hostPassword.Text : passwordBox.Text;
         string metadata = Listing(host, token, secret);
         ShowState("Connecting…");
         try
@@ -406,7 +410,8 @@ sealed class OnlinePage : FrontierPage
         count = 0;
         connection.PeerPassword = null;
         if (IsDisposed || Disposing) return;
-        if (hosting) invite.Clear();
+        hostInvite.Clear();
+        hostPassword.Clear();
         hosting = false;
         publish.Checked = false;
         passwordBox.Clear();
