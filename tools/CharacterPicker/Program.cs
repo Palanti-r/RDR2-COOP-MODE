@@ -25,7 +25,6 @@ sealed partial class CharacterPicker : Form
     readonly ConnectionPage _connection = new ConnectionPage();
     readonly RoomRegistriesPage _registries = new RoomRegistriesPage();
     readonly DiagnosticsPage _diagnostics;
-    readonly ServerButtons _checks;
     readonly SettingsPage[] _settings;
     readonly Label _status = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
     readonly Button _save = new FrontierButton { Text = "&Save settings", Accent = true, Size = new Size(166, 42), Enabled = false, Anchor = AnchorStyles.Right };
@@ -44,9 +43,8 @@ sealed partial class CharacterPicker : Form
         ClientSize = new Size(1420, 870);
         MinimumSize = SizeFromClientSize(new Size(960 + FrontierPhoto.MinimumPanelWidth, 680));
 
-        var grid = new TableLayoutPanel { Padding = new Padding(16, 12, 16, 12), ColumnCount = 3, RowCount = 2 };
+        var grid = new TableLayoutPanel { Padding = new Padding(16, 12, 16, 12), ColumnCount = 2, RowCount = 2 };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -63,12 +61,10 @@ sealed partial class CharacterPicker : Form
         _save.Click += (_, __) => SaveSettings();
 
         grid.Controls.Add(_tabs, 0, 0);
-        grid.SetColumnSpan(_tabs, 3);
+        grid.SetColumnSpan(_tabs, 2);
         _status.AutoEllipsis = true;
         grid.Controls.Add(_status, 0, 1);
-        _checks = _connection.Checks;
-        grid.Controls.Add(_checks, 1, 1);
-        grid.Controls.Add(_save, 2, 1);
+        grid.Controls.Add(_save, 1, 1);
         var maintenance = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true };
         AddUpdates(maintenance);
         var uninstall = new FrontierButton { Text = "Uninstall co-op…", AutoSize = true, Height = 42 };
@@ -205,7 +201,7 @@ sealed partial class CharacterPicker : Form
 
     void SetEditingEnabled(bool enabled)
     {
-        _connection.Enabled = _registries.Enabled = _checks.Enabled = _save.Enabled = enabled;
+        _connection.Enabled = _registries.Enabled = _save.Enabled = enabled;
         foreach (var page in _settings) page.Enabled = enabled;
     }
 
