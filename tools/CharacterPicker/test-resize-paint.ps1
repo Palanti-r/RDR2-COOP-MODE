@@ -93,6 +93,43 @@ try {
     if ($ensure.Invoke($null, @([string]$fixture)) -ne $created -or [IO.File]::ReadAllText($created) -ne 'keep me') {
         throw 'Overwrote existing settings'
     }
+    # Reuse a single bitmap so a stale thumb or old caption cannot hide behind
+    # a fresh background when the check state and label change.
+    $toggle = [Activator]::CreateInstance($assembly.GetType('FrontierToggle', $true))
+    $bitmap = [Drawing.Bitmap]::new(360, 48)
+    try {
+        $toggle.AutoSize = $false
+        $toggle.Size = $bitmap.Size
+        $toggle.BackColor = $ink
+        $toggle.Text = 'Old caption spanning most of this row'
+        $scale = $toggle.DeviceDpi / 96.0
+        foreach ($on in @($false, $true, $false)) {
+            $toggle.Checked = $on
+            $toggle.DrawToBitmap($bitmap, $toggle.ClientRectangle)
+            $x = if ($on) { 29 } else { 11 }
+            $thumb = $bitmap.GetPixel(1 + [int]($x * $scale), 24)
+            $other = $bitmap.GetPixel(1 + [int]((40 - $x) * $scale), 24)
+            if ($thumb.R -lt 235 -or $other.R -gt 180) { throw 'Stale or missing toggle thumb' }
+        }
+        $toggle.Text = 'On'
+        $toggle.DrawToBitmap($bitmap, $toggle.ClientRectangle)
+        for ($x = [int](100 * $scale); $x -lt 350; $x++) {
+            for ($y = 6; $y -lt 42; $y++) {
+                if ($bitmap.GetPixel($x, $y).ToArgb() -ne $ink.ToArgb()) { throw 'Old toggle caption still visible' }
+            }
+        }
+    } finally { $bitmap.Dispose(); $toggle.Dispose() }
+
+    function Assert-SelectedTabColor($button) {
+        $bmp = [Drawing.Bitmap]::new($button.Width, $button.Height)
+        try {
+            $button.DrawToBitmap($bmp, $button.ClientRectangle)
+            if ($bmp.GetPixel(9, [int]($button.Height / 2)).ToArgb() -ne [Drawing.Color]::FromArgb(139,34,30).ToArgb()) {
+                throw "Missing red fill on $($button.Name)"
+            }
+        } finally { $bmp.Dispose() }
+    }
+
     # Exercise selection and layout on the tabs in the actual packaged launcher.
     $pickerType = $assembly.GetType('CharacterPicker', $true)
     $picker = [Activator]::CreateInstance($pickerType)
@@ -147,10 +184,12 @@ try {
         $globe.ContextMenuStrip.Items[0].PerformClick()
         if (!$direct.Active -or $connection.Online.Visible) { throw 'Expected Direct IP by default' }
         if ($online.Text -ne 'Online Co-op') { throw 'Unexpected online tab title' }
+        Assert-SelectedTabColor $direct
         $keyMethod = $connection.Online.GetType().GetMethod('RoomKey')
         if ($keyMethod.Invoke($null, @(([string]('A' * 22)), 'TEST')) -ne '1I4D1qDYEMeHtNNRfqUCRg') { throw 'Room password derivation failed' }
         $online.PerformClick()
         if (!$online.Active -or !$connection.Online.Visible -or $address.Visible) { throw 'Online page did not open' }
+        Assert-SelectedTabColor $online
         $connection.PeerStatus('Connected', 'WebRTC DIRECT', $false)
         $connection.PeerStatus('Failed', 'Mumble ERR', $true)
         if ($lamp.Text -notlike '*Connected*' -or $lamp.ForeColor -ne [Drawing.Color]::FromArgb(158, 218, 158) -or

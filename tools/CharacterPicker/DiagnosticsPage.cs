@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -84,7 +85,18 @@ sealed class DiagnosticsPage : FrontierPage
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Result", FillWeight = 19, MinimumWidth = 70 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "File or check", FillWeight = 47 });
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", FillWeight = 44 });
-        var details = new TabControl { Dock = DockStyle.Fill };
+        var details = new TabControl { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed,
+            Padding = new Point(15, 8), Name = "DiagnosticTabs" };
+        details.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0 || e.Index >= details.TabCount) return;
+            Color fill = e.Index == details.SelectedIndex ? FrontierTheme.Red : FrontierTheme.Leather;
+            using (var brush = new SolidBrush(fill)) e.Graphics.FillRectangle(brush, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, details.TabPages[e.Index].Text, details.Font, e.Bounds, FrontierTheme.Cream,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            if ((e.State & DrawItemState.Focus) != 0) e.DrawFocusRectangle();
+        };
+        details.SelectedIndexChanged += (_, __) => details.Invalidate();
         var files = new TabPage("Installation");
         files.Controls.Add(_files);
         var logs = new TabPage("Recent logs");
