@@ -186,12 +186,16 @@ try {
         $browseLine.Invoke($page, @('room AAAAAAAAAAAAAAAAAAAAAA 1 true VGVzdA'))
         $browseLine.Invoke($page, @('udp 203.0.113.42 27460 14 1 4 false U1VQRVJURVNU'))
         if ($roomBox.Items.Count -ne 2) { throw 'Expected both room types' }
+        $hostSecret = $pageType.GetField('hostPassword', $fields).GetValue($page)
+        $hostSecret.Text = 'host-only'
         $roomBox.SelectedIndex = 0
         if ($inviteBox.Text -ne 'R2-AAAAAAAAAAAAAAAAAAAAAA') { throw 'Missing P2P invite' }
         $roomBox.SelectedIndex = 1
         if ($inviteBox.Text -or !$roomBox.Text.Contains('SUPERTEST')) { throw 'UDP selection kept P2P invite' }
         $page.GetType().GetField('passwordBox', $fields).GetValue($page).Text = 'fixture-password'
         $page.GetType().GetField('join', $fields).GetValue($page).PerformClick()
+        if ($hostSecret.Text -ne 'host-only') { throw 'Guest selection modified host password' }
+        $hostSecret.Clear()
         $guest = $connection.Read()
         if (!$direct.Active -or $guest.Hosting -or $guest.GuestPreferHost -or $guest.GuestServer -ne '203.0.113.42' -or
             $guest.GuestPort -ne '27460' -or $guest.GuestPassword -ne 'fixture-password') { throw 'Wrong UDP guest profile' }
@@ -208,12 +212,24 @@ try {
         if (!$remote.Visible -or $local.Visible) { throw 'VPS controls missing.' }
         $voiceService = $connection.GetType().GetField('_voiceService', $fields).GetValue($connection)
         $voiceService.SelectedIndex = 1
-        if ($remote.Controls | Where-Object { $_ -is [Windows.Forms.CheckBox] }) { throw 'Obsolete VPS checkbox.' }
-        $rows = @($remote.Controls | Where-Object { $_.GetType().Name -eq 'ServerButtons' })
+        $remoteHints = @($remote.Controls.Find('GroupHint', $true))
+        $directHints = @($connection.Controls.Find('GroupHint', $true))
+        if ($remoteHints.Count -ne 3 -or $directHints.Count -ne 8) { throw 'Missing connection group hints' }
+        foreach ($hint in ($directHints + $remoteHints)) {
+            if (!$hint.Text.Trim() -or $hint.Parent.Parent -isnot [Windows.Forms.GroupBox]) { throw 'Invalid group hint' }
+        }
+        $remoteFields = @($remoteHints | ForEach-Object { $_.Parent.Controls })
+        if ($remoteFields | Where-Object { $_ -is [Windows.Forms.CheckBox] }) { throw 'Obsolete VPS checkbox.' }
+        $rows = @($remoteFields | Where-Object { $_.GetType().Name -eq 'ServerButtons' })
         if ($rows.Count -ne 3) { throw 'Missing server button rows.' }
         foreach ($width in @(960, 1440, 1000)) {
             $picker.ClientSize = [Drawing.Size]::new($width, 720)
             [System.Windows.Forms.Application]::DoEvents()
+            foreach ($hint in $remoteHints) {
+                if ($hint.Right -gt $hint.Parent.ClientSize.Width -or $hint.Height -lt $hint.GetPreferredSize([Drawing.Size]::new($hint.Width,0)).Height) {
+                    throw "Clipped hint at width $width"
+                }
+            }
             foreach ($row in $rows) {
                 foreach ($button in $row.Controls) {
                     $caption = [System.Windows.Forms.TextRenderer]::MeasureText($button.Text, $button.Font)

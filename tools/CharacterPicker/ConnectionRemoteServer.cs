@@ -20,14 +20,16 @@ sealed partial class ConnectionPage
 
         _auth.Items.AddRange(new object[] { "SSH key / agent", "Password (in OpenSSH)" });
         _auth.SelectedIndex = 0;
-        AddRow(_remote, "VPS address", _sshHost);
-        AddRow(_remote, "SSH port", _sshPort);
-        AddRow(_remote, "Linux username", _sshUser);
-        AddRow(_remote, "Sign in with", _auth);
+        var login = GroupLayout("Verify the host fingerprint. Enter SSH passwords only in the console.");
+        AddRow(login, "VPS address", _sshHost);
+        AddRow(login, "SSH port", _sshPort);
+        AddRow(login, "Linux username", _sshUser);
+        AddRow(login, "Sign in with", _auth);
         var save = new FrontierButton { Text = "Save SSH settings", AutoSize = true };
         var use = new FrontierButton { Text = "Use for game", AutoSize = true };
-        AddWide(_remote, new ServerButtons(save, use));
-        AddNote(_remote, "OpenSSH opens a console for each action. Verify the host fingerprint before signing in. Enter passwords only there. The launcher saves just the address, SSH port, username and login method on this PC.");
+        AddWide(login, new ServerButtons(save, use));
+        AddWide(_remote, Group("SSH", login));
+        var relay = GroupLayout("Check the relay status first. Restarting it disconnects players.");
         var actions = new ServerButtons();
         foreach (RemoteRelay.Action action in Enum.GetValues(typeof(RemoteRelay.Action)))
         {
@@ -35,10 +37,12 @@ sealed partial class ConnectionPage
             button.Click += async (_, __) => await RunRemote(action);
             actions.Controls.Add(button);
         }
-        AddWide(_remote, actions);
+        AddWide(relay, actions);
+        AddWide(_remote, Group("Game relay", relay));
+        var voice = GroupLayout("Choose one voice service per port. Managed voice restarts the running relay.");
         _voiceService.Items.AddRange(new object[] { "Standalone Mumble", "Relay-managed Mumble" });
         _voiceService.SelectedIndex = 0;
-        AddRow(_remote, "Voice service", _voiceService);
+        AddRow(voice, "Voice service", _voiceService);
         var checkVoice = new FrontierButton { Text = "Check voice" };
         var startVoice = new FrontierButton { Text = "Start voice" };
         var stopVoice = new FrontierButton { Text = "Stop voice" };
@@ -50,8 +54,8 @@ sealed partial class ConnectionPage
         checkVoice.Click += async (_, __) => await RunRemote(RemoteRelay.Action.Status, VoiceTarget);
         startVoice.Click += async (_, __) => await RunRemote(RemoteRelay.Action.Start, VoiceTarget);
         stopVoice.Click += async (_, __) => await RunRemote(RemoteRelay.Action.Stop, VoiceTarget);
-        AddWide(_remote, new ServerButtons(checkVoice, startVoice, stopVoice));
-        AddNote(_remote, "Standalone controls mumble-server.service now. Managed changes voice at relay startup and restarts a running relay. Use only one voice server per port.");
+        AddWide(voice, new ServerButtons(checkVoice, startVoice, stopVoice));
+        AddWide(_remote, Group("Voice chat", voice));
         AddWide(_remote, _service);
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
         scroll.Controls.Add(_remote);
