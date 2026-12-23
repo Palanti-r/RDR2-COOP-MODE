@@ -10,6 +10,9 @@ static class FrontierTheme
     public static readonly Color Ink = Color.FromArgb(33, 24, 19), Leather = Color.FromArgb(73, 52, 41),
         Paper = Color.FromArgb(235, 219, 184), Cream = Color.FromArgb(255, 242, 211),
         Red = Color.FromArgb(139, 34, 30), Gold = Color.FromArgb(177, 134, 73);
+    public static readonly Color Surface = Color.FromArgb(46, 33, 26), Muted = Color.FromArgb(218, 198, 169),
+        Highlight = Color.FromArgb(90, 47, 35), Success = Color.FromArgb(158, 218, 158),
+        Error = Color.FromArgb(255, 149, 128), AccentText = Color.FromArgb(222, 181, 120);
     public static readonly Font Heading = new Font("Segoe UI", 22f, FontStyle.Bold);
     public static readonly Font Navigation = new Font("Segoe UI", 12f, FontStyle.Regular);
 
@@ -47,12 +50,11 @@ static class FrontierTheme
 
     public static void Apply(Control control, bool paper = false)
     {
-        if (control is FrontierPage || control is TabPage || control is FrontierHelp) paper = true;
-        if (control is Form || control is FrontierPages || control is FrontierPaper || control is FrontierBanner) paper = false;
-        Color back = paper ? Paper : Ink, fore = paper ? Ink : Cream;
+        if (control is GroupBox) paper = true;
+        Color back = paper ? Surface : Ink, fore = control is FrontierHelp || control.Name == "GroupHint" ? Muted : Cream;
         if (control is TabPage page) page.UseVisualStyleBackColor = false;
         control.BackColor = back;
-        control.ForeColor = fore;
+        control.ForeColor = control.Name == "MenuSection" ? AccentText : fore;
         if (control is Button b && !(b is FrontierButton))
         {
             b.UseVisualStyleBackColor = false;
@@ -62,87 +64,79 @@ static class FrontierTheme
             b.FlatAppearance.MouseOverBackColor = Red;
             b.Padding = new Padding(10, 5, 10, 5);
         }
-        else if (control is TextBoxBase || control is ComboBox)
+        else if (control is TextBoxBase || control is ListBox || control is ComboBox)
         {
-            control.BackColor = Cream; control.ForeColor = Ink;
+            control.BackColor = Ink; control.ForeColor = Cream;
+            if (control is TextBoxBase edit) edit.BorderStyle = BorderStyle.FixedSingle;
+            if (control is ComboBox combo) combo.FlatStyle = FlatStyle.Flat;
+            if (control is ListBox list) list.BorderStyle = BorderStyle.None;
         }
         else if (control is DataGridView table)
         {
-            table.BackgroundColor = Paper;
-            table.GridColor = Color.FromArgb(208, 190, 154);
+            table.BackgroundColor = Ink;
+            table.GridColor = Leather;
+            table.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            table.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            table.ColumnHeadersDefaultCellStyle.Padding = new Padding(10, 9, 6, 9);
+            table.ColumnHeadersDefaultCellStyle.SelectionBackColor = Leather;
+            table.ColumnHeadersDefaultCellStyle.SelectionForeColor = Cream;
+            table.DefaultCellStyle.Padding = new Padding(10, 4, 6, 4);
             table.BorderStyle = BorderStyle.None;
             table.EnableHeadersVisualStyles = false;
             table.ColumnHeadersDefaultCellStyle.BackColor = Leather;
             table.ColumnHeadersDefaultCellStyle.ForeColor = Cream;
-            table.DefaultCellStyle.BackColor = Cream;
-            table.DefaultCellStyle.ForeColor = Ink;
-            table.DefaultCellStyle.SelectionBackColor = Red;
+            table.DefaultCellStyle.BackColor = Surface;
+            table.DefaultCellStyle.ForeColor = Cream;
+            table.DefaultCellStyle.SelectionBackColor = Highlight;
             table.DefaultCellStyle.SelectionForeColor = Cream;
-            table.AlternatingRowsDefaultCellStyle.BackColor = Paper;
-            table.RowTemplate.Height = Math.Max(30, table.Font.Height + 10);
+            table.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(53, 38, 29);
+            table.RowTemplate.Height = Math.Max(44, table.Font.Height + 18);
             table.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
         }
         else if (control is LinkLabel link)
         {
-            link.LinkColor = Red; link.ActiveLinkColor = Ink; link.VisitedLinkColor = Leather;
+            link.LinkColor = AccentText; link.ActiveLinkColor = Cream; link.VisitedLinkColor = Muted;
         }
         foreach (Control child in control.Controls) Apply(child, paper);
     }
 }
 
-sealed class FrontierBanner : Panel
+sealed class FrontierCard : GroupBox
 {
-    readonly string _version;
-    public FrontierBanner(string title)
+    public FrontierCard()
     {
         SetStyle(FrontierTheme.RoundedPaintStyles, true);
-        _version = title; Dock = DockStyle.Fill;
-        Margin = new Padding(0, 0, 0, 12);
-    }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        // OnPaintBackground clears the invalidated area to Ink before this
-        // full-size shape is drawn, including the previous corner locations.
-        FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 11, FrontierTheme.Red);
-        if (Width >= 620 && Height > 40) DrawFrontier(e.Graphics);
-        using (var body = LauncherFonts.Body())
-        using (var heading = new Font(body.FontFamily, 30f, FontStyle.Bold))
-            TextRenderer.DrawText(e.Graphics, "RDR2 CO-OP", heading,
-                new Rectangle(24, 7, Math.Max(0, Width - 48), Math.Max(0, Height * 3 / 5)),
-                FrontierTheme.Cream, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(e.Graphics, _version.ToUpperInvariant(), Font,
-            new Rectangle(25, Height * 3 / 5, Math.Max(0, Width - 50), Math.Max(0, Height * 2 / 5 - 8)),
-            FrontierTheme.Paper, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
     }
 
-    // Scale a two-layer mesa silhouette to the right of the title.
-    void DrawFrontier(Graphics g)
+    protected override void OnPaint(PaintEventArgs e)
     {
-        var state = g.Save();
-        g.TranslateTransform(Width - 8, Height - 1);
-        g.ScaleTransform(Math.Min(1.6f, (Width - 390) / 400f), Height / 100f);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var sun = new SolidBrush(FrontierTheme.Paper))
-        using (var far = new SolidBrush(Color.FromArgb(97, 30, 25)))
-        using (var near = new SolidBrush(FrontierTheme.Ink))
-        {
-            g.FillEllipse(sun, -155, -86, 66, 66);
-            g.FillPolygon(far, new[] { new Point(-400,0), new Point(-329,-19), new Point(-290,-20),
-                new Point(-260,-38), new Point(-226,-37), new Point(-210,-57), new Point(-185,-56),
-                new Point(-172,-30), new Point(-132,-49), new Point(-90,-30), new Point(-42,-33),
-                new Point(0,-53), new Point(0,0) });
-            g.FillPolygon(near, new[] { new Point(-325,0), new Point(-252,-9), new Point(-204,-8),
-                new Point(-165,-21), new Point(-125,-16), new Point(-86,-35), new Point(-81,-60),
-                new Point(-65,-62), new Point(-61,-76), new Point(-32,-76), new Point(-27,-49),
-                new Point(-15,-45), new Point(0,-26), new Point(0,0) });
-            using (var pen = new Pen(FrontierTheme.Ink, 2))
-                for (int i = 0; i < 3; i++)
-                {
-                    int x = -288 + i * 22, y = i == 1 ? -70 : -61;
-                    g.DrawLines(pen, new[] { new Point(x,y), new Point(x+7,y+3), new Point(x+14,y-1) });
-                }
-        }
-        g.Restore(state);
+        e.Graphics.Clear(Parent?.BackColor ?? FrontierTheme.Ink);
+        FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 12, FrontierTheme.Leather);
+        FrontierTheme.FillRounded(e.Graphics, Rectangle.Inflate(ClientRectangle, -1, -1), 11, BackColor);
+        TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(15, 8, Math.Max(0, Width - 30), Font.Height + 4),
+            FrontierTheme.Cream, TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+    }
+}
+
+sealed class FrontierToggle : CheckBox
+{
+    public FrontierToggle()
+    {
+        SetStyle(FrontierTheme.RoundedPaintStyles, true);
+        Padding = new Padding(28, 3, 0, 3);
+        MinimumSize = new Size(0, 30);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        int y = (Height - 22) / 2;
+        FrontierTheme.FillRounded(e.Graphics, new Rectangle(0, y, 40, 22), 11,
+            !Enabled ? FrontierTheme.Leather : Checked ? FrontierTheme.Red : Color.FromArgb(110, 82, 65));
+        var color = Enabled ? FrontierTheme.Cream : FrontierTheme.Muted;
+        FrontierTheme.FillRounded(e.Graphics, new Rectangle(Checked ? 21 : 3, y + 3, 16, 16), 8, color);
+        TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(48, 0, Math.Max(0, Width - 48), Height),
+            color, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, ClientRectangle, color, BackColor);
     }
 }
 
@@ -151,6 +145,8 @@ sealed class FrontierBanner : Panel
 sealed class FrontierButton : Button
 {
     public bool Accent { get; set; }
+    public bool Underline { get; set; }
+    public string Glyph { get; set; }
     public bool NavigationItem { get; set; }
     public bool Active { get; set; }
     bool _hover, _pressed, _marqueeDisposed;
@@ -193,9 +189,26 @@ sealed class FrontierButton : Button
         Color fill = !Enabled ? FrontierTheme.Leather : Accent || Active ? FrontierTheme.Red
             : NavigationItem ? (_hover ? FrontierTheme.Leather : FrontierTheme.Ink) : FrontierTheme.Leather;
         if (_pressed && Enabled) fill = ControlPaint.Dark(fill);
-        FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 9, fill);
+        if (Underline)
+        {
+            fill = _hover ? FrontierTheme.Surface : BackColor;
+            e.Graphics.Clear(fill);
+            if (Active)
+                using (var brush = new SolidBrush(FrontierTheme.AccentText))
+                    e.Graphics.FillRectangle(brush, 0, Height - 3, Width, 3);
+        }
+        else FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 9, fill);
         var bounds = Rectangle.Inflate(ClientRectangle, -13, -3);
-        string label = NavigationItem ? Text.ToUpperInvariant() : Text;
+        string label = Text;
+        if (NavigationItem && Glyph != null)
+        {
+            using (var icons = new Font("Segoe MDL2 Assets", 13f))
+                TextRenderer.DrawText(e.Graphics, Glyph, icons, new Rectangle(8, 0, 30, Height),
+                    Active ? FrontierTheme.Cream : FrontierTheme.Muted,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
+            bounds.X += 31;
+            bounds.Width -= 31;
+        }
         Color color = Enabled ? FrontierTheme.Cream : Color.FromArgb(180, 164, 145);
         const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
         int textWidth = TextRenderer.MeasureText(e.Graphics, label, Font,
@@ -253,7 +266,7 @@ sealed class FrontierPaper : Panel
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         base.OnPaintBackground(e);
-        FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 12, FrontierTheme.Paper);
+        FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 12, FrontierTheme.Surface);
     }
 }
 
@@ -274,8 +287,9 @@ sealed class FrontierPages : UserControl
         Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
         AutoScroll = true, Padding = new Padding(0, 0, 8, 0), Margin = new Padding(0, 0, 12, 0)
     };
-    readonly TableLayoutPanel _layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+    readonly TableLayoutPanel _layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
     readonly Panel _pages = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+    readonly Label _title = new Label { Font = FrontierTheme.Heading, AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
     readonly FrontierHelp _help = new FrontierHelp();
     readonly Dictionary<FrontierPage, FrontierButton> _buttons = new Dictionary<FrontierPage, FrontierButton>();
     FrontierPage _selected;
@@ -293,6 +307,7 @@ sealed class FrontierPages : UserControl
                 _selected = value;
                 _buttons[value].Active = true; _buttons[value].Invalidate();
                 value.Show(); value.BringToFront();
+                _title.Text = _buttons[value].Text;
                 _help.Text = value.HelpText ?? "";
                 _help.Visible = _help.Text.Length > 0;
                 _navigation.ScrollControlIntoView(_buttons[value]);
@@ -313,23 +328,54 @@ sealed class FrontierPages : UserControl
         _layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        _layout.Controls.Add(_help, 0, 0);
-        _layout.Controls.Add(_pages, 0, 1);
+        _layout.RowStyles.Insert(0, new RowStyle(SizeType.AutoSize));
+        _layout.Controls.Add(_title, 0, 0);
+        _layout.Controls.Add(_help, 0, 1);
+        _layout.Controls.Add(_pages, 0, 2);
         paper.Controls.Add(_layout);
         var menu = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        _navigation.Controls.Add(new Label { Text = "★ RDR2 CO-OP", Height = 50, Width = 190,
+            Font = new Font("Segoe UI", 15f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft });
         menu.Controls.Add(_navigation);
+        LanguageSlot.Dock = DockStyle.Bottom;
         menu.Controls.Add(LanguageSlot);
         grid.Controls.Add(menu, 0, 0); grid.Controls.Add(paper, 1, 0);
         Controls.Add(grid);
     }
+    bool settingsStarted;
+
+    static string IconFor(string name)
+    {
+        switch (name)
+        {
+            case "Connection": return "\uE701";
+            case "VPS server": return "\uE968";
+            case "Room registries": return "\uE8FD";
+            case "Visuals": return "\uE7B3";
+            case "Network": return "\uE774";
+            case "Key bindings": return "\uE765";
+            case "Gameplay": return "\uE734";
+            case "Games": return "\uE7FC";
+            case "Diagnostics": return "\uE9D9";
+            default: return "\uE713";
+        }
+    }
+
     public void AddPage(FrontierPage page, string label = null)
     {
         if (_buttons.ContainsKey(page)) return;
+        string section = page.Text == "Connection" ? "Multiplayer" : page.Text == "Diagnostics" ? "Tools" :
+            page is SettingsPage && !settingsStarted ? "Settings" : null;
+        if (page is SettingsPage) settingsStarted = true;
+        if (section != null)
+            _navigation.Controls.Add(new Label { Text = section.ToUpperInvariant(), Width = 180, Height = 32,
+                Name = "MenuSection", Font = new Font("Segoe UI", 9f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft });
         var button = new FrontierButton
         {
-            NavigationItem = true, Text = label ?? page.Text, Font = FrontierTheme.Navigation,
+            NavigationItem = true, Glyph = IconFor(page.Text), Text = label ?? page.Text, Font = FrontierTheme.Navigation,
             AccessibleName = label ?? page.Text, Width = 184, Height = 44, Margin = new Padding(0, 2, 0, 6)
         };
+        button.TextChanged += (_, __) => { if (_selected == page) _title.Text = button.Text; };
         button.Click += (_, __) => SelectedTab = page;
         _buttons.Add(page, button);
         _navigation.Controls.Add(button);

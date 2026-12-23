@@ -67,7 +67,7 @@ sealed partial class ConnectionPage
                 _server = null;
                 if (IsDisposed) return;
                 _localStatus.Text = "● Stopped";
-                _localStatus.ForeColor = Color.DimGray;
+                _localStatus.ForeColor = FrontierTheme.Muted;
                 return;
             }
 
@@ -89,7 +89,7 @@ sealed partial class ConnectionPage
         catch (Exception ex)
         {
             _localStatus.Text = "● " + ex.Message;
-            _localStatus.ForeColor = Color.Firebrick;
+            _localStatus.ForeColor = FrontierTheme.Error;
         }
         finally
         {
@@ -115,7 +115,7 @@ sealed partial class ConnectionPage
             if (IsDisposed || server != _server || !_poll.Enabled) return;
             if (!onlineView && _mode.SelectedIndex == 2) ReportReply(reply, server.Port);
             _localStatus.Text = $"● Online   UDP {server.Port}   {reply.Players}/{reply.Max} players   Voice {server.VoiceState}";
-            _localStatus.ForeColor = Color.DarkGreen;
+            _localStatus.ForeColor = FrontierTheme.Success;
             _localNote.Text = server.TakeNote() ?? _localNote.Text;
         }
         catch (Exception ex)
@@ -123,7 +123,7 @@ sealed partial class ConnectionPage
             if (IsDisposed || server != _server || !_poll.Enabled) return;
             if (!onlineView && _mode.SelectedIndex == 2) Report("No response", "UDP · localhost");
             _localStatus.Text = "● No local response. " + ex.Message;
-            _localStatus.ForeColor = Color.Firebrick;
+            _localStatus.ForeColor = FrontierTheme.Error;
         }
     }
 

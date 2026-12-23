@@ -194,6 +194,34 @@ static class InstallationDiagnostics
         return directory;
     }
 
+    // Only bootstrap settings in a confirmed game directory. Publish a complete
+    // template atomically and never replace settings created by a concurrent start.
+    public static string EnsureActiveIni(string gameDirectory)
+    {
+        if (!TryDirectory(gameDirectory, out string directory) || !File.Exists(Under(directory, "RDR2.exe")))
+            throw new IOException("Choose the folder containing RDR2.exe.");
+        string existing = FindActiveIni(directory);
+        if (existing != null) return existing;
+
+        bool legacy = File.Exists(Under(directory, LegacyLoader)) && File.Exists(Under(directory, LegacyDll));
+        string target = Under(directory, !legacy && HasStandardLoader(directory)
+            ? DefaultSettings.StandardPaths[0] : Settings);
+        Directory.CreateDirectory(Path.GetDirectoryName(target));
+        string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var input = DefaultSettings.Open())
+            using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                input.CopyTo(output);
+            existing = FindActiveIni(directory);
+            if (existing != null) return existing;
+            try { File.Move(temp, target); }
+            catch (IOException) when (File.Exists(target)) { }
+            return FindActiveIni(directory) ?? throw new IOException("Could not locate the new settings.");
+        }
+        finally { File.Delete(temp); }
+    }
+
     public static string FindActiveIni(string gameDirectory)
     {
         if (!TryDirectory(gameDirectory, out string directory)) return null;

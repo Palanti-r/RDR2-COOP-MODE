@@ -114,7 +114,7 @@ sealed partial class ConnectionPage
     void ServiceMessage(string text, int code = 0)
     {
         _service.Text = "● " + text;
-        _service.ForeColor = code == 20 ? Color.DarkGreen : code == 21 || code == 22 ? Color.Firebrick : Color.DimGray;
+        _service.ForeColor = code == 20 ? FrontierTheme.Success : code == 21 || code == 22 ? FrontierTheme.Error : FrontierTheme.Muted;
     }
 
     async Task RunRemote(RemoteRelay.Action action, RemoteRelay.Target target = RemoteRelay.Target.Relay)

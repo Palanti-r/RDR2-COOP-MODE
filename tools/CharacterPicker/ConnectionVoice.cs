@@ -9,9 +9,9 @@ using RDR2Coop.Net;
 
 sealed partial class ConnectionPage
 {
-    readonly CheckBox _joinVoice = new CheckBox { Text = "Join voice when connected", AutoSize = true, Checked = true };
-    readonly CheckBox _follow = new CheckBox { Text = "Use game server for voice", AutoSize = true, Checked = true };
-    readonly CheckBox _serveVoice = new CheckBox { Text = "Start Mumble when hosting on this PC", AutoSize = true, Checked = true };
+    readonly CheckBox _joinVoice = new FrontierToggle { Text = "Join voice when connected", AutoSize = true, Checked = true };
+    readonly CheckBox _follow = new FrontierToggle { Text = "Use game server for voice", AutoSize = true, Checked = true };
+    readonly CheckBox _serveVoice = new FrontierToggle { Text = "Start Mumble when hosting on this PC", AutoSize = true, Checked = true };
     readonly TextBox _voiceAddress = new TextBox(), _voicePort = new TextBox { Text = "64738" };
     readonly TextBox _voicePassword = new TextBox { UseSystemPasswordChar = true };
     readonly Button _voiceTest = new FrontierButton { Text = "Test voice", AutoSize = true };

@@ -21,7 +21,6 @@ static class Program
 sealed partial class CharacterPicker : Form
 {
     const string IniName = "RDR2Coop.ini";
-    readonly TextBox _location = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Settings file" };
     readonly FrontierPages _tabs = new FrontierPages { Dock = DockStyle.Fill };
     readonly ConnectionPage _connection = new ConnectionPage();
     readonly RoomRegistriesPage _registries = new RoomRegistriesPage();
@@ -42,24 +41,15 @@ sealed partial class CharacterPicker : Form
         Font = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Point);
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1260, 820);
+        ClientSize = new Size(1420, 870);
         MinimumSize = SizeFromClientSize(new Size(960 + FrontierPhoto.MinimumPanelWidth, 680));
 
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18, 16, 18, 12), ColumnCount = 2, RowCount = 5 };
+        var grid = new TableLayoutPanel { Padding = new Padding(16, 12, 16, 12), ColumnCount = 3, RowCount = 2 };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        grid.RowStyles.Insert(0, new RowStyle(SizeType.Absolute, 112));
-        var banner = new FrontierBanner(Text);
-        grid.Controls.Add(banner, 0, 0);
-        grid.SetColumnSpan(banner, 2);
-
-        var browse = new FrontierButton { Text = "&Browse…", Size = new Size(122, 38), Anchor = AnchorStyles.Right };
-        browse.Click += (_, __) => Browse();
         _connection.SaveForServer = SaveAndReadSettings;
         _connection.SettingsPath = () => _iniPath;
         _connection.OnlineChanged += (_, __) => _save.Enabled = _iniPath != null && !_connection.Online.Running;
@@ -72,25 +62,22 @@ sealed partial class CharacterPicker : Form
         };
         _save.Click += (_, __) => SaveSettings();
 
-        var header = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left };
-        AddUpdates(header);
-        grid.Controls.Add(header, 0, 1);
+        grid.Controls.Add(_tabs, 0, 0);
+        grid.SetColumnSpan(_tabs, 3);
+        _status.AutoEllipsis = true;
+        grid.Controls.Add(_status, 0, 1);
         _checks = _connection.Checks;
         grid.Controls.Add(_checks, 1, 1);
-        grid.Controls.Add(_location, 0, 2);
-        grid.Controls.Add(browse, 1, 2);
-        grid.Controls.Add(_tabs, 0, 3);
-        grid.SetColumnSpan(_tabs, 2);
-        grid.Controls.Add(_status, 0, 4);
+        grid.Controls.Add(_save, 2, 1);
+        var maintenance = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true };
+        AddUpdates(maintenance);
         var uninstall = new FrontierButton { Text = "Uninstall co-op…", AutoSize = true, Height = 42 };
         uninstall.Click += (_, __) =>
         {
             string target = ChooseGameDirectory(_diagnostics.GameDirectory, "Uninstall co-op");
             if (target != null && UninstallDialog.ConfirmAndStart(this, target)) Close();
         };
-        var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
-        actions.Controls.AddRange(new Control[] { uninstall, _save });
-        grid.Controls.Add(actions, 1, 4);
+        maintenance.Controls.Add(uninstall);
         var photo = new FrontierPhoto();
         grid.Dock = DockStyle.None;
         // Windows may constrain the form to a smaller desktop than MinimumSize.
@@ -103,7 +90,7 @@ sealed partial class CharacterPicker : Form
         {
             // Reserve the launcher's original minimum usable width for settings.
             int available = ClientSize.Width - 960;
-            int width = Math.Min(available, Math.Min(ClientSize.Width / 4, ClientSize.Height * 42 / 100));
+            int width = Math.Min(available, Math.Min(ClientSize.Width / 4, ClientSize.Height / 3));
             width = Math.Max(FrontierPhoto.MinimumPanelWidth, width);
             int split = ClientSize.Width - width;
             viewport.SetBounds(0, 0, split, ClientSize.Height);
@@ -121,17 +108,19 @@ sealed partial class CharacterPicker : Form
             new SettingsPage(TabTitle(group.Key), group)).ToArray();
 
         _diagnostics = new DiagnosticsPage(SelectGameFolder);
+        _diagnostics.Controls.Add(maintenance);
+        maintenance.SendToBack();
         foreach (var page in new FrontierPage[] { _connection, _registries, _connection.RemotePage, _diagnostics })
             page.HelpText = TabHelp(page.Text);
         foreach (var page in _settings) page.HelpText = TabHelp(page.Text);
         _tabs.AddPage(_connection);
         _tabs.AddPage(_connection.RemotePage);
-        _tabs.AddPage(_diagnostics);
         _tabs.AddPage(_registries);
         // Connection and diagnostics stay in the launcher; character selection is in-game.
         foreach (var page in _settings.Where(s => s.Text == "Visuals")) _tabs.AddPage(page);
         foreach (var page in _settings.Where(s => s.Text == "Network")) _tabs.AddPage(page);
         foreach (var page in _settings.Where(s => s.Text != "Visuals" && s.Text != "Network")) _tabs.AddPage(page);
+        _tabs.AddPage(_diagnostics);
         _tabs.SelectedIndexChanged += async (_, __) =>
         {
             if (_tabs.SelectedTab == _diagnostics) await _diagnostics.RefreshReport();
@@ -144,14 +133,13 @@ sealed partial class CharacterPicker : Form
         string folder = AppDomain.CurrentDomain.BaseDirectory;
         if (File.Exists(Path.Combine(folder, "RDR2.exe")))
         {
-            string path = InstallationDiagnostics.FindActiveIni(folder);
-            if (path != null) OpenSettings(path);
-            else SelectGameFolder(folder);
+            SetGameFolder(folder);
+            if (_iniPath == null) _tabs.SelectedTab = _diagnostics;
         }
         else
         {
             _tabs.SelectedTab = _diagnostics;
-            _status.Text = "Choose the game folder or browse to its installed RDR2Coop.ini.";
+            _status.Text = "Choose the game folder in Diagnostics.";
         }
     }
 
@@ -191,17 +179,6 @@ sealed partial class CharacterPicker : Form
         return true;
     }
 
-    async void Browse()
-    {
-        if (RequireStoppedServer()) return;
-        using (var dialog = new OpenFileDialog { FileName = IniName, Filter = "RDR2 Co-op settings|RDR2Coop.ini", CheckFileExists = true })
-        {
-            if (_iniPath != null) dialog.InitialDirectory = Path.GetDirectoryName(_iniPath);
-            if (dialog.ShowDialog(this) == DialogResult.OK && OpenSettings(dialog.FileName) && _tabs.SelectedTab == _diagnostics)
-                await _diagnostics.RefreshReport();
-        }
-    }
-
     async void SelectGameFolder(string folder)
     {
         if (RequireStoppedServer()) return;
@@ -212,15 +189,18 @@ sealed partial class CharacterPicker : Form
 
     void SetGameFolder(string folder)
     {
-        string path = File.Exists(Path.Combine(folder, "RDR2.exe")) ? InstallationDiagnostics.FindActiveIni(folder) : null;
-        if (path == null || !OpenSettings(path))
+        try
         {
-            _iniPath = null;
-            _location.Clear();
-            SetEditingEnabled(false);
-            _diagnostics.SetTarget(folder);
-            if (path == null) _status.Text = "Choose an installed RDR2Coop.ini to edit settings or review the file checks.";
+            string path = InstallationDiagnostics.EnsureActiveIni(folder);
+            if (OpenSettings(path)) return;
         }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+        {
+            _status.Text = "Could not prepare settings. " + ex.Message;
+        }
+        _iniPath = null;
+        SetEditingEnabled(false);
+        _diagnostics.SetTarget(folder);
     }
 
     void SetEditingEnabled(bool enabled)
@@ -258,7 +238,6 @@ sealed partial class CharacterPicker : Form
             _registries.LoadSettings(ini);
             foreach (var settings in _settings) settings.LoadSettings(ini);
             _iniPath = path;
-            _location.Text = path;
             SetEditingEnabled(true);
             _diagnostics.SetTarget(folder);
             _status.Text = redirected ? "Opened the INI used by the active loader." : "Settings loaded.";
