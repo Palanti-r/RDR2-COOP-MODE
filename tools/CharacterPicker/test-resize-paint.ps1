@@ -169,6 +169,9 @@ try {
         $connection.Enabled = $true
         $direct = $connection.Controls.Find('DirectIpTab', $true)[0]
         $online = $connection.Controls.Find('OnlineTab', $true)[0]
+        $gameTest = $connection.Controls.Find('TestConnection', $true)[0]
+        $voiceTest = $connection.Controls.Find('TestVoice', $true)[0]
+        if (!$gameTest.Visible -or !$voiceTest.Visible) { throw 'Missing Direct IP test buttons' }
         $address = $connection.GetType().GetField('_guestServer', $fields).GetValue($connection)
         $globe = $picker.Controls.Find('LanguagePicker', $true)[0]
         if (!$globe.Visible -or !$globe.Image -or $globe.Parent -ne $tabs.LanguageSlot -or
@@ -189,6 +192,7 @@ try {
         if ($keyMethod.Invoke($null, @(([string]('A' * 22)), 'TEST')) -ne '1I4D1qDYEMeHtNNRfqUCRg') { throw 'Room password derivation failed' }
         $online.PerformClick()
         if (!$online.Active -or !$connection.Online.Visible -or $address.Visible) { throw 'Online page did not open' }
+        if (!$gameTest.Visible -or !$voiceTest.Visible) { throw 'Missing Online Co-op test buttons' }
         Assert-SelectedTabColor $online
         $connection.PeerStatus('Connected', 'WebRTC DIRECT', $false)
         $connection.PeerStatus('Failed', 'Mumble ERR', $true)
@@ -253,7 +257,6 @@ try {
         $address.Text = $savedAddress
         $connection.Enabled = $wasEnabled
         $mode = $connection.GetType().GetField('_mode', $fields).GetValue($connection)
-        $checks = $pickerType.GetField('_checks', $fields).GetValue($picker)
         $vps = $connection.RemotePage
         $remote = $connection.GetType().GetField('_remote', $fields).GetValue($connection)
         $local = $connection.GetType().GetField('_localGroup', $fields).GetValue($connection)
@@ -312,10 +315,13 @@ try {
                     $tabs.Parent.Width -lt 960) {
                     throw "Invalid photo on $($page.Text), requested $width client $($picker.ClientSize) photo $($photo.Bounds) grid $($tabs.Parent.Bounds) QR $side"
                 }
-                if (!$checks.Visible -or $checks.Controls.Count -ne 2) { throw "Connection tests missing on $($page.Text)" }
-                foreach ($button in $checks.Controls) {
-                    if (!$button.Visible -or $button.Right -gt $checks.Width -or $button.Bottom -gt $checks.Height) { throw "Clipped test button on $($page.Text)" }
+                $isConnection = $page -eq $connection
+                foreach ($button in @($gameTest, $voiceTest)) {
+                    if ($button.Visible -ne $isConnection) { throw "Unexpected test button visibility on $($page.Text)" }
+                    if ($isConnection -and ($button.Width -le 0 -or $button.Height -le 0 -or
+                        !$button.Parent.ClientRectangle.Contains($button.Bounds))) { throw "Clipped test button $($button.Name)" }
                 }
+                if ($isConnection -and $gameTest.Bounds.IntersectsWith($voiceTest.Bounds)) { throw 'Overlapping test buttons' }
                 if (!$page.Visible -or !$help.Visible -or !$help.Text.Trim() -or $help.Text -ne $page.HelpText) {
                     throw "Missing or stale help on $($page.Text)"
                 }

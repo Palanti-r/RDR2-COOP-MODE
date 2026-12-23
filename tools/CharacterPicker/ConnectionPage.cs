@@ -24,7 +24,6 @@ sealed partial class ConnectionPage : FrontierPage
     readonly Action<bool> select;
     public OnlinePage Online { get; }
     public event EventHandler OnlineChanged;
-    public ServerButtons Checks => new ServerButtons(_test, _voiceTest);
     public bool Hosting => _mode.SelectedIndex >= 1;
     public event EventHandler RoleChanged;
 
@@ -62,11 +61,12 @@ sealed partial class ConnectionPage : FrontierPage
         scroll.Controls.Add(fields);
         var direct = new FrontierButton { Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
         var online = new FrontierButton { Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var body = new Panel { Dock = DockStyle.Fill };
         Online = new OnlinePage(this) { Visible = false };
@@ -77,7 +77,14 @@ sealed partial class ConnectionPage : FrontierPage
         var strip = StatusStrip();
         layout.Controls.Add(strip, 0, 1);
         layout.SetColumnSpan(strip, 2);
-        layout.Controls.Add(body, 0, 2);
+        // Keep each test under its status indicator, outside both scrolling views.
+        _test.Name = "TestConnection";
+        _voiceTest.Name = "TestVoice";
+        _test.AutoSize = _voiceTest.AutoSize = false;
+        _test.Dock = _voiceTest.Dock = DockStyle.Fill;
+        layout.Controls.Add(_test, 0, 2);
+        layout.Controls.Add(_voiceTest, 1, 2);
+        layout.Controls.Add(body, 0, 3);
         layout.SetColumnSpan(body, 2);
         Controls.Add(layout);
         select = useOnline =>
