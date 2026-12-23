@@ -122,21 +122,136 @@ sealed class FrontierToggle : CheckBox
 {
     public FrontierToggle()
     {
-        SetStyle(FrontierTheme.RoundedPaintStyles, true);
-        Padding = new Padding(28, 3, 0, 3);
-        MinimumSize = new Size(0, 30);
+        SetStyle(FrontierTheme.RoundedPaintStyles | ControlStyles.Opaque, true);
+        UseVisualStyleBackColor = false;
     }
+
+    int Px(int units) => (int)Math.Round(units * DeviceDpi / 96.0);
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        Size caption = TextRenderer.MeasureText(Text, Font, new Size(int.MaxValue, int.MaxValue),
+            TextFormatFlags.SingleLine);
+        return new Size(Px(52) + caption.Width, Math.Max(Px(30), caption.Height + Px(6)));
+    }
+
+    // The native checkbox only invalidates a small glyph. Our thumb travels
+    // across a wider track, so explicitly invalidate both ends and the caption.
+    protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+    protected override void OnCheckedChanged(EventArgs e) { base.OnCheckedChanged(e); Invalidate(); }
+    protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        int y = (Height - 22) / 2;
-        FrontierTheme.FillRounded(e.Graphics, new Rectangle(0, y, 40, 22), 11,
+        var g = e.Graphics;
+        g.Clear(BackColor);
+        int h = Px(22), w = Px(40), inset = Px(3), size = h - 2 * inset;
+        int y = (Height - h) / 2;
+        FrontierTheme.FillRounded(g, new Rectangle(1, y, w, h), h / 2f,
             !Enabled ? FrontierTheme.Leather : Checked ? FrontierTheme.Red : Color.FromArgb(110, 82, 65));
         var color = Enabled ? FrontierTheme.Cream : FrontierTheme.Muted;
-        FrontierTheme.FillRounded(e.Graphics, new Rectangle(Checked ? 21 : 3, y + 3, 16, 16), 8, color);
-        TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(48, 0, Math.Max(0, Width - 48), Height),
-            color, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, ClientRectangle, color, BackColor);
+        var old = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var brush = new SolidBrush(color))
+            g.FillEllipse(brush, 1 + (Checked ? w - size - inset : inset), y + inset, size, size);
+        g.SmoothingMode = old;
+        int left = Px(48);
+        if (Width <= left) return;
+        var caption = new Rectangle(left, 0, Width - left, Height);
+        TextRenderer.DrawText(g, Text, Font, caption, color,
+            TextFormatFlags.PreserveGraphicsClipping | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, caption, color, BackColor);
+    }
+}
+
+// Draw on a 24-unit canvas. The stable page key is independent of translated captions.
+static class FrontierIcon
+{
+    public static void Draw(Graphics g, string key, Rectangle bounds, Color color)
+    {
+        var state = g.Save();
+        try
+        {
+            g.TranslateTransform(bounds.Left, bounds.Top);
+            g.ScaleTransform(bounds.Width / 24f, bounds.Height / 24f);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var ink = new Pen(color, 1.65f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var solid = new SolidBrush(color))
+            {
+                void Stroke(params int[] xy)
+                {
+                    var points = new Point[xy.Length / 2];
+                    for (int i = 0; i < points.Length; i++) points[i] = new Point(xy[2*i], xy[2*i+1]);
+                    g.DrawLines(ink, points);
+                }
+                void Dot(int x, int y) => g.FillEllipse(solid, x - 1.3f, y - 1.3f, 2.6f, 2.6f);
+                switch (key)
+                {
+                    case "Connection": // Horseshoe
+                        g.DrawArc(ink, 2, 1, 20, 21, -32, 244);
+                        g.DrawArc(ink, 7, 5, 10, 12, -38, 256);
+                        Stroke(3,6, 3,3, 9,3, 8,7);
+                        Stroke(21,6, 21,3, 15,3, 16,7);
+                        Dot(5,11); Dot(19,11); Dot(7,16); Dot(17,16);
+                        break;
+                    case "VPS server": // Water tower
+                        Stroke(3,7, 12,2, 21,7, 3,7);
+                        Stroke(5,7, 6,14, 18,14, 19,7);
+                        Stroke(5,10, 19,10);
+                        Stroke(6,14, 4,22); Stroke(18,14, 20,22);
+                        Stroke(6,14, 19,21); Stroke(18,14, 5,21);
+                        break;
+                    case "Room registries": // Trail sign
+                        Stroke(11,3, 11,2, 14,2, 14,4);
+                        Stroke(4,4, 18,4, 22,7, 18,10, 4,10, 4,4);
+                        Stroke(20,12, 6,12, 2,15, 6,18, 20,18, 20,12);
+                        Stroke(11,18, 11,22, 14,22, 14,18);
+                        Dot(13,7); Dot(13,15);
+                        break;
+                    case "Visuals": // Field glasses
+                        g.DrawEllipse(ink, 2,12,8,8); g.DrawEllipse(ink, 14,12,8,8);
+                        Stroke(2,15, 6,5, 10,5, 10,16);
+                        Stroke(22,15, 18,5, 14,5, 14,16);
+                        Stroke(10,9, 14,9); Stroke(10,13, 14,13);
+                        break;
+                    case "Network": // Telegraph poles
+                        Stroke(5,22, 5,2); Stroke(2,5, 9,5); Stroke(2,9, 9,9);
+                        Stroke(19,21, 19,7); Stroke(16,9, 22,9);
+                        g.DrawBezier(ink, 5,5, 9,12, 13,12, 19,9);
+                        g.DrawBezier(ink, 5,9, 9,16, 13,16, 19,12);
+                        break;
+                    case "Key bindings": // Ward key
+                        g.DrawEllipse(ink, 2,2,10,10); Dot(6,6);
+                        Stroke(11,11, 21,21, 22,18, 19,15, 17,17);
+                        Stroke(14,14, 16,12);
+                        break;
+                    case "Gameplay": // Sheriff's star
+                        Stroke(12,2, 15,7, 22,7, 18,12, 22,17, 15,17, 12,22, 9,17, 2,17,
+                            6,12, 2,7, 9,7, 12,2);
+                        g.DrawEllipse(ink, 9,9,6,6);
+                        break;
+                    case "Games": // Pair of playing cards
+                        Stroke(6,19, 2,6, 10,3, 11,6);
+                        Stroke(9,6, 21,6, 21,21, 9,21, 9,6);
+                        g.FillPolygon(solid, new[] { new Point(15,9), new Point(18,13), new Point(15,18), new Point(12,13) });
+                        break;
+                    case "Diagnostics": // Pocket watch
+                        g.DrawEllipse(ink, 3,5,18,17);
+                        Stroke(10,5, 9,2, 15,2, 14,5);
+                        Stroke(12,9, 12,14, 16,16); Dot(12,14);
+                        break;
+                    default: // Saddlebag
+                        Stroke(3,7, 21,7, 21,20, 3,20, 3,7);
+                        Stroke(8,7, 9,4, 15,4, 16,7);
+                        Stroke(3,10, 10,14, 14,14, 21,10);
+                        g.DrawRectangle(ink, 10,12,4,5);
+                        break;
+                }
+            }
+        }
+        finally { g.Restore(state); }
     }
 }
 
@@ -145,8 +260,7 @@ sealed class FrontierToggle : CheckBox
 sealed class FrontierButton : Button
 {
     public bool Accent { get; set; }
-    public bool Underline { get; set; }
-    public string Glyph { get; set; }
+    public string IconKey { get; set; }
     public bool NavigationItem { get; set; }
     public bool Active { get; set; }
     bool _hover, _pressed, _marqueeDisposed;
@@ -173,7 +287,7 @@ sealed class FrontierButton : Button
     }
     public FrontierButton()
     {
-        SetStyle(FrontierTheme.RoundedPaintStyles, true);
+        SetStyle(FrontierTheme.RoundedPaintStyles | ControlStyles.Opaque, true);
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         UseVisualStyleBackColor = false;
@@ -186,31 +300,22 @@ sealed class FrontierButton : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
-        Color fill = !Enabled ? FrontierTheme.Leather : Accent || Active ? FrontierTheme.Red
+        Color fill = Active ? FrontierTheme.Red : !Enabled ? FrontierTheme.Leather : Accent ? FrontierTheme.Red
             : NavigationItem ? (_hover ? FrontierTheme.Leather : FrontierTheme.Ink) : FrontierTheme.Leather;
         if (_pressed && Enabled) fill = ControlPaint.Dark(fill);
-        if (Underline)
-        {
-            fill = _hover ? FrontierTheme.Surface : BackColor;
-            e.Graphics.Clear(fill);
-            if (Active)
-                using (var brush = new SolidBrush(FrontierTheme.AccentText))
-                    e.Graphics.FillRectangle(brush, 0, Height - 3, Width, 3);
-        }
-        else FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 9, fill);
+        FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 9, fill);
         var bounds = Rectangle.Inflate(ClientRectangle, -13, -3);
         string label = Text;
-        if (NavigationItem && Glyph != null)
+        if (NavigationItem && IconKey != null)
         {
-            using (var icons = new Font("Segoe MDL2 Assets", 13f))
-                TextRenderer.DrawText(e.Graphics, Glyph, icons, new Rectangle(8, 0, 30, Height),
-                    Active ? FrontierTheme.Cream : FrontierTheme.Muted,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
-            bounds.X += 31;
-            bounds.Width -= 31;
+            int side = Math.Min(Height - 4, (int)Math.Round(24 * DeviceDpi / 96.0));
+            if (side > 0) FrontierIcon.Draw(e.Graphics, IconKey, new Rectangle(10, (Height - side) / 2, side, side),
+                Active ? FrontierTheme.Cream : FrontierTheme.AccentText);
+            bounds.X += side + 7;
+            bounds.Width -= side + 7;
         }
         Color color = Enabled ? FrontierTheme.Cream : Color.FromArgb(180, 164, 145);
-        const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+        const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.PreserveGraphicsClipping;
         int textWidth = TextRenderer.MeasureText(e.Graphics, label, Font,
             new Size(int.MaxValue, int.MaxValue), flags).Width;
         if (bounds.Width > 0 && bounds.Height > 0 && textWidth > bounds.Width && _hover && Visible && !IsDisposed && !Disposing)
@@ -344,23 +449,6 @@ sealed class FrontierPages : UserControl
     }
     bool settingsStarted;
 
-    static string IconFor(string name)
-    {
-        switch (name)
-        {
-            case "Connection": return "\uE701";
-            case "VPS server": return "\uE968";
-            case "Room registries": return "\uE8FD";
-            case "Visuals": return "\uE7B3";
-            case "Network": return "\uE774";
-            case "Key bindings": return "\uE765";
-            case "Gameplay": return "\uE734";
-            case "Games": return "\uE7FC";
-            case "Diagnostics": return "\uE9D9";
-            default: return "\uE713";
-        }
-    }
-
     public void AddPage(FrontierPage page, string label = null)
     {
         if (_buttons.ContainsKey(page)) return;
@@ -372,7 +460,7 @@ sealed class FrontierPages : UserControl
                 Name = "MenuSection", Font = new Font("Segoe UI", 9f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft });
         var button = new FrontierButton
         {
-            NavigationItem = true, Glyph = IconFor(page.Text), Text = label ?? page.Text, Font = FrontierTheme.Navigation,
+            NavigationItem = true, IconKey = page.Text, Text = label ?? page.Text, Font = FrontierTheme.Navigation,
             AccessibleName = label ?? page.Text, Width = 184, Height = 44, Margin = new Padding(0, 2, 0, 6)
         };
         button.TextChanged += (_, __) => { if (_selected == page) _title.Text = button.Text; };

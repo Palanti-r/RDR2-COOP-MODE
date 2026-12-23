@@ -60,8 +60,8 @@ sealed partial class ConnectionPage : FrontierPage
         _test.Click += async (_, __) => await TestConnection();
         AddVoice(fields);
         scroll.Controls.Add(fields);
-        var direct = new FrontierButton { Underline = true, Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
-        var online = new FrontierButton { Underline = true, Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
+        var direct = new FrontierButton { Name = "DirectIpTab", Text = "Direct IP", Active = true, Dock = DockStyle.Fill };
+        var online = new FrontierButton { Name = "OnlineTab", Text = "Online Co-op", Dock = DockStyle.Fill };
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
