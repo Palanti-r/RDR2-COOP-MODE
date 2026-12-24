@@ -67,7 +67,7 @@ namespace RDR2Coop.Mod
         const float TrainFixDistance = 40f;
         readonly Dictionary<ushort, MirrorTrain> _trains = new Dictionary<ushort, MirrorTrain>();
         readonly List<int> _oldTrains = new List<int>();   // copies DELETE_MISSION_TRAIN didn't remove at once (one just made): tried again
-        bool _trainsOff;
+        readonly GuestCrowd _crowd = new GuestCrowd();
 
         const float ClearRadius = 200f;
         const float VehicleSnapDistance = 15f;
@@ -81,8 +81,7 @@ namespace RDR2Coop.Mod
         readonly HashSet<uint> _missingModels = new HashSet<uint>();   // not in this game's files: never tried again
         readonly RetryBook _retry = new RetryBook();                     // refused or slow for now: tried again after a wait
         readonly Dictionary<uint, long> _loadingSince = new Dictionary<uint, long>();
-        long _lastClearMs;
-        readonly WorldPopulation _population = new WorldPopulation();
+        long _lastClearMs = -1000;
         readonly HashSet<int> _hidden = new HashSet<int>();
         readonly HashSet<ushort> _taken = new HashSet<ushort>();   // copy horses we got on: ours now, never copied again
         readonly HashSet<int> _horseLogged = new HashSet<int>();   // breeds already logged by the guest clear   // our own script-made people (camp, side quests), hidden while we show the owner's world
@@ -94,18 +93,11 @@ namespace RDR2Coop.Mod
 
         public void Push(WorldSnapshot w, long at) => _buffer.Push(w, at);
         public long NewestMs => _buffer.NewestMs;
-        public bool PopulationReady => _population.Ready;
 
         // owner: the game whose area we show; puppets: every other player here.
         ServerLink _link;
         byte _ownerId;
 
-        /// <summary>Bubbles ([Gameplay] Bubbles, src/Net/Bubbles.cs): one of these per linked player, next to our own
-        /// world; nothing of ours is suppressed, cleared or hidden here then (the crowd rule in CoopScript decides).</summary>
-        public static bool Bubbles;
-
-        /// <summary>Everything this mirror made (copies, their vehicles, stand-in drivers, trains): our own world never
-        /// sends these on (bubbles).</summary>
         public IEnumerable<int> MadeHandles() =>
             _mirrors.Values.Select(m => m.Ped).Concat(_vehicles.Values.SelectMany(v => new[] { v.Veh, v.StandIn })).Concat(_trains.Values.Select(t => t.Train)).Where(h => h != 0);
 
@@ -116,6 +108,8 @@ namespace RDR2Coop.Mod
             _myId = link.MyId;
 
             // Vehicles before people, so passengers have somewhere to sit.
+            // A silent host is still the host. Expire copies without enabling local spawns.
+            _buffer.ExpireStale(now);
             var states = _buffer.Sample(now);
             _lastStates = states;
             var drivenByCopy = new HashSet<ushort>(states.Where(e => e.VehicleId != 0 && e.Seat == -1 && !e.Dead).Select(e => e.VehicleId));
@@ -129,7 +123,6 @@ namespace RDR2Coop.Mod
             LogStats(now);
 
             // Trains: none of our own while we show someone else's area.
-            if (!_trainsOff && !Bubbles) { VEHICLE.SET_RANDOM_TRAINS(false); VEHICLE.DELETE_ALL_TRAINS(); _trainsOff = true; }
             foreach (int old in _oldTrains.ToList()) { int h = old; if (Peds.Exists(h)) DeleteTrain(ref h); if (!Peds.Exists(old)) _oldTrains.Remove(old); }
             var tseen = new HashSet<ushort>();
             foreach (var t in _buffer.LatestTrains())
@@ -792,22 +785,10 @@ namespace RDR2Coop.Mod
 
         void UpdatePopulation(IEnumerable<Puppet> puppets, Vector3 myPosition, long now)
         {
-            bool wasReady = _population.Ready;
-            _population.Observe(_mirrors.Values.Any(m => Peds.IsRenderable(m.Ped)
-                && Peds.Position(m.Ped).DistanceTo(myPosition) <= ClearRadius), now);
-            if (Bubbles) return;
-            if (!_population.Ready)
-            {
-                ShowHidden();
-                if (wasReady) CoopScript.Log("shared world copies unavailable, restoring local people and horses");
-                return;
-            }
-
-            if (!wasReady) CoopScript.Log("shared world copies ready, replacing the local population");
-            SuppressAmbient();
-            if (now - _lastClearMs <= 1000) return;
+            _crowd.Tick(myPosition, now);
+            if (now - _lastClearMs < 500) return;
             _lastClearMs = now;
-            ClearLocalPeds(puppets);
+            ClearLocalPeds(puppets, now);
         }
 
         internal static void SuppressAmbient()
@@ -815,6 +796,7 @@ namespace RDR2Coop.Mod
             PED._SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME(0f);
             PED.SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(0f);
             PED._SET_AMBIENT_ANIMAL_DENSITY_MULTIPLIER_THIS_FRAME(0f);
+            PED._SET_SCENARIO_ANIMAL_DENSITY_MULTIPLIER_THIS_FRAME(0f);
             VEHICLE.SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0f);
             VEHICLE.SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0f);
             VEHICLE.SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0f);
@@ -824,11 +806,12 @@ namespace RDR2Coop.Mod
         // kept. People our own scripts made (mission entities: the camp's gang, a side quest's stranger) are hidden
         // rather than deleted, since their scripts expect them, and come back when we stop showing the owner's world
         // (Clear): the owner's game sends its own copies of them, so keeping ours doubled everyone (bug #4: "when he
-        // joins at the camp he sees double NPCs"). [Gameplay] OwnMissionsAsGuest=Yes keeps them as before.
-        void ClearLocalPeds(IEnumerable<Puppet> puppets)
+        // joins at the camp he sees double NPCs").
+        void ClearLocalPeds(IEnumerable<Puppet> puppets, long now)
         {
             var me = Game.Player.Character;
-            var keep = new HashSet<int>(_mirrors.Values.Select(m => m.Ped)) { me.Handle };
+            var keep = new HashSet<int>(MadeHandles()) { me.Handle };
+            foreach (var train in _trains.Values) keep.UnionWith(train.Cars);
             foreach (var p in puppets) { keep.Add(p.Handle); keep.Add(p.HorseHandle); }
             if (me.IsOnMount && me.CurrentMount != null) keep.Add(me.CurrentMount.Handle);
             var horse = Game.Player.ActiveHorse;
@@ -839,6 +822,7 @@ namespace RDR2Coop.Mod
             keep.Add(PED._GET_LAST_MOUNT(me.Handle));
 
             var mePos = me.Position;
+            _crowd.RetireTrains(keep, new[] { CoopScript.ToNet(mePos) }, now);
             int orphans = 0, hid = 0, removedHostile = 0;
             foreach (int h in EntityScan.Peds(new[] { mePos }, ClearRadius))
             {
@@ -866,7 +850,8 @@ namespace RDR2Coop.Mod
                     if (Peds.Position(h).DistanceTo(mePos) > ClearRadius) continue;
                     if (ENTITY.IS_ENTITY_A_MISSION_ENTITY(h))
                     {
-                        if (Sync.OwnMissionsAsGuest) continue;
+                        // Never delete actors from a mission that was already running at join.
+                        if (MissionProbe.StoryMission || MissionProbe.InMissionScene) continue;
                         // Removed, not hidden: one of ours that fights us or dislikes/hates us (hidden people still shoot and
                         // grab: a hideout's Del Lobos pinned a guest, robbers and ambushers (dislike, 4) the author, invisible,
                         // 31 Oct). The rest stay hidden: removing a horse race's 12 riders made its script put them straight back
@@ -897,7 +882,8 @@ namespace RDR2Coop.Mod
             var keepVehicles = new HashSet<int>(_vehicles.Values.Select(v => v.Veh)) { Peds.VehicleOf(me.Handle) };
             foreach (int h in EntityScan.Vehicles(new[] { mePos }, ClearRadius))
             {
-                if (keepVehicles.Contains(h) || !Peds.Exists(h) || ENTITY.IS_ENTITY_A_MISSION_ENTITY(h)) continue;
+                if (keepVehicles.Contains(h) || keep.Contains(h) || !Peds.Exists(h) || ENTITY.IS_ENTITY_A_MISSION_ENTITY(h)) continue;
+                if (VEHICLE.IS_THIS_MODEL_A_TRAIN(ENTITY.GET_ENTITY_MODEL(h))) continue;
                 if (Peds.Position(h).DistanceTo(mePos) > ClearRadius) continue;
                 ENTITY.SET_ENTITY_AS_MISSION_ENTITY(h, true, true);
                 Peds.Delete(h);
@@ -989,7 +975,8 @@ namespace RDR2Coop.Mod
 
         public void Clear()
         {
-            _population.Clear();
+            _crowd.Clear();
+            _lastClearMs = -1000;
             ShowHidden();
             _taken.Clear();
             _looks.Clear();
@@ -999,7 +986,6 @@ namespace RDR2Coop.Mod
             foreach (int old in _oldTrains) { int h = old; if (Peds.Exists(h)) DeleteTrain(ref h); }
             _oldTrains.Clear();
             _lastStates = new List<EntityState>();
-            if (_trainsOff) { VEHICLE.SET_RANDOM_TRAINS(true); _trainsOff = false; }
             _buffer.Clear();
         }
 
