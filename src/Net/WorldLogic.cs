@@ -113,6 +113,11 @@ namespace RDR2Coop.Net
 
         public void Clear() => _buffer.Clear();
 
+        public void ExpireStale(long now)
+        {
+            if (_buffer.Count != 0 && now - NewestMs > 3000) Clear();
+        }
+
         /// <summary>When the newest snapshot arrived (long.MinValue / 2 before any).</summary>
         public long NewestMs => _buffer.Count == 0 ? long.MinValue / 2 : _buffer[_buffer.Count - 1].ArrivedMs;
 
@@ -214,28 +219,6 @@ namespace RDR2Coop.Net
                 result.Add(s);
             }
             return result;
-        }
-    }
-
-    // Keep the local population until a nearby copy can render. A short gap
-    // while its appearance streams should not switch the local population on and off.
-    public sealed class WorldPopulation
-    {
-        public const int LossGraceMs = 1000;
-        long _lastRenderableMs = -1;
-
-        public bool Ready { get; private set; }
-
-        public void Observe(bool renderableCopy, long now)
-        {
-            if (renderableCopy) _lastRenderableMs = now;
-            Ready = _lastRenderableMs >= 0 && now - _lastRenderableMs < LossGraceMs;
-        }
-
-        public void Clear()
-        {
-            _lastRenderableMs = -1;
-            Ready = false;
         }
     }
 

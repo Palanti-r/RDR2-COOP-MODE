@@ -4,8 +4,7 @@
 // mission on top of it (two sets of NPCs, bug #4). While we're a guest, the start point of
 // every entry in the story scripts' mission table is moved far below the map, so the game's
 // mission launcher never finds the player at one; the real points come back when we host
-// again, leave the server, or the mod is reloaded. [Gameplay] OwnMissionsAsGuest=Yes keeps
-// a guest's own missions. The table is the one MissionMarkers reads (checked against this
+// again, leave the server, or the mod is reloaded. The table is the one MissionMarkers reads (checked against this
 // game build by MissionProbe); nothing else in it is touched.
 using System.Collections.Generic;
 using RDR2;
@@ -16,7 +15,7 @@ namespace RDR2Coop.Mod
     sealed class MissionBlock
     {
         const float Away = -9000f;      // z well under the map
-        const int RescanMs = 2000;      // the scripts rewrite an entry when a mission becomes available
+        const int RescanMs = 250;      // the scripts rewrite an entry when a mission becomes available
 
         readonly Dictionary<int, (float x, float y, float z)> _saved = new Dictionary<int, (float, float, float)>();
         bool _on, _warned;

@@ -278,7 +278,7 @@ namespace RDR2Coop.Net
 
         public void SendWorld(WorldSnapshot w)
         {
-            if (State != LinkState.Connected) return;
+            if (State != LinkState.Connected || !IAmHost) return;
             foreach (var packet in Protocol.World(w)) Send(packet);
         }
 
@@ -389,6 +389,7 @@ namespace RDR2Coop.Net
                     foreach (var gone in Roster.Where(o => !p.Roster.Exists(n => n.Id == o.Id))) _assembler.Forget(gone.Id);
                     Roster = p.Roster;
                     var host = p.Roster.Find(e => e.Role == PlayerRole.Host);
+                    if (HostId != host.Id) _assembler.Clear();
                     HostId = host.Id;
                     RosterChanged?.Invoke();
                     return;
@@ -396,7 +397,7 @@ namespace RDR2Coop.Net
 
             if (State != LinkState.Connected || p.From == 0 || p.From == MyId) return;
             if (p.Type == PacketType.State) StateReceived?.Invoke(p.From, p.State, arrivedMs);
-            else if (p.Type == PacketType.World && _assembler.Add(p.From, p.World, out var whole)) WorldReceived?.Invoke(p.From, whole, arrivedMs);
+            else if (p.Type == PacketType.World && p.From == HostId && _assembler.Add(p.From, p.World, out var whole)) WorldReceived?.Invoke(p.From, whole, arrivedMs);
             else if (p.Type == PacketType.Hit && FirstTime(p.From, p.Hit.Seq) && (FriendlyFire || p.Hit.EntityId != 0)) HitReceived?.Invoke(p.From, p.Hit);
             else if (p.Type == PacketType.Party) PartyReceived?.Invoke(p.From, p.Party);
             else if (p.Type == PacketType.Appearance) AppearanceReceived?.Invoke(p.From, p.Appearance);

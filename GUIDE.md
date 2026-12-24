@@ -228,6 +228,23 @@ adjust [password cooldowns](server/README-SERVER.md#password-cooldowns).
 
 ## Gameplay guide
 
+### Shared missions and encounters
+
+Use the same build on every PC. Join from free roam after Chapter 1. The host
+starts missions and triggers encounters. Guests receive the host's streamed
+NPCs and vehicles, mission markers and objective updates. Join the mission party
+for supported cutscenes. Guest attacks on shared NPCs go back to the host.
+
+Stay near the host. Distant areas can be empty, including while the host is
+loading. Guests no longer start a second population when the host pauses or
+rides away. Old Bubbles and OwnMissionsAsGuest settings are ignored.
+Leaving the session restores local spawning and blocked mission start points.
+
+The game still runs its own scripts. A mission already running in a guest save
+is not cancelled. Scripted events outside the mission table and ambient
+scenario system can still trigger, and individual dialogue and prompts may
+differ. If you see duplicate quest actors, leave and load a free-roam save.
+
 ### Voice, revive and relayed player damage
 
 In **RDR2-COOP.exe → Connection → Voice chat**, leave **Use game server for voice**

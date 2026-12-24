@@ -111,7 +111,7 @@ static partial class NetTests
         Run("selector: hostiles win ties, far dead bodies dropped", SelectorPriorities);
         Run("world buffer blends positions per entity", WorldBufferBlends);
         Run("world buffer drops entities gone from the newest snapshot", WorldBufferDrops);
-        Run("world population stays local until a copy can render and returns after a sustained loss", WorldPopulationRules);
+        Run("host world expires stale copies and accepts empty and resumed snapshots", WorldPopulationRules);
         Run("shot counter: new shots across wrap, capped burst", ShotCounter);
         Run("aim: a point along the camera, re-aim only when it moves", AimPoints);
         Run("mounted aim: renewal, expiry, seat transitions and movement ownership", MountedAimRules);
@@ -3156,23 +3156,19 @@ static partial class NetTests
 
     static void WorldPopulationRules()
     {
-        var population = new WorldPopulation();
-        population.Observe(false, 10000);
-        Check(!population.Ready, "empty snapshots or unrenderable copies leave the local population visible");
-        population.Observe(true, 11000);
-        Check(population.Ready, "a renderable copy can take over");
-
-        long loss = 11000 + WorldPopulation.LossGraceMs;
-        population.Observe(false, loss - 1);
-        Check(population.Ready, "brief appearance streaming keeps the shared population");
-        population.Observe(false, loss);
-        Check(!population.Ready, "sustained loss restores the local population");
-
-        population.Observe(true, loss + 1);
-        Check(population.Ready, "a replacement population can return");
-        population.Clear();
-        population.Observe(false, loss + 2);
-        Check(!population.Ready, "a new area owner needs a renderable copy of its own");
+        var world = new WorldBuffer(0);
+        world.ExpireStale(100);
+        Check(world.Sample(100).Count == 0, "waiting for host starts empty");
+        var entities = new List<EntityState> { Ent(1, 10) };
+        world.Push(new WorldSnapshot { Seq = 1, Entities = entities }, 1000);
+        world.ExpireStale(4000);
+        Check(world.Sample(4000).Count == 1, "short host pause retains copies");
+        world.ExpireStale(4001);
+        Check(world.Sample(4001).Count == 0, "expired stream removes old copies");
+        Check(world.Push(new WorldSnapshot { Seq = 2, Entities = entities }, 5000) &&
+            world.Sample(5000).Count == 1, "host resumes");
+        world.Push(new WorldSnapshot { Seq = 3, Entities = new List<EntityState>() }, 5100);
+        Check(world.Sample(5100).Count == 0, "empty host snapshot is authoritative");
     }
 
     static void ShotCounter()
@@ -4257,8 +4253,10 @@ static partial class NetTests
 
     static void ServerRouting(int port)
     {
-        var a = Link(port, "Host"); var b = Link(port, "G1"); var c = Link(port, "G2");
-        Check(PumpUntil(() => a.Roster.Count == 3 && b.State == LinkState.Connected && c.State == LinkState.Connected, a, b, c), "all in");
+        var a = Link(port, "Host");
+        Check(PumpUntil(() => a.IAmHost, a), "host elected before guests");
+        var b = Link(port, "G1"); var c = Link(port, "G2");
+        Check(PumpUntil(() => a.Roster.Count == 3 && b.HostId == a.MyId && c.HostId == a.MyId, a, b, c), "all in");
         var states = new System.Collections.Generic.List<(string, byte)>();
         var worlds = new System.Collections.Generic.List<(string, byte)>();
         var hits = new System.Collections.Generic.List<(string, byte, Hit)>();
@@ -4271,15 +4269,16 @@ static partial class NetTests
         b.SendState(At(1, 5));
         var big = new System.Collections.Generic.List<EntityState>();
         for (ushort i = 1; i <= 48; i++) big.Add(Ent(i, i));
-        c.SendWorld(new WorldSnapshot { Seq = 1, Entities = big });   // two packets through the real server
-        b.SendHit(c.MyId, 1, 40, 0);         // b shoots an NPC that c's game runs
+        c.SendWorld(new WorldSnapshot { Seq = 1, Entities = big }); // guest world must not reach anyone
+        a.SendWorld(new WorldSnapshot { Seq = 2, Entities = big }); // multipart host world
+        b.SendHit(a.MyId, 1, 40, 0);         // guest shoots a host NPC
         a.SendHit(b.MyId, 0, 10, 0);         // an NPC in a's world hits b
         Check(PumpUntil(() => states.Count >= 2 && worlds.Count >= 2 && hits.Count >= 2, a, b, c), "delivered");
         Thread.Sleep(100); foreach (var l in new[] { a, b, c }) l.Poll(Clock.ElapsedMilliseconds);
         Check(states.Count == 2 && states.TrueForAll(x => x.Item2 == b.MyId && x.Item1 != "b"), "state to the two others, from b");
-        Check(worlds.Count == 2 && worlds.TrueForAll(x => x.Item2 == c.MyId && x.Item1 != "c"), "whole world from c to the others: " + worlds.Count);
+        Check(worlds.Count == 2 && worlds.TrueForAll(x => x.Item2 == a.MyId && x.Item1 != "a"), "only the host world reached both guests: " + worlds.Count);
         Check(hits.Count == 2, "each hit once although sent twice: " + hits.Count);
-        Check(hits.Exists(x => x.Item1 == "c" && x.Item2 == b.MyId && x.Item3.EntityId == 1), "b's hit reached c");
+        Check(hits.Exists(x => x.Item1 == "a" && x.Item2 == b.MyId && x.Item3.EntityId == 1), "guest hit reached the host");
         Check(hits.Exists(x => x.Item1 == "b" && x.Item2 == a.MyId && x.Item3.Damage == 10), "a's hit reached b");
         Bye(a, b, c);
     }

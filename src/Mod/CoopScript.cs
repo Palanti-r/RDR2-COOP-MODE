@@ -1,8 +1,7 @@
 // Story-mode co-op for up to 4 players through a relay server (server/relay.py,
 // or the one built into this mod: BuiltInServer).
-// Every game runs the area around its own player; when players are close, one
-// game runs the shared area (the host's if the host is there, so its story and
-// enRage world are the one you share) and the others show copies of its NPCs.
+// Only the elected host runs the shared world. Guest distance, activities and
+// temporary gaps in the host stream must never create a second NPC authority.
 // Each player sees the others as puppets; hits go to the game that owns the NPC
 // or, for NPC hits on a player, to that player.
 using System;
@@ -50,7 +49,6 @@ namespace RDR2Coop.Mod
             public int AppliedMountHorse;
         }
 
-        const int StaleWorldMs = 3000;    // bubbles: a linked game's world older than this is dropped
         const float PuppetRange = 400f;   // further than this: no puppet (the area isn't loaded)
         const ushort MountLookId = 0;     // EntityLook id meaning "the sender's own horse" (NPC ids start at 1)
 
@@ -80,12 +78,6 @@ namespace RDR2Coop.Mod
         bool _upnpOn, _public;
         OwnedWorld _owned;
         MirrorWorld _mirror;
-        // Bubbles ([Gameplay] Bubbles, src/Net/Bubbles.cs): one mirror per linked player, our own world always on.
-        readonly Dictionary<byte, MirrorWorld> _bubbleMirrors = new Dictionary<byte, MirrorWorld>();
-        readonly HashSet<byte> _linked = new HashSet<byte>();
-        bool _bubbleMode;
-        readonly DoublesSync _doubles = new DoublesSync();
-        readonly BubbleCrowd _crowd = new BubbleCrowd();
         byte _owner;                 // whose game runs our area (our own id when ours)
         string _status = "";
         string _guestCharacter = CharacterPolicy.DefaultGuest, _guestCharacterFromIni = "";
@@ -447,8 +439,7 @@ namespace RDR2Coop.Mod
             };
             _link.WorldReceived += (from, w, at) =>
             {
-                if (_bubbleMode) { if (_linked.Contains(from)) BubbleMirror(from).Push(w, at); }
-                else if (from == _owner && _owner != _link.MyId) _mirror.Push(w, at);
+                if (from == _owner && from == _link.HostId && !_link.IAmHost) _mirror.Push(w, at);
             };
             _link.HitReceived += OnHit;
             _link.ObjectivesReceived += (from, list) => _assist.OnObjectives(from, list, _link);   // a 0.7.x host's; ours come as a MissionStep notice
@@ -463,7 +454,7 @@ namespace RDR2Coop.Mod
                 if (n.Kind == NoticeKind.MissionTask) { _missionTasks.Hear(_link, from, n.Text, _clock.ElapsedMilliseconds); return; }
                 if (n.Kind == NoticeKind.MissionStep) { _assist.OnObjectives(from, MissionMarkers.Parse(n.Text, MissionAssist.DefaultRadius), _link); return; }   // the host's mission markers
                 if (n.Kind == NoticeKind.Score) { _scoreboard.OnNotice(from, n.Text, _link, _owner, _clock.ElapsedMilliseconds); return; }
-                if (n.Kind == NoticeKind.EntityKeys) { _doubles.OnNotice(from, n.Text); return; }
+                if (n.Kind == NoticeKind.EntityKeys) return; // legacy multi-owner world
                 if (n.Kind == NoticeKind.WorldShare) { if (!_link.IAmHost || HostCharacterReady()) _hostWorld.OnNotice(from, n.Text, _link, _clock.ElapsedMilliseconds); return; }
                 if (n.Kind == NoticeKind.Cutscene) { _cutscenes.OnNotice(from, n.Text, _link, _clock.ElapsedMilliseconds); return; }
                 if (n.Kind == NoticeKind.Ping) return; // retired gameplay marker; ignore legacy clients
@@ -479,14 +470,13 @@ namespace RDR2Coop.Mod
             };
             _link.ActionReceived += (from, a) =>
             {
-                if (_remotes.TryGetValue(from, out var r) && r.HasLast && (_bubbleMode ? _linked.Contains(from) : _owner == _link.MyId && r.Last.Following == _link.MyId))
+                if (_remotes.TryGetValue(from, out var r) && r.HasLast && _link.IAmHost && r.Last.Following == _link.MyId)
                     _owned.ApplyAction(a, r.Puppet);
             };
             _link.EntityLookReceived += (from, id, a) =>
             {
                 if (id == MountLookId) { var r = RemoteFor(from); r.MountLook = a; r.HasMountLook = true; return; }
-                if (_bubbleMode) { if (_linked.Contains(from)) BubbleMirror(from).OnLook(id, a); }
-                else if (from == _owner && _owner != _link.MyId) _mirror.OnLook(id, a);
+                if (from == _owner && from == _link.HostId && !_link.IAmHost) _mirror.OnLook(id, a);
             };
             _link.AppearanceReceived += (from, a) =>
             {
@@ -569,7 +559,6 @@ namespace RDR2Coop.Mod
             AppDomain.CurrentDomain.SetData("rdr2coop.puppetNames", null);
             _sharedPuppets = new int[0]; _sharedCopies = new int[0]; _sharedNames = new string[0];
             _mirror.Clear();
-            ClearBubbleMirrors();
             _owner = 0;
         }
 
@@ -718,13 +707,10 @@ namespace RDR2Coop.Mod
                     r.Last.Pose &= ~PoseFlags.FriendlyFire;
                 }
                 _mirror.AfterGap();
-                foreach (var bm in _bubbleMirrors.Values) bm.AfterGap();
             }
             _missionProbe.Tick(now);
             _missionRoles.Tick(now);
             _missionRec?.Tick(now, h => _remotes.Values.Any(r => r.Puppet != null && r.Puppet.Handle == h) ? "partner" : null);
-            _missionBlock.Tick(_link != null && _link.State == LinkState.Connected && !_link.IAmHost, now);
-            OwnMissionWarning(now);
             _tables.Tick(_link, now);
             Activities.Tick(_link, now);   // after the tables: its Busy counts theirs
             string note = _builtIn?.TakeNote();
@@ -758,6 +744,18 @@ namespace RDR2Coop.Mod
             }
             Trace("tick: poll");
             _link.Poll(_clock.ElapsedMilliseconds);
+            // Apply the new roster before any model, story or activity early return.
+            byte owner = _link.State == LinkState.Connected ? _link.HostId : (byte)0;
+            if (owner != _owner)
+            {
+                _mirror.Clear();
+                Log($"world host {_owner} -> {owner}");
+                _owner = owner;
+            }
+            bool guestWorld = owner != 0 && !_link.IAmHost;
+            _missionBlock.Tick(guestWorld, now);
+            if (guestWorld) MirrorWorld.SuppressAmbient();
+            OwnMissionWarning(now);
             TickAppearanceDiagnostics(now);
             TickGuestModelLease(now);
             if (gap > 2000) _explosions.Clear();   // partners' blasts kept while we were frozen: long over, not into the game now
@@ -769,7 +767,7 @@ namespace RDR2Coop.Mod
 #if !NET48
             EnrageGuest.Tick(_link.State == LinkState.Connected && !_link.IAmHost && _link.Roster.Count > 1, now);
 #endif
-            if (_link.State != LinkState.Connected)
+            if (owner == 0)
             {
                 _guestReload.Reset();
                 _missionTasks.Clear();
@@ -815,53 +813,6 @@ namespace RDR2Coop.Mod
             byte myId = _link.MyId;
             var myPos = ToNet(me.Position);
 
-            Trace("tick: authority");
-            // Whose game runs our area?
-            var others = new Dictionary<byte, OtherPlayer>();
-            foreach (var kv in _remotes)
-                if (kv.Value.HasLast) others[kv.Key] = new OtherPlayer { Position = kv.Value.Last.Position, Following = kv.Value.Last.Following,
-                                                                         Away = now - kv.Value.HeardMs > Authority.AwayMs
-                                                                                // A game in a cutscene or a loading fade goes quiet for longer: keep its area rather than
-                                                                                // spawning our own people into it and theirs back on top (Kaz's "two of each NPC")
-                                                                                && !((kv.Value.Last.Flags & (StateFlags.InCutscene | StateFlags.ScreenFaded)) != 0 && now - kv.Value.HeardMs < Authority.CutsceneAwayMs) };
-            byte owner = Authority.Pick(myId, myPos, _link.HostId, others, _owner == 0 ? myId : _owner);
-            if (Activities.Busy && !Tables.Seated) owner = myId;   // in a mini-game or activity our own game runs our area (a mod table keeps the shared world)
-
-            // Bubbles: our own world always runs; linked players' worlds show next to it. The old area owner stays only
-            // as the lead (trains, doors, law, respawn) and for the host's story missions (strict follow, as before).
-            bool hostInMission = _remotes.TryGetValue(_link.HostId, out var hm) && hm.HasLast && (hm.Last.Flags & StateFlags.InMission) != 0;
-            bool nearHost = owner == _link.HostId;   // the host's game runs our area (Authority's own distance), as strict follow always meant
-            // Every player in the session has to have it on (StateFlags.Bubbles), or the old shared area runs for everyone
-            // (someone still joining, with no state yet, doesn't flip it off for a frame).
-            bool everyone = _link.Roster.Where(p => p.Id != myId).All(p => !_remotes.TryGetValue(p.Id, out var br) || !br.HasLast || (br.Last.Flags & StateFlags.Bubbles) != 0);
-            bool bubble = Sync.Bubbles && everyone && !Bubbles.StrictFollow(_link.IAmHost, _party.IsMember, hostInMission, nearHost);
-            if (bubble != _bubbleMode)
-            {
-                Log(bubble ? "bubbles: on (our own world runs, linked players' worlds show alongside)"
-                    : !Sync.Bubbles ? "bubbles: off" : !everyone ? "bubbles: off for now (not everyone in the session has [Gameplay] Bubbles=Yes)" : "bubbles: off for now (strict follow: the host's story mission)");
-                if (bubble) _mirror.Clear(); else ClearBubbleMirrors();
-                _bubbleMode = bubble;
-                MirrorWorld.Bubbles = bubble;
-            }
-            if (bubble)
-            {
-                var was = new HashSet<byte>(_linked);
-                _linked.Clear();
-                foreach (var kv in others) if (Bubbles.Linked(myPos, kv.Value, was.Contains(kv.Key))) _linked.Add(kv.Key);
-                foreach (var id in _linked.Where(id => !was.Contains(id))) Log($"bubbles: linked with {_link.NameOf(id)}");
-                foreach (var id in was.Where(id => !_linked.Contains(id))) { Log($"bubbles: unlinked from {(_link.NameOf(id) is var who && who != "?" ? who : $"player {id} (left)")}"); _doubles.Forget(id); if (_bubbleMirrors.TryGetValue(id, out var gone)) { gone.Clear(); _bubbleMirrors.Remove(id); } }
-            }
-            if (owner != _owner)
-            {
-                if (!bubble) _mirror.Clear();
-                if (_owner != 0 && !bubble) Say(owner == myId ? "Co-op: your game runs this area" : $"Co-op: sharing {_link.NameOf(owner)}'s world");
-                string why = owner != myId || _link.IAmHost ? ""
-                    : Activities.Busy && !Tables.Seated ? " (we're busy with an activity: our game runs it)"
-                    : $" ({Authority.WhyOwn(myPos, _link.HostId, others, _owner == 0 ? myId : _owner)})";
-                Log($"area owner {_owner} -> {owner}{why}");
-                _owner = owner;
-            }
-
             AimSender.CountShots(me.Handle);
             bool allowPlayerHits = AllowPlayerHits && !me.IsDead;
             if (_stateCadence.Due(now))
@@ -869,27 +820,12 @@ namespace RDR2Coop.Mod
                 Trace("tick: capture");
                 var s = Capture(me, now);
                 s.Following = owner == myId ? (byte)0 : owner;
-                if (Sync.Bubbles) s.Flags |= StateFlags.Bubbles;
                 int veh = Peds.VehicleOf(me.Handle);
                 if (veh != 0)
                 {
                     // Vehicle ids live in the area owner's id space.
-                    if (bubble)
-                    {
-                        // Bubbles: every game has its own vehicles; say whose world this one is in.
-                        s.VehicleOwner = myId;
-                        s.VehicleId = 0;
-                        if (OwnedWorld.Skip.Contains(veh))
-                        {
-                            foreach (var kv in _bubbleMirrors)
-                            {
-                                ushort vid = kv.Value.IdOfVehicle(veh);
-                                if (vid != 0) { s.VehicleOwner = kv.Key; s.VehicleId = vid; break; }
-                            }
-                        }
-                        else s.VehicleId = _owned.IdForVehicle(veh);
-                    }
-                    else { s.VehicleOwner = owner; s.VehicleId = owner == myId ? _owned.IdForVehicle(veh) : _mirror.IdOfVehicle(veh); }
+                    s.VehicleOwner = owner;
+                    s.VehicleId = owner == myId ? _owned.IdForVehicle(veh) : _mirror.IdOfVehicle(veh);
                     s.Seat = Peds.SeatOf(veh, me.Handle);
                     if (s.Seat == -1)
                     {
@@ -1042,7 +978,7 @@ namespace RDR2Coop.Mod
                         VEHICLE.IS_DRAFT_VEHICLE(vehicle), r.Puppet.Handle, ref r.LastDriveMs, now);
                 }
                 Trace($"puppet {kv.Key}: catch hits");
-                bool npcHits = bubble ? _linked.Contains(kv.Key) : owner == myId && r.Last.Following == myId;
+                bool npcHits = owner == myId && r.Last.Following == myId;
                 bool playerHits = allowPlayerHits && Hit.CanExchange(r.Last, myPos, now - r.HeardMs);
                 r.Puppet.SetCatchHits(npcHits, playerHits);
                 puppets[kv.Key] = r.Puppet;
@@ -1051,13 +987,9 @@ namespace RDR2Coop.Mod
             // (and F stays the game's): it counts as being down.
             if (!_browser.IsOpen) _ride.Tick(me.Handle, _down.IsDown || Activities.Busy, puppets, id => _remotes[id].Last, _link, now);
             Trace("tick: share with enRage");
-            ShareWithEnrage(puppets.Where(kv => kv.Value.Exists).Select(kv => (kv.Value.Handle, _link.NameOf(kv.Key))), (bubble ? _bubbleMirrors.Values.SelectMany(m => m.CopyHandles()) : _mirror.CopyHandles()).Concat(Carrying.Copies), now);
+            ShareWithEnrage(puppets.Where(kv => kv.Value.Exists).Select(kv => (kv.Value.Handle, _link.NameOf(kv.Key))), _mirror.CopyHandles().Concat(Carrying.Copies), now);
 
-            if (bubble)
-            {
-                BubbleTick(me, myId, myPos, owner, puppets, others, now);
-            }
-            else if (owner == myId)
+            if (owner == myId)
             {
                 if (!_mirror.Empty) _mirror.Clear();   // copies belong to a follower only, whatever path made us the owner
                 var followers = new Dictionary<byte, Puppet>();
@@ -1082,7 +1014,7 @@ namespace RDR2Coop.Mod
             Trace("tick: take hits");
             foreach (var kv in puppets)
             {
-                int damage = kv.Value.TakeHits(me.Handle, out int bone, out bool byLocal, bubble ? OwnedWorld.Skip : null);
+                int damage = kv.Value.TakeHits(me.Handle, out int bone, out bool byLocal, null);
                 if (damage > 0) _link.SendHit(kv.Key, 0, (short)Math.Min(damage, Hit.MaxDamage), bone, byLocal ? Hit.PlayerSource : 0);
             }
             Trace("tick: explosions");
@@ -1093,14 +1025,13 @@ namespace RDR2Coop.Mod
             _party.Tick(_link, TableGames.Busy ? null : hostState, now);   // at a table: no fading or fetching us
             Trace("tick: cutscenes");
             if (_link.IAmHost) _cutscenes.HostTick(_link, _owned, _missionProbe.Running ?? MissionProbe.TestMission, _party.IsHosting, now);
-            else _cutscenes.GuestTick(_party.IsMember && _party.Near, bubble ? BubbleMirror(_link.HostId) : _mirror, id => _remotes.TryGetValue(id, out var cr) && cr.Puppet != null && cr.Puppet.Exists ? cr.Puppet.Handle : 0, _link.HostId, MISC.GET_HASH_KEY(_guestCharacter), now);
+            else _cutscenes.GuestTick(_party.IsMember && _party.Near, _mirror, id => _remotes.TryGetValue(id, out var cr) && cr.Puppet != null && cr.Puppet.Exists ? cr.Puppet.Handle : 0, _link.HostId, MISC.GET_HASH_KEY(_guestCharacter), now);
             if (_showObservers && _link.IAmHost && Cutscenes.On && _party.IsHosting && MissionProbe.InMissionScene
                 && !TableGames.Busy && !me.IsDead && !_down.IsDown && !HostWorld.Swapping)
                 TickObservers(me.Handle, now);
             Trace("tick: enRage link");
             _enrage.Tick(_link, _down.IsDown, now);
-            if (bubble) { if (_linked.Contains(_link.HostId) && !TableGames.Busy) _enrage.DrawNames(_link.HostId, BubbleMirror(_link.HostId).HandleOf); }
-            else if (owner != myId && !TableGames.Busy) _enrage.DrawNames(owner, _mirror.HandleOf);
+            if (owner != myId && !TableGames.Busy) _enrage.DrawNames(owner, _mirror.HandleOf);
             if (!TableGames.Busy && !Cutscenes.Playing && _observers.Count == 0) NameTags.Draw(
                 _link.Roster.Where(p => p.Id != _link.MyId).Select(p => p.Id), puppets,
                 id => _remotes.TryGetValue(id, out var tag) && tag.HasLast && NameTag.Fresh(now - tag.HeardMs, tag.Last.Flags)
@@ -1119,8 +1050,7 @@ namespace RDR2Coop.Mod
             // Party down (26 Oct): everyone in the session can go down; the game's own death only once all are down.
             var partnerIds = _link.Roster.Where(p => p.Id != myId).Select(p => p.Id).ToList();
             bool allOthersDown = PartyDown.AllDown(partnerIds.Select(id => _remotes.TryGetValue(id, out var dr) && dr.HasLast && (dr.Last.Flags & (StateFlags.Downed | StateFlags.Dead)) != 0));
-            bool fight = bubble ? _owned.CombatNear(me.Position, 60f, now) || _bubbleMirrors.Values.Any(m => m.CombatNear(me.Position, 150f))
-                       : owner != myId ? _mirror.CombatNear(me.Position, 150f) : _owned.CombatNear(me.Position, 60f, now);
+            bool fight = owner != myId ? _mirror.CombatNear(me.Position, 150f) : _owned.CombatNear(me.Position, 60f, now);
             if (!TableGames.Busy) _down.Tick(owner != myId, ownerPos, fight, ownerHidden, _link.NameOf(owner), partnerIds.Count, allOthersDown, now);
             _spectate.Tick(_down.IsDown || me.IsDead, _link, id => _remotes.TryGetValue(id, out var sr) && sr.Puppet != null && sr.Puppet.Exists ? sr.Puppet.Handle : 0, now);
             byte downed = _down.IsDown || me.IsDead || now < _helpUntil ? (byte)0 : DownedNear(me.Position);
@@ -1132,7 +1062,7 @@ namespace RDR2Coop.Mod
             Trace("tick: party list");
             if (!_browser.IsOpen) _partyList.Tick(_link, id =>   // hidden while the co-op menu is open: it sat over the menu's corner
                  _remotes.TryGetValue(id, out var pl) && pl.HasLast ? pl.Last : (PlayerState?)null, me, _down.IsDown, now, _voice, NeedsHelp);
-            Kills.Tick(_link, bubble || owner == myId, me.Handle, puppets, now);
+            Kills.Tick(_link, owner == myId, me.Handle, puppets, now);
             _scoreboard.Tick(_link, now, _contests.Showing);   // the contest panel has the slot while it shows
             _contests.Tick(_link, myPos, now);
             _gifts.Tick(_link, now); _itemGifts.Tick(_link, now);
@@ -1184,64 +1114,11 @@ namespace RDR2Coop.Mod
 
         // The local vehicle (real when our game runs the area, else a copy) a
         // remote player says they sit in, if we share the same area owner.
-        MirrorWorld BubbleMirror(byte id)
-        {
-            if (!_bubbleMirrors.TryGetValue(id, out var m)) _bubbleMirrors[id] = m = new MirrorWorld(_smoothingMs);
-            return m;
-        }
-
-        void ClearBubbleMirrors()
-        {
-            _doubles.ShowAll();
-            _crowd.Clear();
-            foreach (var m in _bubbleMirrors.Values) m.Clear();
-            _bubbleMirrors.Clear();
-            _linked.Clear();
-            OwnedWorld.Skip.Clear();
-        }
-
-        // Bubbles: our own world for the linked players, their worlds as copies, the lead's jobs (law, doors) as before,
-        // and the crowd rule: near a higher-priority linked player our game stops spawning ambient life and retires its
-        // own off-screen ambient people there (never one on screen, fighting, fleeing, tied or dead).
-        void BubbleTick(Ped me, byte myId, Vec3 myPos, byte lead, Dictionary<byte, Puppet> puppets, Dictionary<byte, OtherPlayer> others, long now)
-        {
-            var linkedPuppets = puppets.Where(kv => _linked.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
-            var positions = linkedPuppets.Keys.Select(id => _remotes[id].Last.Position).ToList();
-            // A linked game whose world stopped arriving (a cutscene, a loading screen, a stall): its copies go and it
-            // stops counting for the crowd and the trains, until its world comes again.
-            var live = new HashSet<byte>();
-            foreach (byte id in _linked)
-            {
-                var m = BubbleMirror(id);
-                if (now - m.NewestMs <= StaleWorldMs) { live.Add(id); continue; }
-                if (!m.Empty) { m.Clear(); Log($"bubbles: {_link.NameOf(id)}'s world stopped arriving: their copies removed until it does"); }
-            }
-            OwnedWorld.Skip.Clear();
-            foreach (var m in _bubbleMirrors.Values) OwnedWorld.Skip.UnionWith(m.MadeHandles());
-            OwnedWorld.Skip.UnionWith(_doubles.Hidden);   // our people hidden as doubles: never sent either
-            Trace("tick: owned (bubbles)");
-            _owned.Tick(_link, linkedPuppets, puppets.Values, positions, now);
-            if (lead == myId) { _law.OwnerTick(_link, linkedPuppets, now); _doors.Tick(_link, lead, positions, now); }
-            else _doors.Tick(_link, lead, null, now);
-            Trace("tick: mirrors (bubbles)");
-            foreach (byte id in live) BubbleMirror(id).Tick(_link, id, puppets, now);
-            Trace("tick: doubles (bubbles)");
-            _doubles.Tick(_link, _owned, live, BubbleMirror, myPos, now);
-
-            var linkedOthers = others.Where(kv => live.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
-            int horse = Game.Player.ActiveHorse?.Handle ?? 0, mount = me.IsOnMount && me.CurrentMount != null ? me.CurrentMount.Handle : 0;
-            var keep = new HashSet<int>(puppets.Values.SelectMany(p => new[] { p.Handle, p.HorseHandle })) { me.Handle, horse, mount, PED._GET_LAST_MOUNT(me.Handle) };
-            Trace("tick: crowd (bubbles)");
-            _crowd.Tick(myId, myPos, _link.HostId, linkedOthers, id => BubbleMirror(id).PopulationReady,
-                keep, new List<Vec3>(positions) { myPos }, now);
-        }
-
         int VehicleFor(PlayerState st, byte remoteId, byte owner, byte myId)
         {
             if (st.VehicleId == 0) return 0;
             byte inWorld = VehicleWorld(st, remoteId);
             if (inWorld == myId) return _owned.VehicleHandle(st.VehicleId);   // one of ours: they sit in (or drive) our real one
-            if (_bubbleMode) return _linked.Contains(inWorld) ? BubbleMirror(inWorld).VehicleHandle(st.VehicleId) : 0;
             return inWorld == owner ? _mirror.VehicleHandle(st.VehicleId) : 0;
         }
 
@@ -1293,7 +1170,7 @@ namespace RDR2Coop.Mod
             if (hit.EntityId != 0)
             {
                 // Only players in our area can shoot our NPCs.
-                if (_remotes.TryGetValue(from, out var r) && r.HasLast && (_bubbleMode ? _linked.Contains(from) : _owner == _link.MyId && r.Last.Following == _link.MyId))
+                if (_remotes.TryGetValue(from, out var r) && r.HasLast && _link.IAmHost && r.Last.Following == _link.MyId)
                 {
                     int victim = _owned.PedOf(hit.EntityId);
                     // Burning here: our fire burns it (a partner's fire bottle is made here too), so their copy's burns would count twice.
@@ -1311,7 +1188,7 @@ namespace RDR2Coop.Mod
                 if (!AllowPlayerHits || hit.Damage > Hit.MaxDamage || !_remotes.TryGetValue(from, out var partner)
                     || !partner.HasLast || !Hit.CanExchange(partner.Last, ToNet(me.Position), nowMs - partner.HeardMs)) return;
             }
-            else if (_bubbleMode ? !_linked.Contains(from) : from != _owner) return;
+            else if (from != _owner || from != _link.HostId || _link.IAmHost) return;
             if (_down.WouldFinish(hit.Damage))
             {
                 _down.GoDown(hit.DirectPlayerHit ? $"hit by {_link.NameOf(from)}" : $"hit by an NPC in {_link.NameOf(from)}'s game");
@@ -1538,7 +1415,6 @@ namespace RDR2Coop.Mod
             foreach (var r in _remotes.Values) { r.Puppet?.Delete(); Blips.Remove(ref r.FarBlip); }
             PuppetAim.Release();
             _mirror?.Clear();
-            ClearBubbleMirrors();
             _waypoints.Clear();
             _explosions.Clear();   // nobody stays fire- and explosion-proof
             _assist?.Clear();
