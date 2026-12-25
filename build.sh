@@ -33,7 +33,7 @@ csc -nologo -warnaserror+ -target:exe -langversion:7.3 \
   tools/CharacterPicker/RemoteRelay.cs \
   src/Mod/BuiltInServer.cs src/Mod/VoiceProcess.cs tools/CharacterPicker/ConnectionProfiles.cs \
   -resource:tools/CharacterPicker/Data/metapeds.ymt,CoopPlayableCharacters.ymt \
-  -r:System.Numerics.dll -r:System.Xml.Linq.dll -r:System.IO.Compression.dll -out:build/NetTests.exe src/Net/*.cs tests/*.cs tools/CharacterPicker/PlayableNpcProfiles.cs tools/CharacterPicker/LmlInstaller.cs tools/CharacterPicker/CharacterCompanionInstaller.cs tools/Common.cs
+  -r:System.Numerics.dll -r:System.Xml.Linq.dll -r:System.IO.Compression.dll -out:build/NetTests.exe src/Net/*.cs tests/*.cs tools/LegacyPing.cs tools/LegacyDoubles.cs tools/CharacterPicker/PlayableNpcProfiles.cs tools/CharacterPicker/LmlInstaller.cs tools/CharacterPicker/CharacterCompanionInstaller.cs tools/Common.cs
 csc -nologo -warnaserror+ -target:exe -langversion:7.3 \
   -r:System.Numerics.dll -out:build/FakePlayer.exe src/Net/*.cs tools/*.cs
 # The mono tests take ~40 s (relay timing): run them while the dotnet half builds. They use no ports a build needs.

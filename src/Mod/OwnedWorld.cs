@@ -33,9 +33,6 @@ namespace RDR2Coop.Mod
 
         public OwnedWorld(int hz) { _cadence = new SnapshotCadence(hz); }
 
-        /// <summary>Bubbles: what our mirrors of other games made (copies, their wagons, stand-in drivers, trains),
-        /// set each tick. Never ours to send (it would echo back to its owner), never deleted as a stray copy.</summary>
-        public static readonly HashSet<int> Skip = new HashSet<int>();
 
         // followers: the players showing our area, with their puppets here; everyone: every player's puppet here.
         public void Tick(ServerLink link, IDictionary<byte, Puppet> followers, IEnumerable<Puppet> everyone, IList<Vec3> followerPositions, long now)
@@ -66,8 +63,7 @@ namespace RDR2Coop.Mod
             foreach (int h in EntityScan.Peds(scanAt, EntitySelector.Radius))
             {
                 if (skip.Contains(h) || !Peds.Exists(h) || PED.IS_PED_A_PLAYER(h)) continue;
-                if (Skip.Contains(h)) continue;   // a linked game's copy (bubbles): theirs, not ours
-                if (MirrorWorld.IsCopyGroup(h)) { Peds.Delete(h); continue; }   // a leftover copy (live ones are in Skip, above) is not one of our NPCs: never sent, removed
+                if (MirrorWorld.IsCopyGroup(h)) { Peds.Delete(h); continue; }   // Never broadcast a leftover guest copy as a host NPC.
                 // Harnessed draft horses come with the copy of their wagon.
                 if (PED._GET_VEHICLE_DRAFT_HORSE_IS_ATTACHED_TO(h) != 0) continue;
                 // A card table's players stay in our game (each game seats its own; copies would sit on theirs), unless they fight.
@@ -92,7 +88,7 @@ namespace RDR2Coop.Mod
             foreach (var p in followers.Values) playerVehicles.Add(Peds.VehicleOf(p.Handle));
             var carriers = new HashSet<int>(picked.Select(Peds.VehicleOf));
             var vehicleCandidates = new List<VehicleCandidate>();
-            var allVehicles = EntityScan.Vehicles(scanAt, 300f).Where(v => !Skip.Contains(v)).ToList();   // wide: a train's engine can be far from its carriages; never a linked game's copies
+            var allVehicles = EntityScan.Vehicles(scanAt, 300f);   // A train engine can be far from its carriages.
             foreach (int vh in allVehicles)
             {
                 if (!Peds.Exists(vh) || VEHICLE.IS_THIS_MODEL_A_TRAIN(ENTITY.GET_ENTITY_MODEL(vh))) continue;   // trains: later
