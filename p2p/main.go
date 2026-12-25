@@ -108,7 +108,7 @@ func describe(ctx context.Context, pc *webrtc.PeerConnection, offer bool) (webrt
 
 func rendezvous(ctx context.Context, c *websocket.Conn, in chan<- string, out <-chan string) {
 	defer c.CloseNow()
-	c.SetReadLimit(32768)
+	c.SetReadLimit(32800)
 	fmt.Println("ready")
 	closed := make(chan struct{})
 	go func() {
@@ -155,7 +155,8 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) != 3 || (os.Args[1] != "host" && os.Args[1] != "guest") {
+	moderated := len(os.Args) == 4 && os.Args[1] == "host" && os.Args[3] == "approve"
+	if (!moderated && len(os.Args) != 3) || (os.Args[1] != "host" && os.Args[1] != "guest") {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -179,8 +180,19 @@ func main() {
 		fmt.Println("invalid")
 		return
 	}
+	commands := make(chan string, 8)
+	if moderated {
+		headers.Set("X-Coop-Routes", "1")
+	}
 	go func() {
 		for scanner.Scan() {
+			if moderated {
+				select {
+				case commands <- scanner.Text():
+				case <-ctx.Done():
+					return
+				}
+			}
 		}
 		cancel()
 	}()
@@ -197,18 +209,29 @@ func main() {
 	if c == nil {
 		return
 	}
+	if os.Getenv("RDR2COOP_RELAY_ONLY") == "1" {
+		if !relayOnly(&b.config) {
+			c.CloseNow()
+			fmt.Println("no-relay")
+			return
+		}
+		fmt.Println("relay-only")
+	}
 	signalingDone := make(chan struct{})
 	go func() {
 		defer close(signalingDone)
 		defer cancel()
 		rendezvous(ctx, c, incoming, outgoing)
 	}()
-	send := func(s signal) {
+	send := func(slot string, s signal) {
 		msg := r.seal(s)
+		if moderated {
+			msg = slot + ":" + msg
+		}
 
 		select {
 		case outgoing <- msg:
-		default:
+		case <-ctx.Done():
 		}
 	}
 	peers := make(map[string]*webrtc.PeerConnection)
@@ -221,7 +244,7 @@ func main() {
 			_ = pc.Close()
 		}
 	}()
-	connect := func(id string, remote *webrtc.SessionDescription) error {
+	connect := func(slot, id string, remote *webrtc.SessionDescription) error {
 		pc, err := b.peer(ctx)
 		if err != nil {
 			return err
@@ -238,8 +261,8 @@ func main() {
 			pc.Close()
 			return err
 		}
-		peers[id] = pc
-		send(signal{id, s})
+		peers[slot] = pc
+		send(slot, signal{id, s})
 		time.AfterFunc(120*time.Second, func() {
 			if pc.ConnectionState() != webrtc.PeerConnectionStateConnected && pc.ConnectionState() != webrtc.PeerConnectionStateClosed {
 				pc.Close()
@@ -248,10 +271,16 @@ func main() {
 		})
 		return nil
 	}
+	if moderated {
+		b.moderate(ctx, r, incoming, outgoing, commands, peers, connect)
+		return
+	}
 	if !host {
 		var id [16]byte
 		rand.Read(id[:])
-		if connect(hex.EncodeToString(id[:]), nil) != nil {
+		key := hex.EncodeToString(id[:])
+		fmt.Println("request", key[:8])
+		if connect(key, key, nil) != nil {
 			fmt.Println("failed")
 			return
 		}
@@ -273,14 +302,14 @@ func main() {
 			}
 			if host && m.SDP.Type == webrtc.SDPTypeOffer {
 				if pc := peers[m.ID]; pc != nil {
-					send(signal{m.ID, *pc.LocalDescription()})
+					send(m.ID, signal{m.ID, *pc.LocalDescription()})
 					continue
 				}
 				if len(peers) >= 3 {
 					fmt.Println("full")
 					continue
 				}
-				if connect(m.ID, &m.SDP) != nil {
+				if connect(m.ID, m.ID, &m.SDP) != nil {
 					fmt.Println("failed")
 				}
 			} else if !host && m.SDP.Type == webrtc.SDPTypeAnswer {

@@ -38,6 +38,7 @@ func (b bridge) peer(ctx context.Context) (*webrtc.PeerConnection, error) {
 		}
 	})
 	var gameOnce sync.Once
+	var gameChannel atomic.Bool
 	var calls atomic.Int32
 	game := func(dc *webrtc.DataChannel) {
 		dc.OnOpen(func() {
@@ -61,6 +62,10 @@ func (b bridge) peer(ctx context.Context) (*webrtc.PeerConnection, error) {
 		pc.OnDataChannel(func(dc *webrtc.DataChannel) {
 			switch dc.Label() {
 			case "game":
+				if !gameChannel.CompareAndSwap(false, true) {
+					_ = dc.Close()
+					return
+				}
 				game(dc)
 			case "voice":
 				dc.OnOpen(func() {
@@ -139,7 +144,7 @@ func (b bridge) play(ctx context.Context, pc *webrtc.PeerConnection, stream io.R
 		buf := make([]byte, 65536)
 		for {
 			n, err := stream.Read(buf)
-			if err != nil {
+			if err != nil || n <= 0 || n > 65507 {
 				return
 			}
 			if b.host {

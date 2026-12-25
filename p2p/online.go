@@ -161,7 +161,11 @@ func openRoom(ctx context.Context, u *url.URL, r room, role string, h http.Heade
 	defer stop()
 	c, res, err := websocket.Dial(dial, u.String()+r.path+"?role="+role, &websocket.DialOptions{HTTPClient: httpClient, HTTPHeader: h})
 	if err != nil {
-		if res != nil && res.StatusCode == 404 {
+		if res != nil && res.StatusCode == 429 {
+			fmt.Println("limited")
+		} else if res != nil && res.StatusCode == 403 {
+			fmt.Println("denied")
+		} else if res != nil && res.StatusCode == 404 {
 			fmt.Println("missing")
 		} else if res != nil && res.StatusCode == 409 {
 			fmt.Println("full")
@@ -170,7 +174,8 @@ func openRoom(ctx context.Context, u *url.URL, r room, role string, h http.Heade
 		}
 		return nil
 	}
-	if h.Get("X-Coop-Code") != "" && res.Header.Get("X-Coop-Online") != "1" {
+	if (h.Get("X-Coop-Code") != "" && res.Header.Get("X-Coop-Online") != "1") ||
+		(h.Get("X-Coop-Routes") == "1" && res.Header.Get("X-Coop-Routes") != "1") {
 		c.CloseNow()
 		fmt.Println("upgrade")
 		return nil
