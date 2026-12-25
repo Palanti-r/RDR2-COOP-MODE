@@ -115,7 +115,7 @@ namespace RDR2Coop.Net
         Cutscene = 23,
         // The host's world for guests (0.9.0-beta.9, src/Net/WorldShare.cs).
         WorldShare = 24,
-        // Which companion each sent person is, for one of each where bubbles overlap (0.9.0-beta.9, src/Net/Doubles.cs).
+        // Keep retired Ping (17) and EntityKeys (25) IDs reserved for older clients.
         EntityKeys = 25, ItemGift = 26, MissionTask = 27 }
 
     public struct NoticeMsg

@@ -98,9 +98,6 @@ namespace RDR2Coop.Mod
         ServerLink _link;
         byte _ownerId;
 
-        public IEnumerable<int> MadeHandles() =>
-            _mirrors.Values.Select(m => m.Ped).Concat(_vehicles.Values.SelectMany(v => new[] { v.Veh, v.StandIn })).Concat(_trains.Values.Select(t => t.Train)).Where(h => h != 0);
-
         public void Tick(ServerLink link, byte owner, IDictionary<byte, Puppet> puppets, long now)
         {
             _link = link;
@@ -670,8 +667,6 @@ namespace RDR2Coop.Mod
         // other players' puppets in the copies.
         public int HandleOf(ushort id) => _mirrors.TryGetValue(id, out var m) && Peds.Exists(m.Ped) && !ENTITY.IS_ENTITY_DEAD(m.Ped) ? m.Ped : 0;
 
-        public IEnumerable<(uint model, Vector3 pos)> RenderableCopyModels() =>
-            _mirrors.Values.Where(m => Peds.IsRenderable(m.Ped)).Select(m => (m.Model, Peds.Position(m.Ped)));
         public IEnumerable<int> CopyHandles() => _mirrors.Values.Select(m => m.Ped).Where(Peds.Exists);
 
         public int VehicleHandle(ushort id) => id != 0 && _vehicles.TryGetValue(id, out var mv) && Peds.Exists(mv.Veh) ? mv.Veh
@@ -810,8 +805,19 @@ namespace RDR2Coop.Mod
         void ClearLocalPeds(IEnumerable<Puppet> puppets, long now)
         {
             var me = Game.Player.Character;
-            var keep = new HashSet<int>(MadeHandles()) { me.Handle };
-            foreach (var train in _trains.Values) keep.UnionWith(train.Cars);
+            var keep = new HashSet<int> { me.Handle };
+            foreach (var mirror in _mirrors.Values) keep.Add(mirror.Ped);
+            foreach (var vehicle in _vehicles.Values)
+            {
+                keep.Add(vehicle.Veh);
+                keep.Add(vehicle.StandIn);
+            }
+            foreach (var train in _trains.Values)
+            {
+                keep.Add(train.Train);
+                keep.UnionWith(train.Cars);
+            }
+            keep.Remove(0);
             foreach (var p in puppets) { keep.Add(p.Handle); keep.Add(p.HorseHandle); }
             if (me.IsOnMount && me.CurrentMount != null) keep.Add(me.CurrentMount.Handle);
             var horse = Game.Player.ActiveHorse;
@@ -879,10 +885,10 @@ namespace RDR2Coop.Mod
                                         (_reshown > 0 ? $", {_reshown} of them again (their script had shown them)" : ""));
             _reshown = 0;
 
-            var keepVehicles = new HashSet<int>(_vehicles.Values.Select(v => v.Veh)) { Peds.VehicleOf(me.Handle) };
+            int playerVehicle = Peds.VehicleOf(me.Handle);
             foreach (int h in EntityScan.Vehicles(new[] { mePos }, ClearRadius))
             {
-                if (keepVehicles.Contains(h) || keep.Contains(h) || !Peds.Exists(h) || ENTITY.IS_ENTITY_A_MISSION_ENTITY(h)) continue;
+                if (h == playerVehicle || keep.Contains(h) || !Peds.Exists(h) || ENTITY.IS_ENTITY_A_MISSION_ENTITY(h)) continue;
                 if (VEHICLE.IS_THIS_MODEL_A_TRAIN(ENTITY.GET_ENTITY_MODEL(h))) continue;
                 if (Peds.Position(h).DistanceTo(mePos) > ClearRadius) continue;
                 ENTITY.SET_ENTITY_AS_MISSION_ENTITY(h, true, true);

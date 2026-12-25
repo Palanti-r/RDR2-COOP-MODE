@@ -15,7 +15,7 @@
     <Compile Include="../src/Mod/BuiltInServer.cs;../src/Mod/VoiceProcess.cs;../tools/CharacterPicker/ConnectionProfiles.cs" />
     <Compile Include="../src/Net/*.cs;*.cs" />
     <Compile Include="../tools/CharacterPicker/PlayableNpcProfiles.cs;../tools/CharacterPicker/LmlInstaller.cs;../tools/CharacterPicker/CharacterCompanionInstaller.cs" />
-    <Compile Include="../tools/Common.cs" />
+    <Compile Include="../tools/Common.cs;../tools/LegacyPing.cs;../tools/LegacyDoubles.cs" />
     <EmbeddedResource Include="../tools/CharacterPicker/Data/metapeds.ymt" LogicalName="CoopPlayableCharacters.ymt" />
   </ItemGroup>
 </Project>
