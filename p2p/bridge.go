@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -16,6 +17,8 @@ import (
 
 type bridge struct {
 	host        bool
+	autoAdmit   bool
+	slot        string
 	game, voice string
 	config      webrtc.Configuration
 	announce    func(string)
@@ -117,6 +120,9 @@ func (b bridge) play(ctx context.Context, pc *webrtc.PeerConnection, stream io.R
 		return err
 	}
 	defer u.Close()
+	if b.host && b.slot != "" {
+		b.announce("bridge " + b.slot + " " + strconv.Itoa(u.LocalAddr().(*net.UDPAddr).Port))
+	}
 	stop := context.AfterFunc(ctx, func() { u.Close(); stream.Close() })
 	defer stop()
 	if !b.host && b.voice != "" {

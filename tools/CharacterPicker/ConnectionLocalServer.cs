@@ -18,6 +18,46 @@ sealed partial class ConnectionPage
     readonly Button _lookup = new FrontierButton { AutoSize = true, Text = "Get public IP" };
     readonly Button _copy = new FrontierButton { AutoSize = true, Text = "Copy address", Enabled = false };
     readonly TextBox _endpoint = new TextBox { ReadOnly = true };
+    sealed class LocalGuest
+    {
+        public long Connection;
+        public string Name;
+        public override string ToString() => "#" + Connection + " · " + Name;
+    }
+    readonly ComboBox _guests = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+    readonly Button _kickGuest = new FrontierButton { Text = "Kick", Enabled = false };
+    readonly Button _banGuest = new FrontierButton { Text = "Ban for session", Enabled = false };
+
+    void RefreshGuests()
+    {
+        var current = _guests.SelectedItem as LocalGuest;
+        var list = _server?.Guests();
+        if (list != null && list.Select(p => p.connection).SequenceEqual(_guests.Items.Cast<LocalGuest>().Select(p => p.Connection))) return;
+        _guests.Items.Clear();
+        _kickGuest.Enabled = _banGuest.Enabled = false;
+        if (list == null) return;
+        foreach (var p in list)
+        {
+            var item = new LocalGuest { Connection = p.connection, Name = p.name };
+            _guests.Items.Add(item);
+            if (item.Connection == current?.Connection) _guests.SelectedItem = item;
+        }
+    }
+
+    void ModerateGuest(bool ban)
+    {
+        var target = _guests.SelectedItem as LocalGuest;
+        var server = _server;
+        if (target == null || server == null || _stopping) return;
+        var question = ban ? "Ban " + target + " until this server stops? New joins from the same IP will also be blocked."
+                           : "Kick " + target + "? They can rejoin.";
+        if (MessageBox.Show(this, question, "Manage guest", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes || server != _server || _stopping) return;
+        _localNote.Text = server.Moderate(target.Connection, ban)
+            ? target + (ban ? " banned for this session." : " kicked.") : "That guest already left.";
+        RefreshGuests();
+    }
+
     GroupBox _localGroup;
     BuiltInServer _server;
     bool _stopping;
@@ -30,6 +70,11 @@ sealed partial class ConnectionPage
         AddWide(panel, _localStatus);
         AddWide(panel, new ServerButtons(_localToggle, _lookup, _copy));
         AddRow(panel, "Friends join", _endpoint);
+        AddRow(panel, "Guests", _guests);
+        AddWide(panel, new ServerButtons(_kickGuest, _banGuest));
+        _guests.SelectedIndexChanged += (_, __) => _kickGuest.Enabled = _banGuest.Enabled = _guests.SelectedItem != null;
+        _kickGuest.Click += (_, __) => ModerateGuest(false);
+        _banGuest.Click += (_, __) => ModerateGuest(true);
         AddWide(panel, _localNote);
         AddNote(panel, "Get public IP contacts api.ipify.org. Online checks this PC only. Forward the game UDP port for internet play.");
         _localGroup = Group("Local server", panel);
@@ -66,6 +111,7 @@ sealed partial class ConnectionPage
                 await Task.Run(() => _server.Stop(true));
                 _server = null;
                 if (IsDisposed) return;
+                RefreshGuests();
                 _localStatus.Text = "● Stopped";
                 _localStatus.ForeColor = FrontierTheme.Muted;
                 return;
@@ -111,6 +157,7 @@ sealed partial class ConnectionPage
         if (server == null) return;
         try
         {
+            RefreshGuests();
             var reply = await RoomProbe.CheckAsync("127.0.0.1", server.Port, 1000);
             if (IsDisposed || server != _server || !_poll.Enabled) return;
             if (!onlineView && _mode.SelectedIndex == 2) ReportReply(reply, server.Port);

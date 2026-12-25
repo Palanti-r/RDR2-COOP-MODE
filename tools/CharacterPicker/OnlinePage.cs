@@ -29,12 +29,13 @@ sealed class OnlinePage : FrontierPage
     readonly ComboBox seats = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
     readonly Button allow = new FrontierButton { Text = "Approve", Accent = true };
     readonly Button drop = new FrontierButton { Text = "Decline / kick" };
-    readonly Button block = new FrontierButton { Text = "Block IP" };
+    readonly Button block = new FrontierButton { Text = "Ban for session" };
     sealed class Seat
     {
-        public string Id, Tag;
+        public string Id, Tag, Name;
+        public int Port;
         public bool Approved;
-        public override string ToString() => "#" + Id + " · " + Tag + (Approved ? " · Approved" : " · Waiting");
+        public override string ToString() => "#" + Id + " · " + (Name == null ? Tag : Name + " · " + Tag) + (Approved ? " · Approved" : " · Waiting");
     }
 
     bool addingRoom;
@@ -62,7 +63,7 @@ sealed class OnlinePage : FrontierPage
     public OnlinePage(ConnectionPage connection) : base("Online Co-op")
     {
         this.connection = connection;
-        gameWatch.Tick += (_, __) => CheckHostGame();
+        gameWatch.Tick += (_, __) => { CheckHostGame(); RefreshNames(); };
         var panel = ConnectionPage.CreateLayout();
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(6) };
         scroll.Controls.Add(panel);
@@ -74,7 +75,7 @@ sealed class OnlinePage : FrontierPage
         ConnectionPage.AddRow(hostPanel, "Password (optional)", hostPassword);
         ConnectionPage.AddRow(hostPanel, "Invite code", hostInvite);
         ConnectionPage.AddWide(hostPanel, new ServerButtons(create, copy));
-        ConnectionPage.AddRow(hostPanel, "Public guests", seats);
+        ConnectionPage.AddRow(hostPanel, "Guests", seats);
         ConnectionPage.AddWide(hostPanel, new ServerButtons(allow, drop, block));
         ConnectionPage.AddNote(hostPanel, "Approve public requests within 60 seconds. Compare the guest tag with your friend. It does not verify identity.");
         seats.SelectedIndexChanged += (_, __) => SeatButtons();
@@ -335,7 +336,7 @@ sealed class OnlinePage : FrontierPage
                 voice = server.VoiceState == "serving";
                 if (!voice) HandleLine("voice-error");
             }
-            peer = Launch( (host ? "host " : "guest ") + (voice ? "voice" : "silent") + (host && publish.Checked ? " approve" : ""), false);
+            peer = Launch( (host ? "host " : "guest ") + (voice ? "voice" : "silent") + (host ? (publish.Checked ? " approve" : " manage") : ""), false);
             peer.StandardInput.WriteLine(code);
             peer.StandardInput.WriteLine(metadata);
             if (!host)
@@ -386,9 +387,24 @@ sealed class OnlinePage : FrontierPage
         ShowState("RDR2 exited. Host room closed.");
     }
 
+    void RefreshNames()
+    {
+        if (!hosting || server == null) return;
+        for (int i = 0; i < seats.Items.Count; i++)
+        {
+            var seat = (Seat)seats.Items[i];
+            if (seat.Port == 0) continue;
+            var name = server.BridgeName(seat.Port);
+            if (name == seat.Name) continue;
+            seat.Name = name;
+            seats.Items[i] = seat;
+        }
+    }
+
     void SeatButtons()
     {
         var seat = seats.SelectedItem as Seat;
+        drop.Text = seat != null && !seat.Approved ? "Decline" : "Kick";
         allow.Enabled = seat != null && !seat.Approved;
         drop.Enabled = block.Enabled = seat != null;
     }
@@ -397,9 +413,12 @@ sealed class OnlinePage : FrontierPage
     {
         var seat = seats.SelectedItem as Seat;
         if (seat == null || peer == null || !hosting) return;
+        if (action == "drop" && seat.Approved && MessageBox.Show(this,
+            "Kick " + seat + "? They can rejoin.", "Kick guest", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         if (action == "block" && MessageBox.Show(this,
-            "Block new joins from this IP until the room closes? Players sharing a router may also be affected.",
-            "Block guest network", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            "Ban " + seat + " until the room closes? New joins from the same IP will also be blocked.",
+            "Ban for session", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
             MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         if (!seats.Items.Contains(seat) || peer == null) return;
         try { peer.StandardInput.WriteLine(action + " " + seat.Id); }
@@ -415,12 +434,17 @@ sealed class OnlinePage : FrontierPage
             ShowState("Contacting host · Your request tag is " + parts[1]);
             return;
         }
-        if (hosting && parts.Length == 3 && parts[0] == "pending")
+        if (hosting && parts.Length == 3 && parts[0] == "bridge" && int.TryParse(parts[2], out int port))
         {
-            var seat = new Seat { Id = parts[1], Tag = parts[2] };
+            foreach (Seat item in seats.Items)
+                if (item.Id == parts[1]) item.Port = port;
+            return;
+        }
+        if (hosting && parts.Length == 3 && (parts[0] == "pending" || parts[0] == "admitted"))
+        {
+            var seat = new Seat { Id = parts[1], Tag = parts[2], Approved = parts[0] == "admitted" };
             seats.Items.Add(seat);
-            if (seats.SelectedIndex < 0) seats.SelectedItem = seat;
-            ShowState("Join request " + seat.Tag + " · Review Public guests in Host connection.");
+            if (!seat.Approved) ShowState("Join request " + seat.Tag + " · Select a guest in Host connection.");
             return;
         }
         if (hosting && parts.Length == 2 && (parts[0] == "approved" || parts[0] == "removed"))
@@ -431,7 +455,7 @@ sealed class OnlinePage : FrontierPage
                 if (seat.Id != parts[1]) continue;
                 if (parts[0] == "removed") seats.Items.RemoveAt(i);
                 else { seat.Approved = true; seats.Items[i] = seat; }
-                if (seats.Items.Count > 0 && seats.SelectedIndex < 0) seats.SelectedIndex = 0;
+
                 SeatButtons();
                 ShowState("Guest " + seat.Tag + " · " + parts[0]);
                 break;
@@ -464,7 +488,7 @@ sealed class OnlinePage : FrontierPage
             case "relay-only": route.Text = "Relay only · Direct connections disabled."; break;
             case "turn": route.Text = "Relay fallback available."; break;
             case "missing": Fail("Room offline or incorrect password. Check the invite and password."); break;
-            case "upgrade": Fail("Update the listener for public rooms or create a private room."); break;
+            case "upgrade": Fail("Update the listener to support host moderation."); break;
             case "offline":
                 if (!hosting && count > 0) { Stop(); ShowState("Room connection ended."); }
                 else Fail("Signaling unavailable. Check the room listener.");

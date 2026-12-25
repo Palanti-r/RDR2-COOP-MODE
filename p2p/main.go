@@ -155,7 +155,7 @@ func main() {
 		}
 		return
 	}
-	moderated := len(os.Args) == 4 && os.Args[1] == "host" && os.Args[3] == "approve"
+	moderated := len(os.Args) == 4 && os.Args[1] == "host" && (os.Args[3] == "approve" || os.Args[3] == "manage")
 	if (!moderated && len(os.Args) != 3) || (os.Args[1] != "host" && os.Args[1] != "guest") {
 		return
 	}
@@ -182,6 +182,10 @@ func main() {
 	}
 	commands := make(chan string, 8)
 	if moderated {
+		if os.Args[3] == "manage" && headers.Get("X-Coop-Code") != "" {
+			fmt.Println("invalid")
+			return
+		}
 		headers.Set("X-Coop-Routes", "1")
 	}
 	go func() {
@@ -197,7 +201,7 @@ func main() {
 		cancel()
 	}()
 	host := os.Args[1] == "host"
-	b := bridge{host: host, game: "127.0.0.1:27460", announce: func(s string) { fmt.Println(s) }}
+	b := bridge{host: host, autoAdmit: moderated && os.Args[3] == "manage", game: "127.0.0.1:27460", announce: func(s string) { fmt.Println(s) }}
 	if os.Args[2] == "voice" {
 		b.voice = "127.0.0.1:64738"
 	}
@@ -245,7 +249,11 @@ func main() {
 		}
 	}()
 	connect := func(slot, id string, remote *webrtc.SessionDescription) error {
-		pc, err := b.peer(ctx)
+		session := b
+		if moderated {
+			session.slot = slot
+		}
+		pc, err := session.peer(ctx)
 		if err != nil {
 			return err
 		}

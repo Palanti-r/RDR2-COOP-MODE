@@ -32,6 +32,9 @@ namespace RDR2Coop.Mod
         public string Status { get; private set; }
         public string ListedAs { get; private set; }   // our address in the online list, once listed
         public int Port => _port;
+        public (long connection, string name)[] Guests() => _host.Guests();
+        public string BridgeName(int port) => _host.BridgeName(port);
+        public bool Moderate(long connection, bool ban) => _host.Moderate(connection, ban);
 
         BuiltInServer(RelayHost host, int port, bool upnp, string roomName, string listServer, Action<string> networkLog, int voicePort, string password, string gameDirectory, Action<string> log, bool loopback)
         {

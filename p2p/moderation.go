@@ -125,6 +125,14 @@ func (b *bridge) moderate(ctx context.Context, r room, incoming <-chan string, o
 				remove(slot, "drop")
 				continue
 			}
+			if b.autoAdmit {
+				fmt.Println("admitted", slot, m.ID[:8])
+				if connect(slot, m.ID, &m.SDP) != nil {
+					remove(slot, "drop")
+					fmt.Println("failed")
+				}
+				continue
+			}
 			pending[slot] = request{m, time.Now().Add(time.Minute)}
 			fmt.Println("pending", slot, m.ID[:8])
 		}
