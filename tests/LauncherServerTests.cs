@@ -7,6 +7,23 @@ static partial class NetTests
 {
     static void LauncherServer()
     {
+        var relay = new Relay("pw", () => 0, null);
+        var owner = new IPEndPoint(IPAddress.Loopback, 10100);
+        var remote = new IPEndPoint(IPAddress.Parse("192.0.2.1"), 10101);
+        var other = new IPEndPoint(IPAddress.Parse("192.0.2.2"), 10102);
+        Join(relay, owner, "Owner", true);
+        Join(relay, remote, "Guest");
+        Join(relay, other, "Guest");
+        var guests = relay.Guests();
+        Check(guests.Length == 2 && relay.Moderate(1, true) == null, "protect local owner");
+        var kick = relay.Moderate(guests[0].connection, false);
+        Check(First(kick, PacketType.Reject, remote) != null && First(kick, PacketType.Roster, other) != null, "kick only target");
+        Join(relay, remote, "Again");
+        Check(relay.Moderate(guests[0].connection, true) == null, "stale selection cannot ban replacement");
+        relay.Moderate(relay.Guests()[1].connection, true);
+        var retry = new IPEndPoint(remote.Address, 10103);
+        Check(First(relay.Handle(Protocol.Hello("Renamed", false), retry), PacketType.Reject, retry) != null, "ban survives port change");
+        Check(relay.PlayerCount == 2 && Join(new Relay("pw", () => 0, null), retry, "New") != null, "ban expires with session");
         string path = Path.GetTempFileName();
         try
         {

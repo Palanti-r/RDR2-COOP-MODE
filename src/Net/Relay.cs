@@ -23,6 +23,7 @@ namespace RDR2Coop.Net
         sealed class Player
         {
             public byte Id, Role;
+            public long Connection;
             public IPEndPoint Addr;
             public string Name, Build;
             public bool PreferHost;
@@ -40,6 +41,8 @@ namespace RDR2Coop.Net
         readonly byte[] _key;
         readonly Func<double> _clock;
         readonly Action<string> _log, _networkLog;
+        long _nextConnection;
+        readonly HashSet<IPAddress> _sessionBans = new HashSet<IPAddress>();
         readonly Dictionary<IPEndPoint, Player> _players = new Dictionary<IPEndPoint, Player>();
         readonly Dictionary<IPEndPoint, (byte[] nonce, bool preferHost, string name, string build, double expires)> _pending =
             new Dictionary<IPEndPoint, (byte[], bool, string, string, double)>();
@@ -74,6 +77,25 @@ namespace RDR2Coop.Net
         }
 
         static byte[] Cat(params byte[][] parts) => parts.SelectMany(p => p).ToArray();
+
+        // Only the local server owner can call these methods. A connection
+        // number is never reused, even if a roster ID or UDP port is reused.
+        internal (long connection, string name)[] Guests() =>
+            _players.Values.Where(p => !IPAddress.IsLoopback(p.Addr.Address))
+                .OrderBy(p => p.Connection).Select(p => (p.Connection, p.Name)).ToArray();
+
+        internal string BridgeName(int port) => _players.Values.FirstOrDefault(p =>
+            p.Addr.Port == port && IPAddress.IsLoopback(p.Addr.Address))?.Name;
+
+        internal List<(byte[] data, IPEndPoint to)> Moderate(long connection, bool ban)
+        {
+            var target = _players.Values.FirstOrDefault(p => p.Connection == connection);
+            if (target == null || IPAddress.IsLoopback(target.Addr.Address)) return null;
+            if (ban) _sessionBans.Add(target.Addr.Address);
+            var packets = Drop(target, timedOut: false);
+            packets.AddRange(Reject(target.Addr, ban ? "Banned for this session" : "Kicked by host"));
+            return packets;
+        }
 
         Player HostPlayer() => _players.Values.FirstOrDefault(p => p.Role == Host);
 
@@ -148,6 +170,8 @@ namespace RDR2Coop.Net
             {
                 try
                 {
+                    if (_sessionBans.Contains(addr.Address))
+                        return type == PacketType.Hello || type == PacketType.Auth ? Reject(addr, "Banned for this session") : None;
                     if (type == PacketType.Hello) return OnHello(data, addr, now);
                     if (type == PacketType.Auth) return OnAuth(data, addr, now);
                 }
@@ -240,7 +264,7 @@ namespace RDR2Coop.Net
                 _log($"{host.Name} (id {host.Id}) hands the host role back to {pend.name}");
                 _networkLog?.Invoke("component=relay event=host_role_changed reason=returning_host");
             }
-            var p = new Player { Id = FreeId(), Addr = addr, Name = pend.name, Role = takeHost ? Host : Guest,
+            var p = new Player { Connection = ++_nextConnection, Id = FreeId(), Addr = addr, Name = pend.name, Role = takeHost ? Host : Guest,
                                  PreferHost = pend.preferHost, Build = pend.build, LastHeard = now };
             _players[addr] = p;
             _log($"{p.Name} joined as {(p.Role == Host ? "host" : "guest")} (id {p.Id}) from {addr.Address}" + (p.Build.Length > 0 ? $", mod {p.Build}" : ", mod older than 0.9.0-beta.7"));
@@ -310,6 +334,22 @@ namespace RDR2Coop.Net
         public (string[] names, DateTimeOffset? emptySince) Snapshot()
         {
             lock (_relay) return (_relay.PlayerNames(), _emptySince);
+        }
+
+        internal (long connection, string name)[] Guests() { lock (_relay) return _relay.Guests(); }
+        internal string BridgeName(int port) { lock (_relay) return _relay.BridgeName(port); }
+
+        internal bool Moderate(long connection, bool ban)
+        {
+            lock (_relay)
+            {
+                if (!_running) return false;
+                var packets = _relay.Moderate(connection, ban);
+                if (packets == null) return false;
+                TrackEmpty();
+                Send(packets);
+                return true;
+            }
         }
 
         void TrackEmpty()
