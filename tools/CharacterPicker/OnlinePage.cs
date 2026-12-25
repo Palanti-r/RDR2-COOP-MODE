@@ -25,6 +25,18 @@ sealed class OnlinePage : FrontierPage
         RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, Height = 190, Dock = DockStyle.Top
     };
+    readonly CheckBox relayOnly = new FrontierToggle { Text = "Relay only (requires TURN)", AutoSize = true };
+    readonly ComboBox seats = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+    readonly Button allow = new FrontierButton { Text = "Approve", Accent = true };
+    readonly Button drop = new FrontierButton { Text = "Decline / kick" };
+    readonly Button block = new FrontierButton { Text = "Block IP" };
+    sealed class Seat
+    {
+        public string Id, Tag;
+        public bool Approved;
+        public override string ToString() => "#" + Id + " · " + Tag + (Approved ? " · Approved" : " · Waiting");
+    }
+
     bool addingRoom;
     Entry SelectedRoom => rooms.SelectedRows.Count == 1 ? rooms.SelectedRows[0].Tag as Entry : null;
     readonly Button create = new FrontierButton { Text = "Create room", Accent = true };
@@ -55,12 +67,21 @@ sealed class OnlinePage : FrontierPage
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(6) };
         scroll.Controls.Add(panel);
         Controls.Add(scroll);
+        ConnectionPage.AddRow(panel, "WebRTC privacy", relayOnly);
         var hostPanel = ConnectionPage.GroupLayout("Private by default. List the room to let others find it. Set a password to restrict access.");
         ConnectionPage.AddRow(hostPanel, "Host room name", room);
         ConnectionPage.AddRow(hostPanel, "", publish);
         ConnectionPage.AddRow(hostPanel, "Password (optional)", hostPassword);
         ConnectionPage.AddRow(hostPanel, "Invite code", hostInvite);
         ConnectionPage.AddWide(hostPanel, new ServerButtons(create, copy));
+        ConnectionPage.AddRow(hostPanel, "Public guests", seats);
+        ConnectionPage.AddWide(hostPanel, new ServerButtons(allow, drop, block));
+        ConnectionPage.AddNote(hostPanel, "Approve public requests within 60 seconds. Compare the guest tag with your friend. It does not verify identity.");
+        seats.SelectedIndexChanged += (_, __) => SeatButtons();
+        allow.Click += (_, __) => Decide("allow");
+        drop.Click += (_, __) => Decide("drop");
+        block.Click += (_, __) => Decide("block");
+        SeatButtons();
 
 
         var guestPanel = ConnectionPage.GroupLayout("Browse or paste an invite, then enter the password. UDP rooms open Direct IP.");
@@ -117,7 +138,7 @@ sealed class OnlinePage : FrontierPage
     {
         Running = value;
         create.Enabled = refresh.Enabled = join.Enabled = rooms.Enabled =
-            room.Enabled = publish.Enabled = hostPassword.Enabled = passwordBox.Enabled = !value;
+            relayOnly.Enabled = room.Enabled = publish.Enabled = hostPassword.Enabled = passwordBox.Enabled = !value;
         invite.ReadOnly = leave.Enabled = value;
         copy.Enabled = false;
         Changed?.Invoke(this, EventArgs.Empty);
@@ -209,6 +230,7 @@ sealed class OnlinePage : FrontierPage
         var child = new Process { StartInfo = new ProcessStartInfo(Binary, args)
             { UseShellExecute=false, CreateNoWindow=true, RedirectStandardInput=true, RedirectStandardOutput=true,
               WorkingDirectory=Path.GetDirectoryName(Binary), StandardOutputEncoding=Encoding.UTF8 } };
+        if (!list && relayOnly.Checked) child.StartInfo.EnvironmentVariables["RDR2COOP_RELAY_ONLY"] = "1";
         child.OutputDataReceived += (_, line) =>
         {
             try { BeginInvoke((Action)(() =>
@@ -261,7 +283,7 @@ sealed class OnlinePage : FrontierPage
         {
             if (publish.Checked && string.IsNullOrWhiteSpace(room.Text)) { ShowState("Enter a public room name."); return; }
             if (publish.Checked && hostPassword.Text.Length == 0 &&
-                MessageBox.Show(this, "Anyone browsing public rooms can join without a password. Direct connections may reveal your IP. Open this room to everyone?",
+                MessageBox.Show(this, "Anyone can request access. Approve only guests you trust. Direct connections may reveal your IP. List this room?",
                     "Public WebRTC room", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
             var random = new byte[16];
@@ -313,12 +335,12 @@ sealed class OnlinePage : FrontierPage
                 voice = server.VoiceState == "serving";
                 if (!voice) HandleLine("voice-error");
             }
-            peer = Launch( (host ? "host " : "guest ") + (voice ? "voice" : "silent"), false);
+            peer = Launch( (host ? "host " : "guest ") + (voice ? "voice" : "silent") + (host && publish.Checked ? " approve" : ""), false);
             peer.StandardInput.WriteLine(code);
             peer.StandardInput.WriteLine(metadata);
             if (!host)
             {
-                await Task.Delay(45000);
+                await Task.Delay(110000);
                 if (current == session && count == 0) Fail("Connection timed out. Check signaling and TURN.");
             }
         }
@@ -364,8 +386,58 @@ sealed class OnlinePage : FrontierPage
         ShowState("RDR2 exited. Host room closed.");
     }
 
+    void SeatButtons()
+    {
+        var seat = seats.SelectedItem as Seat;
+        allow.Enabled = seat != null && !seat.Approved;
+        drop.Enabled = block.Enabled = seat != null;
+    }
+
+    void Decide(string action)
+    {
+        var seat = seats.SelectedItem as Seat;
+        if (seat == null || peer == null || !hosting) return;
+        if (action == "block" && MessageBox.Show(this,
+            "Block new joins from this IP until the room closes? Players sharing a router may also be affected.",
+            "Block guest network", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (!seats.Items.Contains(seat) || peer == null) return;
+        try { peer.StandardInput.WriteLine(action + " " + seat.Id); }
+        catch (IOException) { Fail("Could not contact the host helper."); }
+        catch (InvalidOperationException) { Fail("Host helper closed."); }
+    }
+
     void HandleLine(string line)
     {
+        var parts = line.Split(' ');
+        if (!hosting && parts.Length == 2 && parts[0] == "request")
+        {
+            ShowState("Contacting host · Your request tag is " + parts[1]);
+            return;
+        }
+        if (hosting && parts.Length == 3 && parts[0] == "pending")
+        {
+            var seat = new Seat { Id = parts[1], Tag = parts[2] };
+            seats.Items.Add(seat);
+            if (seats.SelectedIndex < 0) seats.SelectedItem = seat;
+            ShowState("Join request " + seat.Tag + " · Review Public guests in Host connection.");
+            return;
+        }
+        if (hosting && parts.Length == 2 && (parts[0] == "approved" || parts[0] == "removed"))
+        {
+            for (int i = 0; i < seats.Items.Count; i++)
+            {
+                var seat = (Seat)seats.Items[i];
+                if (seat.Id != parts[1]) continue;
+                if (parts[0] == "removed") seats.Items.RemoveAt(i);
+                else { seat.Approved = true; seats.Items[i] = seat; }
+                if (seats.Items.Count > 0 && seats.SelectedIndex < 0) seats.SelectedIndex = 0;
+                SeatButtons();
+                ShowState("Guest " + seat.Tag + " · " + parts[0]);
+                break;
+            }
+            return;
+        }
         switch (line)
         {
             case "ready":
@@ -386,6 +458,10 @@ sealed class OnlinePage : FrontierPage
                 else ShowState("Guest left. Connected guests: " + count);
                 break;
             case "voice-error": connection.PeerStatus("Failed", "Mumble · ERR", true); audio.Text = "Voice unavailable. Game connection still works."; break;
+            case "limited": Fail("Too many connections. Wait a minute before trying again."); break;
+            case "denied": Fail("This room declined the connection."); break;
+            case "no-relay": Fail("Relay only requires TURN. No relay credentials available."); break;
+            case "relay-only": route.Text = "Relay only · Direct connections disabled."; break;
             case "turn": route.Text = "Relay fallback available."; break;
             case "missing": Fail("Room offline or incorrect password. Check the invite and password."); break;
             case "upgrade": Fail("Update the listener for public rooms or create a private room."); break;
@@ -440,6 +516,8 @@ sealed class OnlinePage : FrontierPage
         count = 0;
         connection.PeerPassword = null;
         if (IsDisposed || Disposing) return;
+        seats.Items.Clear();
+        SeatButtons();
         hostInvite.Clear();
         hostPassword.Clear();
         hosting = false;
