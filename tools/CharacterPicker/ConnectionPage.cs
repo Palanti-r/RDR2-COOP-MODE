@@ -255,6 +255,16 @@ sealed partial class ConnectionPage : FrontierPage
     {
         var group = new FrontierCard { Text = title, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(16, 18, 16, 12), Margin = new Padding(3, 10, 3, 4) };
         group.Controls.Add(contents);
+        var label = contents.Controls["GroupHint"];
+        if (label != null)
+        {
+            var help = new FrontierHintButton("BlockHelp") { Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            help.Location = new Point(group.ClientSize.Width - help.Width - 12, 4);
+            help.Explain(group.Text, label.Text);
+            label.TextChanged += (_, __) => help.Explain(group.Text, label.Text);
+            group.TextChanged += (_, __) => help.Explain(group.Text, label.Text);
+            group.Controls.Add(help);
+        }
         return group;
     }
 

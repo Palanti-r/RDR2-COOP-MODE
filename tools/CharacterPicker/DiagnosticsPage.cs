@@ -103,7 +103,7 @@ sealed class DiagnosticsPage : FrontierPage
     Control CreateDetails()
     {
         var layout = new TableLayoutPanel { Name = "DiagnosticTabs", Dock = DockStyle.Fill,
-            ColumnCount = 3, RowCount = 2, Margin = Padding.Empty };
+            ColumnCount = 4, RowCount = 2, Margin = Padding.Empty };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -119,9 +119,16 @@ sealed class DiagnosticsPage : FrontierPage
         Control[] views = { _files, logs, network };
         string[] titles = { "Installation", "Recent logs", "Network log" };
         string[] names = { "InstallationTab", "RecentLogsTab", "NetworkLogTab" };
+        var hint = new FrontierHintButton("DetailHelp");
+        string[] descriptions = {
+            "Check the selected game folder for missing or outdated files.",
+            "Read recent game and mod messages to see what happened before an error.",
+            "Review connection attempts and timeouts. Check the log before sharing it."
+        };
         void SelectDetail(int index)
         {
             _selectedDetail = index;
+            hint.Explain(_detailTabs[index].Text, Words.Get(descriptions[index]));
             for (int i = 0; i < views.Length; i++)
             {
                 _detailTabs[i].Active = i == index;
@@ -140,8 +147,10 @@ sealed class DiagnosticsPage : FrontierPage
             layout.Controls.Add(tab, i, 0);
             body.Controls.Add(views[i]);
         }
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        layout.Controls.Add(hint, views.Length, 0);
         layout.Controls.Add(body, 0, 1);
-        layout.SetColumnSpan(body, views.Length);
+        layout.SetColumnSpan(body, layout.ColumnCount);
         SelectDetail(0);
         return layout;
     }

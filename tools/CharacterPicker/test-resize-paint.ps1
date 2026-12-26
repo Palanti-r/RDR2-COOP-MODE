@@ -270,6 +270,10 @@ try {
         $directHints = @($connection.Controls.Find('GroupHint', $true))
         if ($remoteHints.Count -ne 3 -or $directHints.Count -ne 8) { throw 'Missing connection group hints' }
         foreach ($hint in ($directHints + $remoteHints)) {
+            $trigger = $hint.Parent.Parent.Controls['BlockHelp']
+            if (!$trigger -or $trigger.Text -ne '?' -or !$trigger.TabStop -or $trigger.AccessibleDescription -ne $hint.Text) {
+                throw "Missing or stale block help for $($hint.Parent.Parent.Text)"
+            }
             if (!$hint.Text.Trim() -or $hint.Parent.Parent -isnot [Windows.Forms.GroupBox]) { throw 'Invalid group hint' }
         }
         $remoteFields = @($remoteHints | ForEach-Object { $_.Parent.Controls })
@@ -327,6 +331,10 @@ try {
                         $button.PerformClick()
                         [System.Windows.Forms.Application]::DoEvents()
                         Assert-SelectedTabColor $button
+                        $detailHelp = $page.Controls.Find('DetailHelp', $true)[0]
+                        if (!$detailHelp.Visible -or !$detailHelp.AccessibleDescription -or
+                            $detailHelp.AccessibleName -ne ($button.Text + ' help') -or
+                            !$detailHelp.Parent.ClientRectangle.Contains($detailHelp.Bounds)) { throw "Invalid help for $($button.Name)" }
                         for ($i = 0; $i -lt 3; $i++) {
                             $tab = $detailButtons[$i]
                             $view = $detailViews[$i]
@@ -351,6 +359,9 @@ try {
                 if (!$page.Visible -or !$help.Visible -or !$help.Text.Trim() -or $help.Text -ne $page.HelpText) {
                     throw "Missing or stale help on $($page.Text)"
                 }
+                $pageHelp = $tabs.Controls.Find('PageHelp', $true)[0]
+                if (!$pageHelp.Visible -or $pageHelp.AccessibleDescription -ne $page.HelpText -or
+                    !$pageHelp.Parent.ClientRectangle.Contains($pageHelp.Bounds)) { throw "Invalid page help on $($page.Text)" }
                 $labelBounds = $help.RectangleToScreen($help.ClientRectangle)
                 $pageBounds = $page.RectangleToScreen($page.ClientRectangle)
                 $needed = $help.GetPreferredSize([Drawing.Size]::new($help.Width, 0))
