@@ -55,7 +55,7 @@ static class FrontierTheme
         if (control is TabPage page) page.UseVisualStyleBackColor = false;
         control.BackColor = back;
         control.ForeColor = control.Name == "MenuSection" ? AccentText : fore;
-        if (control is Button b && !(b is FrontierButton))
+        if (control is Button b && !(b is FrontierButton) && !(b is FrontierHintButton))
         {
             b.UseVisualStyleBackColor = false;
             b.FlatStyle = FlatStyle.Flat;
@@ -106,6 +106,84 @@ static class FrontierTheme
     }
 }
 
+// A regular button keeps native Tab, Space and Enter behavior. Keep the
+// explanation available to assistive technology even without a pointer.
+sealed class FrontierHintButton : Button
+{
+    readonly ToolTip _tip = new ToolTip { InitialDelay = 250, ReshowDelay = 100, AutoPopDelay = 9000 };
+
+    public FrontierHintButton(string name)
+    {
+        Name = name;
+        Text = "?";
+        Cursor = Cursors.Hand;
+        CausesValidation = false;
+        Size = new Size(26, 26);
+        Anchor = AnchorStyles.Right;
+        Margin = new Padding(4);
+        SetStyle(FrontierTheme.RoundedPaintStyles, true);
+    }
+
+    string _message = "";
+    public void Explain(string title, string description)
+    {
+        AccessibleName = title + " help";
+        AccessibleDescription = description;
+        var lines = new List<string>();
+        string line = "";
+        foreach (var word in description.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (line.Length > 0 && line.Length + word.Length >= 46)
+            {
+                lines.Add(line);
+                line = "";
+            }
+            line += (line.Length == 0 ? "" : " ") + word;
+        }
+        lines.Add(line);
+        _message = string.Join(Environment.NewLine, lines);
+        _tip.SetToolTip(this, _message);
+    }
+
+    protected override void OnClick(EventArgs e)
+    {
+        base.OnClick(e);
+        if (Visible && !string.IsNullOrEmpty(AccessibleDescription))
+            _tip.Show(_message, this, Width / 2, Height + 3, 9000);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData != Keys.Escape) return base.ProcessCmdKey(ref msg, keyData);
+        _tip.Hide(this);
+        return true;
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        if (!Disposing && !IsDisposed) _tip.Hide(this);
+        base.OnLostFocus(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.Clear(BackColor);
+        bool active = Focused || ClientRectangle.Contains(PointToClient(MousePosition));
+        var bounds = Rectangle.Inflate(ClientRectangle, -1, -1);
+        FrontierTheme.FillRounded(e.Graphics, bounds, Height / 2f, active ? FrontierTheme.Red : FrontierTheme.Leather);
+        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle,
+            active ? FrontierTheme.Cream : FrontierTheme.AccentText,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, ClientRectangle);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _tip.Dispose();
+        base.Dispose(disposing);
+    }
+}
+
 sealed class FrontierCard : GroupBox
 {
     public FrontierCard()
@@ -118,7 +196,7 @@ sealed class FrontierCard : GroupBox
         e.Graphics.Clear(Parent?.BackColor ?? FrontierTheme.Ink);
         FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 12, FrontierTheme.Leather);
         FrontierTheme.FillRounded(e.Graphics, Rectangle.Inflate(ClientRectangle, -1, -1), 11, BackColor);
-        TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(15, 8, Math.Max(0, Width - 30), Font.Height + 4),
+        TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(15, 8, Math.Max(0, Width - 30 - Padding.Right - Font.Height), Font.Height + 4),
             FrontierTheme.Cream, TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
     }
 }
@@ -401,6 +479,7 @@ sealed class FrontierPages : UserControl
     readonly Panel _pages = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
     readonly Label _title = new Label { Font = FrontierTheme.Heading, AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
     readonly FrontierHelp _help = new FrontierHelp();
+    readonly FrontierHintButton _pageHint = new FrontierHintButton("PageHelp");
     readonly Dictionary<FrontierPage, FrontierButton> _buttons = new Dictionary<FrontierPage, FrontierButton>();
     FrontierPage _selected;
     public event EventHandler SelectedIndexChanged;
@@ -419,7 +498,8 @@ sealed class FrontierPages : UserControl
                 value.Show(); value.BringToFront();
                 _title.Text = _buttons[value].Text;
                 _help.Text = value.HelpText ?? "";
-                _help.Visible = _help.Text.Length > 0;
+                _pageHint.Explain(_title.Text, _help.Text);
+                _pageHint.Visible = _help.Visible = _help.Text.Length > 0;
                 _navigation.ScrollControlIntoView(_buttons[value]);
             }
             finally { _layout.ResumeLayout(true); }
@@ -435,13 +515,18 @@ sealed class FrontierPages : UserControl
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var paper = new FrontierPaper();
+        _layout.ColumnCount = 2;
         _layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _layout.RowStyles.Insert(0, new RowStyle(SizeType.AutoSize));
         _layout.Controls.Add(_title, 0, 0);
+        _layout.Controls.Add(_pageHint, 1, 0);
         _layout.Controls.Add(_help, 0, 1);
+        _layout.SetColumnSpan(_help, 2);
         _layout.Controls.Add(_pages, 0, 2);
+        _layout.SetColumnSpan(_pages, 2);
         paper.Controls.Add(_layout);
         var menu = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         _navigation.Controls.Add(new Label { Text = "★ RDR2 CO-OP", Height = 50, Width = 190,
@@ -468,7 +553,7 @@ sealed class FrontierPages : UserControl
             NavigationItem = true, IconKey = page.Text, Text = label ?? page.Text, Font = FrontierTheme.Navigation,
             AccessibleName = label ?? page.Text, Width = 184, Height = 44, Margin = new Padding(0, 2, 0, 6)
         };
-        button.TextChanged += (_, __) => { if (_selected == page) _title.Text = button.Text; };
+        button.TextChanged += (_, __) => { if (_selected == page) { _title.Text = button.Text; _pageHint.Explain(_title.Text, _help.Text); } };
         button.Click += (_, __) => SelectedTab = page;
         _buttons.Add(page, button);
         _navigation.Controls.Add(button);
