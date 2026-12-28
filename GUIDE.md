@@ -311,7 +311,9 @@ Choose **Select [name]** to request the character, or **Clothes / cycle outfits*
 in safe guest free roam. Q/E or Left/Right cycle only that model's native
 outfit presets on a local stand-in. Up/Down turn it. Esc returns to that
 character's page, and Esc again returns to the Character list. When you are
-playing as the same selected NPC, Enter wears the displayed outfit, returns
+playing as the same selected NPC, wait for **Enter   Wear this outfit**. The
+preview must render with a stable outfit hash and component count for half a
+second. Inspect the front and back before choosing. Enter wears the outfit, returns
 to the character page, and co-op shares the appearance with your partners.
 Other characters' clothes are preview-only until you are playing as them.
 Epilogue John can be previewed here and wears clothes through his story wardrobe.
@@ -521,9 +523,13 @@ If the password is rejected, reopen **F10 twice → Games**, press **R** to refr
 
 ### Character invisibility, bathing and haircuts
 
-For NPC guests, use **Character → [character name] → Clothes / cycle outfits** to preview and wear a model-specific outfit in free roam. Automatic recovery only detects
-persistently empty components; partial or incompatible nonempty outfits may
-still need manual recovery. John uses the native protagonist system and his
+For NPC guests, use **Character → [character name] → Clothes / cycle outfits** to preview and wear a model-specific outfit in free roam. If the body or clothes look wrong, close the preview, stand on foot in free roam
+and choose **Character → [current NPC] → Restore default clothes**. This clears
+the saved session choice and requests the first native preset after checking it
+exists. A persistently empty outfit also falls back to the default in safe free
+roam. When the game cannot read every component or the outfit exceeds the
+48-piece network limit, friends keep the last shared look. Enable Network
+debugging and look for `guest_outfit_sync_deferred` if a friend sees old clothes. John uses the native protagonist system and his
 bath compatibility on a switched Arthur save remains under investigation.
 
 Before reproducing, select **F10 → Character → Appearance diagnostics (60 seconds)**.
