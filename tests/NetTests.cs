@@ -2234,6 +2234,10 @@ static partial class NetTests
 
     static void GuestPreviewRules()
     {
+        Check(GuestOutfitPreview.StartIndex(-1, 4, 1) == 0 && GuestOutfitPreview.StartIndex(-1, 4, -1) == 3, "new guest preview");
+        Check(GuestOutfitPreview.StartIndex(3, 4, 1) == 0 && GuestOutfitPreview.StartIndex(2, 4, -1) == 1, "cycle from session choice");
+        Check(GuestOutfitPreview.StartIndex(2, 4, 0) == 2 && GuestOutfitPreview.StartIndex(8, 1, 1) == 0, "submenu and smaller lists");
+        Check(GuestOutfitPreview.StartIndex(-1, 0, -1) == 0 && GuestOutfitPreview.StartIndex(-1, 300, -1) == 255, "empty and capped lists");
         var preview = new GuestOutfitPreview();
         Check(!preview.Observe(0, 7, true, 1, 0) && !preview.Observe(0, 7, true, 1, 5000), "single component");
         Check(!preview.Observe(0, 7, true, 8, 5100) && !preview.Observe(0, 7, true, 9, 5600), "still streaming");

@@ -9,6 +9,15 @@ namespace RDR2Coop.Net
         uint _outfit;
         long _since;
 
+        // A new character starts at the first (Right) or last (Left) preset.
+        // On the current guest, step from the session choice instead.
+        public static int StartIndex(int current, int count, int direction)
+        {
+            if (!GuestOutfitRecovery.ValidPreset(current, count))
+                return direction < 0 ? GuestOutfitRecovery.CyclePreset(0, count, -1) : 0;
+            return GuestOutfitRecovery.CyclePreset(current, count, direction);
+        }
+
         public void Reset() => _preset = -1;
 
         public bool Observe(int preset, uint outfit, bool renderable, int components, long now)

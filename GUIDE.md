@@ -154,7 +154,7 @@ The Session tab always shows the current relay ping at the bottom right; `Ping: 
 | Character | Select a supported guest character or restore the original story character. |
 | Key Bindings | Reassign or disable co-op shortcuts immediately. |
 
-Use **Q/E**, Left/Right or Tab to change tabs, Up/Down to select a row,
+Use **Q/E** or Tab to change tabs, Up/Down to select a row,
 Enter to activate it, and Esc to close/go back. Options depend on the session
 and current gameplay state.
 
@@ -306,7 +306,13 @@ Select your guest character using **F10 → Character** in Story Mode. The in-ga
 
 ### Clothing and cutscenes (experimental)
 
-Open **F10 twice → Character → [character name]** for that character's own page.
+Open **F10 twice → Character** as a guest on foot in free roam. Highlight an NPC
+and press **Left/Right** to preview outfits directly. Keep cycling with Left/Right
+or Q/E. **Enter** selects the character and outfit together. The game applies
+the outfit after the character loads. **Esc** returns to the highlighted row
+without changing your choice. The outfit choice lasts for the session.
+
+Press **Enter** on a character in the list to open their own page.
 Choose **Select [name]** to request the character, or **Clothes / cycle outfits**
 in safe guest free roam. Q/E or Left/Right cycle only that model's native
 outfit presets on a local stand-in. Up/Down turn it. Esc returns to that
@@ -315,7 +321,7 @@ playing as the same selected NPC, wait for **Enter   Wear this outfit**. The
 preview must render with a stable outfit hash and component count for half a
 second. Inspect the front and back before choosing. Enter wears the outfit, returns
 to the character page, and co-op shares the appearance with your partners.
-Other characters' clothes are preview-only until you are playing as them.
+In this submenu, other characters' clothes are preview-only.
 Epilogue John can be previewed here and wears clothes through his story wardrobe.
 Baths, haircuts and missions pause outfit changes. Some NPC models have limited
 support for protagonist clothing and story animations.

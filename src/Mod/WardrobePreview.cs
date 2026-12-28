@@ -20,6 +20,7 @@ namespace RDR2Coop.Mod
         readonly GuestOutfitPreview _preview = new GuestOutfitPreview();
         readonly Func<int, bool> _wear;
         readonly Action _back;
+        readonly int _current, _direction;
         readonly Stopwatch _clock = Stopwatch.StartNew();
         bool _requested, _ready;
         int _index, _shown = -1, _count;
@@ -28,7 +29,7 @@ namespace RDR2Coop.Mod
 
         public int Actor { get; private set; }
 
-        public WardrobePreview(string name, uint model, bool clean, Func<bool> safe, Func<int, bool> wear, Action back)
+        public WardrobePreview(string name, uint model, bool clean, Func<bool> safe, Func<int, bool> wear, Action back, int current, int direction)
         {
             _name = name;
             _model = model;
@@ -36,6 +37,8 @@ namespace RDR2Coop.Mod
             _safe = safe;
             _wear = wear;
             _back = back;
+            _current = current;
+            _direction = direction;
         }
 
         internal static int Presets(int ped) => Function.Call<int>(0x10C70A515BC03707UL, ped);
@@ -87,6 +90,7 @@ namespace RDR2Coop.Mod
                 Draw(_clock.ElapsedMilliseconds - _outfitSince < 2000 ? "Loading outfits…" : "No indexed outfits available.");
                 return;
             }
+            if (_shown < 0) _index = GuestOutfitPreview.StartIndex(_current, _count, _direction);
             if (_index >= _count) _index = 0;
             if (_shown != _index)
             {
@@ -126,9 +130,9 @@ namespace RDR2Coop.Mod
             var lines = new List<(string, Color)> { (_name + "  /  Clothes", Color.Gold), (status, Color.White) };
             if (_count > 1) lines.Add(("Q / E or Left / Right   Cycle outfits", Color.White));
             if (Actor != 0) lines.Add(("Up / Down   Turn character", Color.White));
-            if (_wear != null && _ready) lines.Add(("Enter   Wear this outfit", Color.White));
+            if (_wear != null && _ready) lines.Add((_direction == 0 ? "Enter   Wear this outfit" : "Enter   Select character + outfit", Color.White));
             if (_wear == null) lines.Add(("Preview only", Color.LightGray));
-            lines.Add(("Esc   Back to " + _name, Color.LightGray));
+            lines.Add((_direction == 0 ? "Esc   Back to " + _name : "Esc   Back to character list", Color.LightGray));
             Ui.Panel(lines, 350f);
         }
 
@@ -160,7 +164,7 @@ namespace RDR2Coop.Mod
                 bool worn = _wear(_index);
                 string message = worn ? $"Outfit {_index + 1} selected for {_name}." : "The outfit is unavailable on your current character.";
                 PickList.Close();
-                _back();
+                if (_direction == 0 || !worn) _back();
                 CoopScript.Say(message);
             }
         }
