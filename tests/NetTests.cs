@@ -171,6 +171,7 @@ static partial class NetTests
         Run("snapshot history, wraparound and movement between packets", SnapshotHistoryRules);
         Run("bounded relay login windows", RelayLoginWindows);
         Run("socket relay buffer ownership and forwarding allocations", RelayBufferOwnership);
+        Run("guest clothes wait for a stable preview and complete snapshots", GuestPreviewRules);
         Run("NPC outfit recovery waits for safe persistent empty components", GuestOutfitRecoveryRules);
         Run("selected NPC default outfit: once per selection, safe stable ped and native preset", GuestDefaultOutfitRules);
         Run("explicit NPC outfit survives automatic defaults and recognized reset", GuestOutfitSelectionRules);
@@ -2229,6 +2230,22 @@ static partial class NetTests
         Check(s.Record(3500, null, false) == null, "open gates clear the memory without a report");
         Check(s.Record(3600, "bow_drawn", false) == null, "a repeat block waits out the cooldown");
         Check(s.Record(5700, "bow_drawn", false) == "bow_drawn", "and reports once it expires");
+    }
+
+    static void GuestPreviewRules()
+    {
+        var preview = new GuestOutfitPreview();
+        Check(!preview.Observe(0, 7, true, 1, 0) && !preview.Observe(0, 7, true, 1, 5000), "single component");
+        Check(!preview.Observe(0, 7, true, 8, 5100) && !preview.Observe(0, 7, true, 9, 5600), "still streaming");
+        Check(!preview.Observe(0, 8, true, 9, 6100) && preview.Observe(0, 8, true, 9, 6600), "stable hash");
+        Check(!preview.Observe(1, 8, true, 9, 6610), "cycling restarts timer");
+        Check(!preview.Observe(1, 8, false, 9, 7200) && !preview.Observe(1, 8, true, 9, 7900), "render interrupted");
+        preview.Reset();
+        Check(!preview.Observe(1, 8, true, 9, 9000), "reapplying the same preset");
+        Check(!preview.Observe(2, 0, true, 8, 9100) && preview.Observe(2, 0, true, 8, 9600), "unnamed outfit");
+        Check(GuestOutfitPreview.CompleteSnapshot(10, 10) && !GuestOutfitPreview.CompleteSnapshot(10, 9)
+            && !GuestOutfitPreview.CompleteSnapshot(1, 1)
+            && !GuestOutfitPreview.CompleteSnapshot(Appearance.MaxTags + 1, Appearance.MaxTags), "no partial remote replacements");
     }
 
     static void GuestDefaultOutfitRules()

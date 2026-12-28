@@ -851,7 +851,16 @@ namespace RDR2Coop.Mod
             {
                 _lastLookCheck = now;
                 var look = Looks.Capture(me.Handle);
-                if (look.Tags.Count > 0 && _lookSender.ShouldSend(look.Signature(), now, out bool changed))
+                bool complete = true;
+                if (!_link.IAmHost && CharacterPolicy.NeedsDefaultOutfit(_guestCharacter)
+                    && look.Model == MISC.GET_HASH_KEY(_guestCharacter))
+                {
+                    int components = PED._GET_NUM_COMPONENTS_IN_PED(me.Handle);
+                    complete = GuestOutfitPreview.CompleteSnapshot(components, look.Tags.Count);
+                    if (!complete && _networkDebug)
+                        _networkLog.Write($"component=mod event=guest_outfit_sync_deferred model={look.Model:X8} components={components} tags={look.Tags.Count}");
+                }
+                if (complete && look.Tags.Count > 0 && _lookSender.ShouldSend(look.Signature(), now, out bool changed))
                 {
                     if (changed) Log($"our look: {look.Tags.Count} pieces");
                     _link.SendAppearance(look);
@@ -1592,10 +1601,40 @@ namespace RDR2Coop.Mod
                 ("Raise bandana", () => WearBandana(modelName, model, true)),
                 ("Lower bandana", () => WearBandana(modelName, model, false))
             };
+            if (CharacterPolicy.NeedsDefaultOutfit(modelName)
+                && string.Equals(modelName, _guestCharacter, StringComparison.OrdinalIgnoreCase))
+                rows.Insert(2, ("Restore default clothes", () => RestoreGuestClothes(modelName, model)));
             string hint = CharacterPolicy.NeedsDefaultOutfit(modelName)
                 ? "Preview this character's outfits. Wear only while playing as this character."
                 : "Preview John's outfits here; change his clothes in the native story wardrobe.";
             PickList.Open("Character / " + name, rows, _browser.ReturnToList, hint);
+        }
+
+        void RestoreGuestClothes(string modelName, uint model)
+        {
+            var ped = Game.Player.Character;
+            if (_guestModelTransition.Active || !CanSwapGuestCharacter(ped)
+                || !GuestOutfitRecovery.CanWearModel(ENTITY.GET_ENTITY_MODEL(ped.Handle), model,
+                    MISC.GET_HASH_KEY(_guestCharacter), CharacterPolicy.NeedsDefaultOutfit(modelName)))
+            {
+                Say("Restore clothes as the selected guest on foot in free roam.");
+                return;
+            }
+            // Do not require render readiness here. A broken outfit can prevent it.
+            // TryEquip checks the native preset before resetting any components.
+            if (!WardrobePreview.TryEquip(ped.Handle, CharacterPolicy.DefaultOutfitPreset, clean: true))
+            {
+                Say("Default clothes unavailable. Your selection was kept.");
+                return;
+            }
+            _guestOutfitSelection.Clear();
+            _guestDefaultOutfit.Clear();
+            _guestOutfitRecovery.Reset();
+            _outfitPublishAfter = _clock.ElapsedMilliseconds + 2000;
+            _lastLookCheck = long.MinValue / 2;
+            _lookSender.Resend();
+            _networkLog.Write($"component=mod event=guest_outfit_reset model={model:X8}");
+            Say("Restoring default clothes.");
         }
 
         void WearBandana(string modelName, uint model, bool raised)
@@ -1658,7 +1697,7 @@ namespace RDR2Coop.Mod
             Func<int, bool> wear = null;
             if (GuestOutfitRecovery.CanWearModel(original, model, MISC.GET_HASH_KEY(_guestCharacter),
                 CharacterPolicy.NeedsDefaultOutfit(modelName))) wear = Wear;
-            PickList.OpenWardrobe(new WardrobePreview(name, model, Safe, wear, () => OpenCharacterPage(name, modelName)));
+            PickList.OpenWardrobe(new WardrobePreview(name, model, CharacterPolicy.NeedsCleanOutfit(modelName), Safe, wear, () => OpenCharacterPage(name, modelName)));
         }
 
         void SelectGuestCharacter(string name, string model)
@@ -2019,7 +2058,13 @@ namespace RDR2Coop.Mod
             }
             if (!_guestOutfitRecovery.ShouldRepair(ped.Handle, MISC.GET_HASH_KEY(_guestCharacter), safe, count, now)) return;
             _networkLog.Write($"component=mod event=guest_outfit_recovery model={MISC.GET_HASH_KEY(_guestCharacter):X8} components={count}");
-            InitializeGuestOutfit(ped, MISC.GET_HASH_KEY(_guestCharacter));
+            // Do not retry a selected preset indefinitely when it left the guest empty.
+            if (_guestOutfitSelection.HasSelection(model))
+            {
+                _guestOutfitSelection.Clear();
+                Say("Outfit did not load. Restoring default clothes.");
+            }
+            InitializeGuestOutfit(ped, model);
             _lastLookCheck = long.MinValue / 2;
             _lookSender.Resend();
         }

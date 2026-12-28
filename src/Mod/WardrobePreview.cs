@@ -16,6 +16,8 @@ namespace RDR2Coop.Mod
         readonly string _name;
         readonly uint _model;
         readonly Func<bool> _safe;
+        readonly bool _clean;
+        readonly GuestOutfitPreview _preview = new GuestOutfitPreview();
         readonly Func<int, bool> _wear;
         readonly Action _back;
         readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -26,10 +28,11 @@ namespace RDR2Coop.Mod
 
         public int Actor { get; private set; }
 
-        public WardrobePreview(string name, uint model, Func<bool> safe, Func<int, bool> wear, Action back)
+        public WardrobePreview(string name, uint model, bool clean, Func<bool> safe, Func<int, bool> wear, Action back)
         {
             _name = name;
             _model = model;
+            _clean = clean;
             _safe = safe;
             _wear = wear;
             _back = back;
@@ -45,6 +48,13 @@ namespace RDR2Coop.Mod
             Function.Call(0x77FF8D35EEC6BBC4UL, ped, preset, false);
             PED._UPDATE_PED_VARIATION(ped, false, true, true, true, false);
             return true;
+        }
+
+        bool Ready()
+        {
+            bool rendered = Peds.IsRenderable(Actor);
+            return _preview.Observe(_index, rendered ? PED._GET_PED_META_OUTFIT_HASH(Actor) : 0u,
+                rendered, rendered ? PED._GET_NUM_COMPONENTS_IN_PED(Actor) : 0, _clock.ElapsedMilliseconds);
         }
 
         public void Tick()
@@ -73,6 +83,7 @@ namespace RDR2Coop.Mod
             if (_count <= 0)
             {
                 _ready = false;
+                _preview.Reset();
                 Draw(_clock.ElapsedMilliseconds - _outfitSince < 2000 ? "Loading outfits…" : "No indexed outfits available.");
                 return;
             }
@@ -80,13 +91,14 @@ namespace RDR2Coop.Mod
             if (_shown != _index)
             {
                 _ready = false;
-                if (!TryEquip(Actor, _index)) { Finish("The game could not apply this preset."); return; }
+                _preview.Reset();
+                if (!TryEquip(Actor, _index, _clean)) { Finish("The game could not apply this preset."); return; }
                 _shown = _index;
                 _outfitSince = _clock.ElapsedMilliseconds;
                 Draw("Loading outfit…");
                 return;
             }
-            _ready = Peds.IsRenderable(Actor) && PED._GET_NUM_COMPONENTS_IN_PED(Actor) > 0;
+            _ready = Ready();
             string status = $"Outfit {_index + 1} of {_count}";
             if (!_ready) status += _clock.ElapsedMilliseconds - _outfitSince < 3000 ? "  (loading)" : "  (unavailable)";
             Draw(status);
@@ -143,7 +155,7 @@ namespace RDR2Coop.Mod
                 _heading += key == Keys.Up ? 30f : -30f;
                 ENTITY.SET_ENTITY_HEADING(Actor, _heading);
             }
-            else if (key == Keys.Enter && _wear != null && _shown == _index && _ready)
+            else if (key == Keys.Enter && _wear != null && _shown == _index && _ready && Ready())
             {
                 bool worn = _wear(_index);
                 string message = worn ? $"Outfit {_index + 1} selected for {_name}." : "The outfit is unavailable on your current character.";
