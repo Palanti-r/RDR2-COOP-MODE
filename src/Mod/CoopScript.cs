@@ -1580,7 +1580,8 @@ namespace RDR2Coop.Mod
                 ServerBrowser.Extras.Add(new MenuExtra(
                     () => Listed() ? preset.name + (string.Equals(preset.model, _guestCharacter, StringComparison.OrdinalIgnoreCase) ? " (selected)" : "") : null,
                     () => OpenCharacterPage(preset.name, preset.model), MenuExtra.Character,
-                    () => "Open " + preset.name + "'s character and model-specific clothes."));
+                    () => "Left / Right previews outfits. Enter opens " + preset.name + "'s menu.",
+                    cycleOutfit: direction => OpenWardrobe(preset.name, preset.model, MISC.GET_HASH_KEY(preset.model), direction)));
             }
         }
 
@@ -1660,12 +1661,17 @@ namespace RDR2Coop.Mod
             _lookSender.Resend();
         }
 
-        void OpenWardrobe(string name, string modelName, uint model)
+        void OpenWardrobe(string name, string modelName, uint model, int direction = 0)
         {
+            void Back()
+            {
+                if (direction == 0) OpenCharacterPage(name, modelName);
+                else _browser.ReturnToList();
+            }
             var player = Game.Player.Character;
             if (_guestModelTransition.Active || !CanSwapGuestCharacter(player))
             {
-                OpenCharacterPage(name, modelName);
+                Back();
                 Say("Join as a guest and stand on foot in free roam to preview clothes.");
                 return;
             }
@@ -1697,15 +1703,22 @@ namespace RDR2Coop.Mod
             Func<int, bool> wear = null;
             if (GuestOutfitRecovery.CanWearModel(original, model, MISC.GET_HASH_KEY(_guestCharacter),
                 CharacterPolicy.NeedsDefaultOutfit(modelName))) wear = Wear;
-            PickList.OpenWardrobe(new WardrobePreview(name, model, CharacterPolicy.NeedsCleanOutfit(modelName), Safe, wear, () => OpenCharacterPage(name, modelName)));
+            else if (direction != 0 && CharacterPolicy.NeedsDefaultOutfit(modelName))
+            {
+                // Queue this preset for the new model. Never equip it on the old ped.
+                wear = preset => Safe() && SelectGuestCharacter(name, modelName, preset);
+            }
+            int currentPreset = original == model ? _guestOutfitSelection.PresetFor(model) : -1;
+            PickList.OpenWardrobe(new WardrobePreview(name, model, CharacterPolicy.NeedsCleanOutfit(modelName),
+                Safe, wear, Back, currentPreset, direction));
         }
 
-        void SelectGuestCharacter(string name, string model)
+        bool SelectGuestCharacter(string name, string model, int? outfit = null)
         {
             if (_link != null && _link.State == LinkState.Connected && _link.IAmHost)
             {
                 Say("Arthur Morgan is locked for the host.");
-                return;
+                return false;
             }
             try
             {
@@ -1715,15 +1728,19 @@ namespace RDR2Coop.Mod
             {
                 Log("Could not save guest character selection: " + ex.Message);
                 Say("Could not save your character selection. Check RDR2Coop.log for details.");
-                return;
+                return false;
             }
 
             uint selectedModel = CharacterPolicy.NeedsDefaultOutfit(model) ? MISC.GET_HASH_KEY(model) : 0u;
-            _guestOutfitSelection.KeepOnly(selectedModel);
+            if (outfit.HasValue)
+                _guestOutfitSelection.Choose(selectedModel, outfit.Value, 0u, _clock.ElapsedMilliseconds);
+            else
+                _guestOutfitSelection.KeepOnly(selectedModel);
             _guestDefaultOutfit.Request(selectedModel, _guestOutfitSelection.PresetFor(selectedModel));
             _nextGuestCharacterReadMs = 0;
             _nextGuestCharacterAttemptMs = 0;
-            Say("Selected: " + name + ". Applies in guest free roam.");
+            if (!outfit.HasValue) Say("Selected: " + name + ". Applies in guest free roam.");
+            return true;
         }
 
         void ReadGuestCharacter(long now)

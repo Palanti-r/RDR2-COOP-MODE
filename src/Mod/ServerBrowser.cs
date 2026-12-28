@@ -23,13 +23,15 @@ namespace RDR2Coop.Mod
         public const string PlayTogether = "Play together", Visuals = "Visuals", Character = "Character", Bindings = "Key Bindings";
         public readonly Func<string> Label;
         public readonly Action Act;
+        public readonly Action<int> CycleOutfit;
         public readonly string Section;   // the tab it's listed under
         public readonly Func<string> Help;  // what it does, for the menu's details panel (null: the label says it)
         public readonly bool Live;
-        public MenuExtra(Func<string> label, Action act, string section = PlayTogether, Func<string> help = null, bool live = false)
+        public MenuExtra(Func<string> label, Action act, string section = PlayTogether, Func<string> help = null, bool live = false, Action<int> cycleOutfit = null)
         {
             Label = label;
             Act = act;
+            CycleOutfit = cycleOutfit;
             Section = section;
             Help = help;
             Live = live || section == Visuals;
@@ -173,6 +175,13 @@ namespace RDR2Coop.Mod
             _mode = Mode.Closed;
         }
 
+        Action<int> SelectedOutfitAction(List<Room> rooms)
+        {
+            if (Tabs[_tab] != MenuExtra.Character || rooms == null || _selected < 0 || _selected >= rooms.Count) return null;
+            int extra = rooms[_selected].Extra;
+            return extra >= 0 && extra < Extras.Count ? Extras[extra].CycleOutfit : null;
+        }
+
         void Refresh()
         {
             // The menu rows (decided here, on the game's thread) show at once; servers once found.
@@ -240,8 +249,14 @@ namespace RDR2Coop.Mod
             {
                 case Keys.Up: Step(-1); return true;
                 case Keys.Down: Step(1); return true;
-                case Keys.Left: case Keys.Q: SwitchTab(-1); return true;
-                case Keys.Right: case Keys.E: case Keys.Tab: SwitchTab(1); return true;
+                case Keys.Left: case Keys.Right:
+                    int direction = key == Keys.Left ? -1 : 1;
+                    var cycle = SelectedOutfitAction(rooms);
+                    if (cycle == null) SwitchTab(direction);
+                    else { Close(); cycle(direction); }
+                    return true;
+                case Keys.Q: SwitchTab(-1); return true;
+                case Keys.E: case Keys.Tab: SwitchTab(1); return true;
                 case Keys.R: Refresh(); return true;
                 case Keys.F:
                     _mode = Mode.Search;
@@ -500,6 +515,7 @@ namespace RDR2Coop.Mod
             Ui.Box(X0 + Pad, fy - 14f, W - 2 * Pad, 1f, RuleC);
             Ui.TextAt($"MOD v{BuildInfo.Version} | Protocol {Protocol.Version}", X0 + Pad, fy + 2f, 0.30f, Cream, Ui.BodyFont);
             var keys = new List<(string what, string key)> { ("Select", "ENTER") };
+            if (SelectedOutfitAction(rooms) != null) keys.Add(("Outfits", "LEFT/RIGHT"));
             if (Tabs[_tab] == Games) { keys.Add(("Find a game", "F")); keys.Add(("Look again", "R")); }
             if (CapturingBinding)
             {
