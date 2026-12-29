@@ -306,12 +306,39 @@ try {
         $mode.SelectedIndex = 0
         $photo = $picker.Controls.Find('FrontierPhoto', $true)[0]
         if (!$photo) { throw 'Launcher photo missing' }
+        $wallet = $photo.Controls.Find('WalletSelector', $true)[0]
+        $address = $wallet.Controls.Find('WalletAddress', $true)[0]
+        $copy = $wallet.Controls.Find('CopyWallet', $true)[0]
+        if ($address -isnot [Windows.Forms.Label]) { throw 'Wallet address must be read only' }
+        $destinations = [ordered]@{
+            TRC20 = 'TKBvgSCEGkzz2gKz5qzsD9uVWWkjJxZh3b'
+            ARB = '0x09d2ea30da9d1430e570fd16341a726bf5609cba'
+            TON = 'UQDYZK_DrJV12PpKsAZUjaeZ0EscVaTvC-vf4MUIEv7bRoHc'
+            ETH = '0x09d2ea30da9d1430e570fd16341a726bf5609cba'
+        }
+        $picker.ClientSize = [Drawing.Size]::new(1420, 870)
+        foreach ($network in $destinations.Keys) {
+            $option = $wallet.Controls.Find("Wallet$network", $true)[0]
+            $option.PerformClick()
+            [System.Windows.Forms.Application]::DoEvents()
+            if (($address.Text -replace '\s','') -cne $destinations[$network]) { throw "Address mismatch $network" }
+            $bitmap = [Drawing.Bitmap]::new($photo.Width, $photo.Height)
+            try {
+                $photo.DrawToBitmap($bitmap, $photo.ClientRectangle)
+                $bitmap.Save((Join-Path $env:RUNNER_TEMP "wallet-$network.png"), [Drawing.Imaging.ImageFormat]::Png)
+            } finally { $bitmap.Dispose() }
+            if ($env:GITHUB_ACTIONS -eq 'true') {
+                $copy.PerformClick()
+                if ([Windows.Forms.Clipboard]::GetText() -cne $destinations[$network]) { throw "Clipboard mismatch $network" }
+            }
+        }
         foreach ($width in @(960, 1190, 1260, 1440, 1200)) {
             $picker.ClientSize = [Drawing.Size]::new($width, 720)
             foreach ($page in $pages) {
                 $tabs.SelectedTab = $page
                 [System.Windows.Forms.Application]::DoEvents()
                 $side = $photo.GetType().GetProperty('QrSide', $fields).GetValue($photo)
+                if ($wallet.Bottom -gt $photo.Height -or $wallet.Right -gt $photo.Width) { throw 'Wallet clipped' }
                 if (!$photo.Visible -or $photo.Width -lt 230 -or $side -lt 128 -or $side -gt $photo.Width -or
                     $photo.Top -ne 0 -or $photo.Right -ne $picker.ClientSize.Width -or
                     $photo.Height -ne $picker.ClientSize.Height -or $tabs.Parent.Parent.Right -ne $photo.Left -or

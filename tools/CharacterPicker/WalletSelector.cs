@@ -1,0 +1,156 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+// The QR resource is keyed by the exact address used for display and copy.
+// Only the network can be changed. No file, INI or network lookup is used.
+sealed class WalletSelector : Panel
+{
+    const string Evm = "0x09d2ea30da9d1430e570fd16341a726bf5609cba";
+    static readonly (string code, string network, string address)[] Networks =
+    {
+        ("TRC20", "TRON (TRC20)", "TKBvgSCEGkzz2gKz5qzsD9uVWWkjJxZh3b"),
+        ("ARB", "Arbitrum One", Evm),
+        ("TON", "TON", "UQDYZK_DrJV12PpKsAZUjaeZ0EscVaTvC-vf4MUIEv7bRoHc"),
+        ("ETH", "Ethereum", Evm)
+    };
+
+    readonly NetworkButton[] choices = new NetworkButton[Networks.Length];
+    readonly FrontierButton copy = new FrontierButton { Name = "CopyWallet", Text = "Copy address", Accent = true };
+    readonly Timer feedback = new Timer { Interval = 2000 };
+    readonly Label address = new Label { Name = "WalletAddress", TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false };
+    readonly Label title = new Label { Name = "WalletNetwork", TextAlign = ContentAlignment.MiddleCenter };
+    int selected;
+    public Bitmap Code { get; private set; }
+
+    public WalletSelector()
+    {
+        Name = "WalletSelector";
+        SetStyle(FrontierTheme.RoundedPaintStyles, true);
+        title.Font = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Pixel);
+        address.Font = new Font("Consolas", 13, GraphicsUnit.Pixel);
+        copy.Font = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Pixel);
+        Controls.Add(title);
+        for (int i = 0; i < choices.Length; i++)
+        {
+            int index = i;
+            var option = new NetworkButton { Name = "Wallet" + Networks[i].code, Text = Networks[i].code,
+                AccessibleName = Networks[i].network, TabIndex = i, Cursor = Cursors.Hand };
+            option.Click += (_, __) => Choose(index);
+            choices[i] = option;
+            Controls.Add(option);
+        }
+        Controls.Add(address);
+        Controls.Add(copy);
+        copy.TabIndex = choices.Length;
+        copy.Click += (_, __) =>
+        {
+            try { Clipboard.SetText(Networks[selected].address); copy.Text = "Copied"; }
+            catch (System.Runtime.InteropServices.ExternalException) { copy.Text = "Copy failed"; }
+            feedback.Stop();
+            feedback.Start();
+        };
+        feedback.Tick += (_, __) => { feedback.Stop(); copy.Text = "Copy address"; };
+        Choose(0);
+    }
+
+    void Choose(int index)
+    {
+        var entry = Networks[index];
+        using (var stream = typeof(WalletSelector).Assembly.GetManifestResourceStream("Wallet." + entry.address + ".png"))
+        using (var image = Image.FromStream(stream))
+        {
+            var next = new Bitmap(image);
+            Code?.Dispose();
+            Code = next;
+        }
+        selected = index;
+        feedback.Stop();
+        copy.Text = "Copy address";
+        title.Text = "USDT  /  " + entry.network;
+        int split = entry.address.Length / 2;
+        address.Text = entry.address.Insert(split, Environment.NewLine);
+        address.AccessibleName = entry.address;
+        for (int i = 0; i < choices.Length; i++)
+        {
+            choices[i].Active = i == index;
+            choices[i].AccessibleDescription = i == index ? "Selected" : "";
+            choices[i].Invalidate();
+        }
+        Parent?.Invalidate();
+    }
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        if (choices == null || choices[choices.Length - 1] == null) return;
+        int w = Width - 16;
+        title.SetBounds(6, 4, Width - 12, 27);
+        for (int i = 0; i < choices.Length; i++)
+            choices[i].SetBounds(8 + i * w / 4, 35, w / 4 - 2, 54);
+        address.SetBounds(3, 92, Width - 6, 45);
+        copy.SetBounds(9, 142, Width - 18, 38);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { feedback.Dispose(); Code?.Dispose(); }
+        base.Dispose(disposing);
+    }
+
+    sealed class NetworkButton : Button
+    {
+        public bool Active;
+        public NetworkButton()
+        {
+            SetStyle(FrontierTheme.RoundedPaintStyles, true);
+            Font = new Font("Segoe UI", 11, FontStyle.Bold, GraphicsUnit.Pixel);
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            FrontierTheme.FillRounded(g, ClientRectangle, 6, Active ? FrontierTheme.Gold : FrontierTheme.Surface);
+            FrontierTheme.FillRounded(g, Rectangle.Inflate(ClientRectangle, -2, -2), 5, Active ? FrontierTheme.Leather : FrontierTheme.Surface);
+            var state = g.Save();
+            g.TranslateTransform(Width / 2f - 13, 5);
+            using (var pen = new Pen(Color.White, 1.5f) { LineJoin = LineJoin.Round })
+            {
+                switch (Text)
+                {
+                    case "TRC20":
+                        g.FillEllipse(Brushes.Firebrick, 0, 0, 26, 26);
+                        g.DrawPolygon(pen, new[] { new Point(5,5), new Point(17,7), new Point(21,11), new Point(12,22) });
+                        g.DrawLines(pen, new[] { new Point(5,5), new Point(14,13), new Point(17,7) });
+                        g.DrawLines(pen, new[] { new Point(21,11), new Point(14,13), new Point(12,22) });
+                        break;
+                    case "ARB":
+                        g.FillPolygon(Brushes.SteelBlue, new[] { new Point(2,7), new Point(13,1), new Point(24,7), new Point(24,19), new Point(13,25), new Point(2,19) });
+                        pen.Width = 2.5f;
+                        g.DrawLine(pen, 5,19,11,7);
+                        g.DrawLine(pen, 10,20,16,7);
+                        pen.Color = Color.LightSkyBlue;
+                        g.DrawLine(pen, 17,12,21,20);
+                        g.DrawLine(pen, 14,17,17,22);
+                        break;
+                    case "TON":
+                        g.FillEllipse(Brushes.DodgerBlue, 0, 0, 26, 26);
+                        g.DrawPolygon(pen, new[] { new Point(5,7), new Point(21,7), new Point(13,21) });
+                        g.DrawLine(pen, 13,7,13,21);
+                        break;
+                    case "ETH":
+                        g.FillEllipse(Brushes.RoyalBlue, 0, 0, 26, 26);
+                        g.FillPolygon(Brushes.White, new[] { new Point(13,2), new Point(20,13), new Point(13,16), new Point(6,13) });
+                        g.FillPolygon(Brushes.LightSteelBlue, new[] { new Point(13,2), new Point(20,13), new Point(13,16) });
+                        g.FillPolygon(Brushes.White, new[] { new Point(6,15), new Point(13,18), new Point(20,15), new Point(13,24) });
+                        break;
+                }
+            }
+            g.Restore(state);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 31, Width, 20), FrontierTheme.Cream,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            if (Focused) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -3, -3), Color.White, FrontierTheme.Ink);
+        }
+    }
+}

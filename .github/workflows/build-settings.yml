@@ -130,6 +130,14 @@ jobs:
         shell: powershell
         run: ./tools/CharacterPicker/test-resize-paint.ps1 -Package ./dist/RDR2-COOP.zip
 
+      - name: Save wallet panel previews
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Wallet-previews
+          path: ${{ runner.temp }}/wallet-*.png
+          if-no-files-found: error
+
   publish:
     needs: [build, test-uninstall]
     if: github.event_name == 'push' && needs.build.outputs.release_version != ''
