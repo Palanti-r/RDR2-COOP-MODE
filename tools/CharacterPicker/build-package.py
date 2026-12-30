@@ -249,7 +249,57 @@ def unpack_personal_lml(archive, folder):
     return lml_runtime_files(folder)
 
 
-def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
+# The reviewed 1-0 ZIP is XML-only. The similarly named 2-0 ZIP changes
+# ONLINE_AUDIO. Never auto-select between them or import native plugins.
+OCU_SHA256 = "659efb2411736970f36e9750dd9819d0e306b7aa9328a37fd36ff2c7c7e524ad"
+
+
+def personal_unlocker(source):
+    from io import BytesIO
+    from xml.etree import ElementTree as ET
+
+    if not source.is_file() or source.stat().st_size > 1024 * 1024:
+        raise SystemExit("Supply the original Online Content Unlocker 1-0 ZIP.")
+    data = source.read_bytes()
+    if hashlib.sha256(data).hexdigest() != OCU_SHA256:
+        raise SystemExit("Expected the reviewed XML-only Online Content Unlocker 1-0 ZIP.")
+    with ZipFile(BytesIO(data)) as archive:
+        files = {item.filename: archive.read(item) for item in archive.infolist() if not item.is_dir()}
+
+    folder = "lml/Online Content Unlocker/"
+    manifest = folder + "install.xml"
+    root = ET.fromstring(files[manifest])
+    resource = root.find("./Resources/Resource")
+    # MP009 is supplied separately. No MP009/Dlc file exists in this package.
+    # The original patchpack section duplicates MP001 and points at absent folders.
+    for entry in resource.findall("FileReplacement"):
+        if entry.findtext("GamePath").lower().startswith(("dlc_mp009:", "dlc_patchpack_")):
+            resource.remove(entry)
+    for pack in ("001", "003"):
+        for subdir in ("", "Dlc/"):
+            entry = ET.SubElement(resource, "FileReplacement")
+            ET.SubElement(entry, "GamePath").text = f"dlc_patchpack_mp{pack}:/{subdir.lower()}content.xml"
+            ET.SubElement(entry, "FilePath").text = f"X64/Patchpack_Mp{pack}/{subdir}content.xml"
+    files[manifest] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+    targets, referenced = set(), set()
+    for path, content in files.items():
+        xml = ET.fromstring(content)
+        if path.endswith("/install.xml"):
+            for entry in xml.iter("FileReplacement"):
+                target = entry.findtext("GamePath").lower()
+                local = path.rsplit("/", 1)[0] + "/" + entry.findtext("FilePath")
+                if target in targets or not target.endswith("/content.xml") or local not in files:
+                    raise SystemExit(f"Invalid or duplicate LML mapping for {target}")
+                targets.add(target)
+                referenced.add(local)
+    if referenced != {p for p in files if p.endswith("/content.xml")} or len(targets) != 27:
+        raise SystemExit("Incomplete Online Content Unlocker mappings.")
+    return files
+
+
+def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None, unlocker=None):
+    optional_xml = personal_unlocker(unlocker) if unlocker else {}
     picker_config = "Release"
     loader = None
     setup_files = {}
@@ -311,7 +361,7 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
     additions.update(voice)
     additions.update(peers)
     additions.update(setup_files)
-    package_name = "RDR2-COOP-Local.zip" if scripthook_dir or dinput8 or character_mods_dir else "RDR2-COOP.zip"
+    package_name = "RDR2-COOP-Local.zip" if scripthook_dir or dinput8 or character_mods_dir or unlocker else "RDR2-COOP.zip"
     package = ROOT / "dist" / package_name
     package.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=package.parent) as temporary:
@@ -322,6 +372,11 @@ def build_package(scripthook_dir=None, character_mods_dir=None, dinput8=None):
             additions[relative] = staging / relative
         # The five loose runtime files belong beside RDR2.exe, never inside the launcher.
         additions.update(unpack_personal_lml(loader, staging) if loader else lml_runtime_files())
+        for relative, content in optional_xml.items():
+            dest = staging / relative
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(content)
+            additions[relative] = dest
         pending = staging / package.name
         write_package(
             base, pending,
@@ -341,5 +396,7 @@ if __name__ == "__main__":
                        help="Path to the pinned dinput8 DLL for a personal-use ZIP (ScriptHookRDR2.dll still required separately)")
     parser.add_argument("--character-mods-dir", type=Path,
                         help="Folder with the original LML Beta 11 ZIP for a personal-use player ZIP")
+    parser.add_argument("--unlocker", type=Path,
+                        help="Experimental personal build with the original XML-only Online Content Unlocker 1-0 ZIP")
     args = parser.parse_args()
-    build_package(args.scripthook_dir, args.character_mods_dir, args.dinput8)
+    build_package(args.scripthook_dir, args.character_mods_dir, args.dinput8, args.unlocker)

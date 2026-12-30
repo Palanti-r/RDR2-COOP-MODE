@@ -14,6 +14,42 @@ spec.loader.exec_module(builder)
 
 
 class PersonalLoaderTests(unittest.TestCase):
+    def test_unlocker_requires_exact_input(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "unknown.zip"
+            with ZipFile(path, "w") as archive:
+                archive.writestr("version.dll", b"untrusted")
+            with self.assertRaises(SystemExit):
+                builder.personal_unlocker(path)
+
+    def test_unlocker_repairs_and_checks_mappings(self):
+        from xml.etree import ElementTree as ET
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "test.zip"
+            folder = "lml/Online Content Unlocker/"
+            parts = ["<EasyInstall><Resources><Resource>"]
+            with ZipFile(path, "w") as archive:
+                for n in range(23):
+                    parts.append(f"<FileReplacement><GamePath>pack{n}:/content.xml</GamePath>"
+                                 f"<FilePath>{n}/content.xml</FilePath></FileReplacement>")
+                    archive.writestr(folder + f"{n}/content.xml", "<data/>")
+                for pack in ("001", "003"):
+                    for subdir in ("", "Dlc/"):
+                        archive.writestr(folder + f"X64/Patchpack_Mp{pack}/{subdir}content.xml", "<data/>")
+                for target in ("dlc_mp009", "dlc_patchpack_mp001", "dlc_patchpack_mp001"):
+                    parts.append(f"<FileReplacement><GamePath>{target}:/content.xml</GamePath>"
+                                 "<FilePath>absent.xml</FilePath></FileReplacement>")
+                parts.append("</Resource></Resources></EasyInstall>")
+                archive.writestr(folder + "install.xml", "".join(parts))
+            with patch.object(builder, "OCU_SHA256", hashlib.sha256(path.read_bytes()).hexdigest()):
+                result = builder.personal_unlocker(path)
+            xml = ET.fromstring(result[folder + "install.xml"])
+            entries = {item.findtext("GamePath"): item.findtext("FilePath") for item in xml.iter("FileReplacement")}
+            self.assertEqual(len(entries), 27)
+            self.assertEqual(entries["dlc_patchpack_mp003:/content.xml"], "X64/Patchpack_Mp003/content.xml")
+            self.assertNotIn("dlc_mp009:/content.xml", entries)
+
     def test_single_loader(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "dinput8(2).dll"

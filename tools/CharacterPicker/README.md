@@ -32,6 +32,18 @@ To include just your own ASI loader, use `python3 tools/CharacterPicker/build-pa
 
 The builder creates the complete guest replacement from the [model table](Data/metapeds.ymt). Standard builds use the five verified LML runtime files in `third_party/lml/`. To use your own original `lml_rdr_beta_11.zip`, run `python3 tools/CharacterPicker/build-package.py --character-mods-dir <folder>`. This produces `dist/RDR2-COOP-Local.zip`.
 
+### Experimental Story Mode content pack
+
+For a personal build, extract the inner ZIP from your RAR and run the following command using the normal [Windows build prerequisites](../../BUILDING.md).
+
+```sh
+python3 tools/CharacterPicker/build-package.py --unlocker "Online Content Unlocker-1688-1-0-1691728888.zip"
+```
+
+Only the reviewed XML-only 1-0 ZIP is accepted. Its hash identifies the input and does not guarantee game compatibility. The other 2-0 variant changes online audio loading. The builder keeps the separate MP009 loader, omits the missing MP009 DLC subfile and fixes the patchpack mappings. It adds no native unlocker code. Standard builds remain unchanged.
+
+Back up the game folder and saves before testing `dist/RDR2-COOP-Local.zip`. Use the included `dinput8.dll` and LML. Avoid running two ASI loaders or installing another mod that overrides the same content manifests. Test Story Mode offline first, then use matching packs on both co-op PCs. The pack alone does not add shops or equip online items. To undo, close RDR2 and restore the previous `lml/Online Content Unlocker` and `lml/mp009Loader` folders, or remove only these two folders if newly installed. Keep this third-party content private unless you have permission to redistribute it.
+
 ## Room registries
 
 Open **Room registries** to add or delete HTTP(S) base URLs. Use **Make primary**
