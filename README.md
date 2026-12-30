@@ -1,6 +1,6 @@
 # RDR2 CO-OP MODE
 
-![Version](https://img.shields.io/badge/version-1.0.3-8b221e)
+![Version](https://img.shields.io/badge/version-1.0.4-8b221e)
 ![Protocol](https://img.shields.io/badge/protocol-14-493429)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
