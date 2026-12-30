@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -156,11 +157,32 @@ func listing(line string) (http.Header, error) {
 	return h, nil
 }
 
+// Never print the raw dial error: it can contain the private room URL.
+func signalFailure(res *http.Response, err error) string {
+	if res != nil {
+		return fmt.Sprintf("WebSocket handshake HTTP %d", res.StatusCode)
+	}
+	var cert *tls.CertificateVerificationError
+	var dns *net.DNSError
+	var network net.Error
+	switch {
+	case errors.As(err, &cert):
+		return "TLS certificate verification failed"
+	case errors.As(err, &dns):
+		return "DNS lookup failed"
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &network) && network.Timeout():
+		return "Listener connection timed out"
+	default:
+		return "WebSocket connection failed"
+	}
+}
+
 func openRoom(ctx context.Context, u *url.URL, r room, role string, h http.Header, b *bridge) *websocket.Conn {
 	dial, stop := context.WithTimeout(ctx, 8*time.Second)
 	defer stop()
 	c, res, err := websocket.Dial(dial, u.String()+r.path+"?role="+role, &websocket.DialOptions{HTTPClient: httpClient, HTTPHeader: h})
 	if err != nil {
+		fmt.Println("signal-error", signalFailure(res, err))
 		if res != nil && res.StatusCode == 429 {
 			fmt.Println("limited")
 		} else if res != nil && res.StatusCode == 403 {

@@ -73,17 +73,23 @@ sealed class RoomRegistriesPage : FrontierPage
         RefreshStatus();
     }
 
+    void InvalidRegistry(string reason)
+    {
+        _status.Text = reason;
+        ActionError.Show(this, "Room registries", reason, hint: "Check the registry address and remove any duplicate entries.");
+    }
+
     void AddUrl()
     {
         if (!RoomRegistrySettings.TryNormalize(_url.Text, out string url))
-        { _status.Text = "Enter an HTTP or HTTPS registry URL without credentials or query parameters."; return; }
+        { InvalidRegistry("Enter an HTTP or HTTPS registry URL without credentials or query parameters."); return; }
         AddRegistry(url);
     }
 
     void AddRegistry(string url)
     {
-        if (_list.Items.Cast<RegistryEntry>().Any(entry => entry.Url == url)) { _status.Text = "This URL is already listed."; return; }
-        if (_list.Items.Count >= RoomRegistrySettings.MaxRegistries) { _status.Text = "Maximum eight registries."; return; }
+        if (_list.Items.Cast<RegistryEntry>().Any(entry => entry.Url == url)) { InvalidRegistry("This URL is already listed."); return; }
+        if (_list.Items.Count >= RoomRegistrySettings.MaxRegistries) { InvalidRegistry("Maximum eight registries."); return; }
         _list.Items.Add(new RegistryEntry(url)); _list.SelectedIndex = _list.Items.Count - 1; _url.Clear();
         RefreshStatus();
     }

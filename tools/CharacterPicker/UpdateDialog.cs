@@ -32,7 +32,7 @@ try {
         notes.LinkClicked += (_, __) =>
         {
             try { Process.Start(new ProcessStartInfo(ReleaseUpdate.Releases + "/latest") { UseShellExecute = true }); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Open GitHub releases"); }
+            catch (Exception ex) { ActionError.Show(this, "Open GitHub releases", "Could not open the releases page.", ex); }
         };
         check.Click += async (_, __) => await CheckRelease(check, false);
         master.Click += async (_, __) => await CheckRelease(master, true);
@@ -89,7 +89,7 @@ try {
             using (Process.Start(start)) { }
             started = true;
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Could not update RDR2 Co-op"); }
+        catch (Exception ex) { ActionError.Show(this, "Update", "Could not update RDR2 Co-op.", ex); }
         finally
         {
             updating = false;

@@ -73,7 +73,7 @@ sealed partial class ConnectionPage
     bool CanProbe()
     {
         if (!onlineView || PeerPassword != null) return true;
-        MessageBox.Show(FindForm(), Words.Get("Create or join a room first."));
+        ActionError.Show(this, "Connection", Words.Get("Create or join a room first."), hint: "Connect to a room before testing, or choose Direct IP.");
         return false;
     }
 

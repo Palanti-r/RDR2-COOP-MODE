@@ -59,7 +59,7 @@ try {
             }
             catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException || ex is IOException)
             {
-                MessageBox.Show(owner, ex.Message, "Could not start uninstall");
+                ActionError.Show(owner, "Uninstall", "Could not start uninstall.", ex);
                 return false;
             }
         }

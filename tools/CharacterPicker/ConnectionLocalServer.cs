@@ -87,7 +87,7 @@ sealed partial class ConnectionPage
         _copy.Click += (_, __) =>
         {
             try { Clipboard.SetText(_endpoint.Text); }
-            catch (Exception) { _endpoint.SelectAll(); _endpoint.Focus(); }
+            catch (Exception ex) { ActionError.Show(this, "Copy address", "Copy the selected address manually.", ex); _endpoint.SelectAll(); _endpoint.Focus(); }
         };
         Disposed += (_, __) =>
         {
@@ -122,7 +122,7 @@ sealed partial class ConnectionPage
             int voice = _follow.Checked && _serveVoice.Checked ? int.Parse(VoicePort()) : 0;
             if (voice == port) throw new ArgumentException("Choose a separate port for voice.");
             var ini = SaveForServer();
-            if (ini == null) throw new InvalidOperationException("Check the settings and save again.");
+            if (ini == null) return; // SaveAndReadSettings already explains the failure.
             var limits = new LoginLimits(ini.Get("Net", "MaxLoginAttempts", 10),
                 ini.Get("Net", "LoginWindow", 300), ini.Get("Net", "LoginBanDuration", 900));
             string registry = profile.Public ? RoomRegistrySettings.Read(ini.Get("Coop", "ListServer", ""), out _).FirstOrDefault() : null;
@@ -134,6 +134,8 @@ sealed partial class ConnectionPage
         }
         catch (Exception ex)
         {
+            if (IsDisposed) return;
+            ActionError.Show(this, _stopping ? "Stop server" : "Save and start", "Local server operation failed.", ex);
             _localStatus.Text = "● " + ex.Message;
             _localStatus.ForeColor = FrontierTheme.Error;
         }
@@ -195,7 +197,7 @@ sealed partial class ConnectionPage
             });
             if (!IsDisposed) _endpoint.Text = ip + ":" + Port(_hostPort.Text, "Host port");
         }
-        catch (Exception ex) { if (!IsDisposed) _localNote.Text = "Address lookup failed. " + ex.Message; }
+        catch (Exception ex) { if (!IsDisposed) { _localNote.Text = "Address lookup failed. " + ex.Message; ActionError.Show(this, "Public IP", "Address lookup failed.", ex); } }
         finally { if (!IsDisposed) _lookup.Enabled = true; }
     }
 }

@@ -143,13 +143,19 @@ sealed partial class ConnectionPage : FrontierPage
                 + (reply.Players == reply.Max ? " Room is full." : "")
                 + (reply.RetrySeconds > 0 ? " Login paused. Retry in " + reply.RetrySeconds + "s." : "")
                 + (reply.HasPassword ? " Password required (not checked)." : " No password advertised.");
+            if (reply.Version != WireProtocol.Version)
+            {
+                ActionError.Show(this, "Test connection", result, hint: "Update the launcher and server to matching protocol versions.");
+                return;
+            }
         }
-        catch (Exception ex) when (ex is ArgumentException || ex is System.Net.Sockets.SocketException || ex is TimeoutException)
+        catch (Exception ex)
         {
             if (!IsDisposed && !Disposing && revision == _revision)
             {
                 Report(ex is TimeoutException ? "No response" : "Failed", "UDP · " + ex.GetType().Name);
-                result = "Test failed: " + ex.Message;
+                ActionError.Show(this, "Test connection", "UDP discovery failed.", ex);
+                return;
             }
         }
         finally

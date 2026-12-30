@@ -105,6 +105,11 @@ sealed partial class ConnectionPage
                 code == 3 ? "Login rejected. Check the password and available slots." :
                 code == 4 ? "Cannot connect. Check the host, firewall and TCP port." :
                 code == -1 ? "Voice connection timed out." : "Mumble handshake failed. Check the server and voice helper version.";
+            if (code != 0)
+            {
+                ActionError.Show(this, "Test voice", target + " — Mumble probe code " + code, hint: result);
+                return;
+            }
             message = target + " — " + result;
         }
         catch (Exception ex)
@@ -112,7 +117,8 @@ sealed partial class ConnectionPage
             if (!IsDisposed && revision == _revision)
             {
                 Report("Failed", "Mumble · " + ex.GetType().Name, true);
-                message = "Voice test failed. " + ex.Message;
+                ActionError.Show(this, "Test voice", "Voice test failed.", ex);
+                return;
             }
         }
         finally
