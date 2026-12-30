@@ -90,3 +90,4 @@ Choose one voice service per port. Managed voice restarts the running relay.|О�
 Game relay|Игровой ретранслятор|Relay del juego|Relay do jogo|Relais de jeu|Spiel-Relay|Relay di gioco|Przekaźnik gry|游戏中继|ゲーム中継
 Copied|Скопировано|Copiado|Copiado|Copié|Kopiert|Copiato|Skopiowano|已复制|コピーしました
 Copy failed|Ошибка копирования|Error al copiar|Falha ao copiar|Échec de copie|Kopierfehler|Copia fallita|Błąd kopiowania|复制失败|コピー失敗
+Wallet address|Адрес кошелька|Dirección de la cartera|Endereço da carteira|Adresse du portefeuille|Wallet-Adresse|Indirizzo del wallet|Adres portfela|钱包地址|ウォレットアドレス

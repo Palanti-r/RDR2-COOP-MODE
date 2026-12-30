@@ -66,7 +66,7 @@ sealed class FrontierPhoto : Control
         base.OnLayout(e);
         if (photo == null || wallet == null) return;
         int width = Math.Min(280, Math.Max(0, Width - 16));
-        int y = Math.Min(Height - 198, QrBox().Bottom + Math.Max(14, Width / 12));
+        int y = Height - 198;
         wallet.SetBounds((Width - width) / 2, y, width, 188);
     }
 
