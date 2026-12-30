@@ -128,7 +128,7 @@ sealed class OnlinePage : FrontierPage
         copy.Click += (_, __) =>
         {
             try { Clipboard.SetText(hostInvite.Text); ShowState("Invite copied. Share it privately."); }
-            catch (Exception) { ShowState("Clipboard unavailable. Copy the invite code manually."); }
+            catch (Exception ex) { Problem("Copy invite", "Clipboard unavailable. Copy the invite code manually.", ex); }
         };
         Disposed += (_, __) => { Stop(); gameWatch.Dispose(); };
         SetRunning(false);
@@ -187,7 +187,7 @@ sealed class OnlinePage : FrontierPage
         ShowState("Loading public rooms…");
         refresh.Enabled = false;
         try { browser = Launch("list", true); }
-        catch (Exception) { refresh.Enabled = true; ShowState("Install the complete player ZIP."); }
+        catch (Exception ex) { refresh.Enabled = true; Problem("Browse rooms", "Could not start the room browser.", ex); }
     }
 
     void BrowseLine(string line)
@@ -198,8 +198,8 @@ sealed class OnlinePage : FrontierPage
             browser = null;
             CloseChild(old);
             refresh.Enabled = true;
-            ShowState(line != null ? "Directory unavailable. Check the listener update or use an invite." :
-                unavailable + (rooms.Rows.Count == 0 ? "No public rooms. Create one or use an invite." : "Choose a public room from the list."));
+            if (line != null) Problem("Browse rooms", "Directory unavailable.", hint: "Check your internet connection or use an invite.");
+            else ShowState(unavailable + (rooms.Rows.Count == 0 ? "No public rooms. Create one or use an invite." : "Choose a public room from the list."));
             return;
         }
         if (line == "reserve udp") { unavailable += "Using backup UDP list. "; return; }
@@ -248,11 +248,22 @@ sealed class OnlinePage : FrontierPage
     }
 
     void ShowState(string text) { state.Text = text; }
-    void Fail(string message)
+    void Problem(string action, string message, Exception error = null, string hint = null)
     {
+        ShowState(message);
+        ActionError.Show(this, action, message, error, hint);
+    }
+
+    string signalFailure;
+    bool voiceWarning;
+
+    void Fail(string message, Exception error = null, string hint = null)
+    {
+        string action = hosting ? (copy.Enabled ? "Host room" : "Create room") : (count > 0 ? "Room connection" : "Join room");
+        if (signalFailure != null) message += Environment.NewLine + signalFailure;
         Stop();
         connection.PeerStatus("Failed", "WebRTC · ERR");
-        ShowState(message);
+        Problem(action, message, error, hint);
     }
 
     static string Encode(byte[] data) => Convert.ToBase64String(data).TrimEnd('=').Replace('+','-').Replace('/','_');
@@ -267,22 +278,23 @@ sealed class OnlinePage : FrontierPage
     async Task Start(bool host)
     {
         if (Running) return;
-        if (connection.LocalRunning) { ShowState("Stop the local server first."); return; }
+        string action = host ? "Create room" : "Join room";
+        if (connection.LocalRunning) { Problem(action, "Stop the local server first."); return; }
         if (!host && SelectedRoom is Entry selected && selected.Address != null)
         {
-            if (selected.Version != WireProtocol.Version) { ShowState("Different game protocol. Update the server or client."); return; }
-            if (selected.Locked && string.IsNullOrWhiteSpace(passwordBox.Text)) { ShowState("Enter the server password."); return; }
+            if (selected.Version != WireProtocol.Version) { Problem(action, "Different game protocol. Update the server or client."); return; }
+            if (selected.Locked && string.IsNullOrWhiteSpace(passwordBox.Text)) { Problem(action, "Enter the server password."); return; }
             connection.UseDirectRoom(selected.Address, selected.Port, passwordBox.Text);
             passwordBox.Clear();
             return;
         }
-        if (!File.Exists(Binary)) { ShowState("Install the complete player ZIP."); return; }
+        if (!File.Exists(Binary)) { Problem(action, "Room helper missing.", new FileNotFoundException("Cannot find the WebRTC helper.", Binary)); return; }
         var path = connection.SettingsPath?.Invoke();
-        if (path == null) { ShowState("Choose your game folder first."); return; }
+        if (path == null) { Problem(action, "Choose your game folder first."); return; }
         string token = invite.Text.Trim();
         if (host)
         {
-            if (publish.Checked && string.IsNullOrWhiteSpace(room.Text)) { ShowState("Enter a public room name."); return; }
+            if (publish.Checked && string.IsNullOrWhiteSpace(room.Text)) { Problem(action, "Enter a public room name."); return; }
             if (publish.Checked && hostPassword.Text.Length == 0 &&
                 MessageBox.Show(this, "Anyone can request access. Approve only guests you trust. Direct connections may reveal your IP. List this room?",
                     "Public WebRTC room", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -295,7 +307,7 @@ sealed class OnlinePage : FrontierPage
         {
             if (token.Length == 25 && token.StartsWith("R2-", StringComparison.Ordinal)) token = token.Substring(3);
             if (!System.Text.RegularExpressions.Regex.IsMatch(token, @"\A[a-zA-Z0-9_-]{21}[AQgw]\z"))
-            { ShowState("Select a room or paste a valid invite code."); return; }
+            { Problem(action, "Select a room or paste a valid invite code."); return; }
         }
         var pending = browser;
         browser = null;
@@ -304,6 +316,8 @@ sealed class OnlinePage : FrontierPage
         SetRunning(true);
         connection.PeerStatus("Connecting…", host ? "WebRTC · HOST" : "WebRTC · JOIN");
         hosting = host;
+        signalFailure = null;
+        voiceWarning = false;
         if (host) hostInvite.Text = "R2-" + token;
         else invite.Text = "R2-" + token;
         var secret = host ? hostPassword.Text : passwordBox.Text;
@@ -327,14 +341,14 @@ sealed class OnlinePage : FrontierPage
                 WatchHostGame(InstallationDiagnostics.GameDirectoryForIni(path));
                 server = BuiltInServer.Start(PeerSession.Port, password, false, "Friends", null,
                     out string why, voicePort: PeerSession.VoicePort, gameDirectory: AppContext.BaseDirectory, loopback: true);
-                if (server == null) throw new IOException(why);
+                if (server == null) throw new IOException(why.Split(';')[0]);
                 for (int i=0; i<100 && server.VoiceState=="starting"; i++)
                 {
                     await Task.Delay(100);
                     if (current != session) return;
                 }
                 voice = server.VoiceState == "serving";
-                if (!voice) HandleLine("voice-error");
+                if (!voice) audio.Text = "Voice unavailable. Game connection still works.";
             }
             peer = Launch( (host ? "host " : "guest ") + (voice ? "voice" : "silent") + (host ? (publish.Checked ? " approve" : " manage") : ""), false);
             peer.StandardInput.WriteLine(code);
@@ -345,7 +359,7 @@ sealed class OnlinePage : FrontierPage
                 if (current == session && count == 0) Fail("Connection timed out. Check signaling and TURN.");
             }
         }
-        catch (Exception) { if (attempt == generation) Fail("Could not start. Check the installation and local ports."); }
+        catch (Exception ex) { if (attempt == generation) Fail("Could not start the room connection.", ex); }
     }
 
     string Listing(bool host, string token, string password)
@@ -422,8 +436,8 @@ sealed class OnlinePage : FrontierPage
             MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         if (!seats.Items.Contains(seat) || peer == null) return;
         try { peer.StandardInput.WriteLine(action + " " + seat.Id); }
-        catch (IOException) { Fail("Could not contact the host helper."); }
-        catch (InvalidOperationException) { Fail("Host helper closed."); }
+        catch (IOException ex) { Fail("Could not contact the host helper.", ex); }
+        catch (InvalidOperationException ex) { Fail("Host helper closed.", ex); }
     }
 
     void HandleLine(string line)
@@ -462,12 +476,18 @@ sealed class OnlinePage : FrontierPage
             }
             return;
         }
+        if (line.StartsWith("signal-error ", StringComparison.Ordinal))
+        {
+            signalFailure = line.Substring(13);
+            return;
+        }
         switch (line)
         {
             case "ready":
                 if (hosting) connection.PeerStatus("Room ready", "WebRTC · HOST");
                 if (hosting) { copy.Enabled = true; ShowState(publish.Checked ? "Room listed. Waiting for guests." : "Private room ready. Copy your invite."); }
                 else ShowState("Contacting host…");
+                if (hosting && audio.Text.Length > 0) HandleLine("voice-error");
                 break;
             case "direct": case "relayed": case "connected":
                 count++;
@@ -481,25 +501,40 @@ sealed class OnlinePage : FrontierPage
                 if (!hosting) Fail("Disconnected.");
                 else ShowState("Guest left. Connected guests: " + count);
                 break;
-            case "voice-error": connection.PeerStatus("Failed", "Mumble · ERR", true); audio.Text = "Voice unavailable. Game connection still works."; break;
-            case "limited": Fail("Too many connections. Wait a minute before trying again."); break;
+            case "voice-error":
+                connection.PeerStatus("Failed", "Mumble · ERR", true);
+                audio.Text = "Voice unavailable. Game connection still works.";
+                if (!voiceWarning)
+                {
+                    voiceWarning = true;
+                    ActionError.Show(this, "Voice connection", audio.Text + " " + (server?.VoiceState ?? "voice-error"),
+                        hint: "Run Test voice and check whether another Mumble server is using port 64738.");
+                }
+                break;
+            case "invalid": Fail("The room helper rejected the room data.", hint: "Check the invite or shorten the public room name."); break;
+            case "limited": Fail("Too many connections.", hint: "Wait a minute before trying again."); break;
             case "denied": Fail("This room declined the connection."); break;
-            case "no-relay": Fail("Relay only requires TURN. No relay credentials available."); break;
+            case "no-relay": Fail("Relay only requires TURN. No relay credentials available.", hint: "Ask the server administrator to enable TURN. Direct connections may reveal your IP address."); break;
             case "relay-only": route.Text = "Relay only · Direct connections disabled."; break;
             case "turn": route.Text = "Relay fallback available."; break;
-            case "missing": Fail("Room offline or incorrect password. Check the invite and password."); break;
+            case "missing": Fail("Room offline or incorrect password.", hint: "Ask the host to confirm the room is open. Check the invite and password."); break;
             case "upgrade": Fail("Update the listener to support host moderation."); break;
             case "offline":
-                if (!hosting && count > 0) { Stop(); ShowState("Room connection ended."); }
-                else Fail("Signaling unavailable. Check the room listener.");
+                if (!hosting && count > 0) Fail("Room connection ended.", hint: "Check that the host is still online and rejoin.");
+                else Fail("Signaling unavailable.",
+                    hint: signalFailure == "TLS certificate verification failed" ?
+                        "Check your system clock. Ask the server administrator to verify the listener certificate." :
+                        "Check your internet connection and the room listener address. Ask the host to verify the listener is online.");
                 break;
             case "full":
                 if (!hosting || !copy.Enabled) Fail("Room full or already in use.");
                 else ShowState("Room full.");
                 break;
             case "game-error": case "timeout": case "failed":
-                if (hosting) ShowState("Guest connection failed.");
-                else Fail("Could not connect. Check signaling and TURN.");
+                if (hosting && copy.Enabled) ShowState("Guest connection failed. " + line);
+                else Fail("Could not connect. WebRTC helper reported " + line + ".",
+                    hint: line == "game-error" ? "Check that UDP port 27460 is available and restart the launcher." :
+                        "Check that the host is online and the room listener has a working TURN relay.");
                 break;
         }
     }

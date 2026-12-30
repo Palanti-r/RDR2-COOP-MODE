@@ -10,6 +10,13 @@ static class Program
     [STAThread]
     static void Main()
     {
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+        {
+            var owner = Form.ActiveForm;
+            if (owner == null) MessageBox.Show("Unexpected launcher error. " + e.Exception.Message);
+            else ActionError.Show(owner, "Launcher", "Unexpected error during a launcher action.", e.Exception);
+        };
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         using (var icon = new Icon(typeof(Program), "Launcher.ico"))
@@ -179,12 +186,15 @@ sealed partial class CharacterPicker : Form
     {
         if (RequireStoppedServer()) return;
         SetGameFolder(folder);
+        if (_iniPath == null) ActionError.Show(this, "Game folder", _status.Text, settingsError);
         if (_tabs.SelectedTab == _diagnostics) await _diagnostics.RefreshReport();
         else _tabs.SelectedTab = _diagnostics;
     }
 
+    Exception settingsError;
     void SetGameFolder(string folder)
     {
+        settingsError = null;
         try
         {
             string path = InstallationDiagnostics.EnsureActiveIni(folder);
@@ -192,6 +202,7 @@ sealed partial class CharacterPicker : Form
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
         {
+            settingsError = ex;
             _status.Text = "Could not prepare settings. " + ex.Message;
         }
         _iniPath = null;
@@ -241,6 +252,7 @@ sealed partial class CharacterPicker : Form
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
+            settingsError = ex;
             _status.Text = "Could not load settings. " + ex.Message;
             return false;
         }
@@ -272,7 +284,7 @@ sealed partial class CharacterPicker : Form
 
     Ini SaveAndReadSettings()
     {
-        if (_iniPath == null) return null;
+        if (_iniPath == null) { ActionError.Show(this, "Save settings", "Choose your game folder first."); return null; }
         try
         {
             var profile = _connection.Read();
@@ -290,6 +302,7 @@ sealed partial class CharacterPicker : Form
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
         {
             _status.Text = "Could not save settings. " + ex.Message;
+            ActionError.Show(this, "Save settings", "Could not save settings.", ex);
             return null;
         }
     }

@@ -90,3 +90,8 @@ Choose one voice service per port. Managed voice restarts the running relay.|О�
 Game relay|Игровой ретранслятор|Relay del juego|Relay do jogo|Relais de jeu|Spiel-Relay|Relay di gioco|Przekaźnik gry|游戏中继|ゲーム中継
 Copied|Скопировано|Copiado|Copiado|Copié|Kopiert|Copiato|Skopiowano|已复制|コピーしました
 Copy failed|Ошибка копирования|Error al copiar|Falha ao copiar|Échec de copie|Kopierfehler|Copia fallita|Błąd kopiowania|复制失败|コピー失敗
+Action failed|Ошибка действия|Error en la acción|Falha na ação|Échec de l’action|Aktion fehlgeschlagen|Azione non riuscita|Błąd działania|操作失败|操作に失敗しました
+What to try|Что попробовать|Qué probar|O que tentar|À essayer|Lösungsvorschlag|Cosa provare|Co zrobić|建议操作|対処方法
+Error details|Подробности ошибки|Detalles del error|Detalhes do erro|Détails de l’erreur|Fehlerdetails|Dettagli errore|Szczegóły błędu|错误详情|エラーの詳細
+Copy details|Копировать детали|Copiar detalles|Copiar detalhes|Copier les détails|Details kopieren|Copia dettagli|Kopiuj szczegóły|复制详情|詳細をコピー
+Close|Закрыть|Cerrar|Fechar|Fermer|Schließen|Chiudi|Zamknij|关闭|閉じる

@@ -60,7 +60,7 @@ sealed class DiagnosticsPage : FrontierPage
                 if (dialog.ShowDialog(this) == DialogResult.OK) selectGameFolder(dialog.SelectedPath);
             }
         };
-        _refresh.Click += async (_, __) => await RefreshReport();
+        _refresh.Click += async (_, __) => await RefreshReport(true);
         _copy.Click += (_, __) => CopyText(_reportText, "Report copied.");
         _copyNetwork.Click += (_, __) => CopyText(_networkLog.Text, "Network log copied.");
 
@@ -72,7 +72,7 @@ sealed class DiagnosticsPage : FrontierPage
                 if (!Directory.Exists(_gameDirectory)) throw new DirectoryNotFoundException("Choose the game folder first.");
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_gameDirectory) { UseShellExecute = true });
             }
-            catch (Exception ex) { _summary.Text = ex.Message; }
+            catch (Exception ex) { ActionError.Show(this, "Open folder", "Cannot open the game folder.", ex); _summary.Text = ex.Message; }
         };
         _export.Click += (_, __) =>
         {
@@ -80,7 +80,7 @@ sealed class DiagnosticsPage : FrontierPage
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 try { File.WriteAllText(dialog.FileName, _reportText); _summary.Text = "Report saved. Review local paths and logs before sharing."; }
-                catch (Exception ex) { _summary.Text = "Could not save report. " + ex.Message; }
+                catch (Exception ex) { _summary.Text = "Could not save report. " + ex.Message; ActionError.Show(this, "Save report", "Could not save report.", ex); }
             }
         };
         _files.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Result", FillWeight = 19, MinimumWidth = 70 });
@@ -184,7 +184,7 @@ sealed class DiagnosticsPage : FrontierPage
         _summary.Text = "Refresh essential installation checks and local logs.";
     }
 
-    public async Task RefreshReport()
+    public async Task RefreshReport(bool manual = false)
     {
         string directory = _gameDirectory;
         if (directory == null) return;
@@ -206,7 +206,11 @@ sealed class DiagnosticsPage : FrontierPage
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
         {
-            if (request == _refreshId && !IsDisposed) _summary.Text = "Could not check this installation. " + ex.Message;
+            if (request == _refreshId && !IsDisposed)
+            {
+                _summary.Text = "Could not check this installation. " + ex.Message;
+                if (manual) ActionError.Show(this, "Diagnostics", "Could not check this installation.", ex);
+            }
         }
         finally
         {
@@ -248,6 +252,7 @@ sealed class DiagnosticsPage : FrontierPage
         catch (System.Runtime.InteropServices.ExternalException ex)
         {
             _summary.Text = "Could not copy the text. " + ex.Message;
+            ActionError.Show(this, "Copy details", "Could not copy the text.", ex);
         }
     }
 }

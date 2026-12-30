@@ -30,6 +30,24 @@ try {
     }
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $root 'RDR2-Coop/RDR2-COOP.exe')))
     if (!(Test-Path (Join-Path $root 'RDR2-Coop/RDR2Coop/Peer/RDR2CoopPeer.exe'))) { throw 'Missing peer transport' }
+    $factory = $assembly.GetType('ActionError').GetMethod('Create', [Reflection.BindingFlags]'Static,NonPublic')
+    $cause = [IO.IOException]::new('UDP 27460 is in use')
+    $errorWindow = $factory.Invoke($null, @('Create room', 'Connection failed R2-AAAAAAAAAAAAAAAAAAAAAA', [Exception]::new('password=private', $cause), $null))
+    try {
+        $errorWindow.Show()
+        [Windows.Forms.Application]::DoEvents()
+        $details = $errorWindow.Controls.Find('ErrorDetails', $true)[0]
+        if (!$details.ReadOnly -or $details.Text -notmatch 'UDP 27460' -or $details.Text -match 'password=private|R2-AAAA') {
+            throw 'Unexpected error details or missing redaction'
+        }
+        if ($env:GITHUB_ACTIONS -eq 'true') {
+            $errorWindow.Controls.Find('CopyError', $true)[0].PerformClick()
+            $copied = [Windows.Forms.Clipboard]::GetText()
+            if ($copied -notmatch 'Stop the other server' -or $copied -notmatch 'UDP 27460' -or $copied -match 'password=private|R2-AAAA') {
+                throw 'Expected safe, actionable error report on clipboard'
+            }
+        }
+    } finally { $errorWindow.Dispose() }
     $iniPath = Join-Path $root 'temporary.ini'
     $ticket = [RDR2Coop.Net.PeerSession]::Start($iniPath, $true, ('A' * 32))
     try {

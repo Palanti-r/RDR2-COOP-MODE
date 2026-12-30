@@ -76,7 +76,7 @@ sealed partial class ConnectionPage
                 }
                 ServiceMessage("SSH settings saved on this PC.");
             }
-            catch (Exception ex) { ServiceMessage(ex.Message); }
+            catch (Exception ex) { ServiceMessage(ex.Message); ActionError.Show(this, "SSH settings", "Cannot save SSH settings.", ex); }
         };
         use.Click += (_, __) =>
         {
@@ -140,8 +140,11 @@ sealed partial class ConnectionPage
             string result = voice && code == 22 ? "Down — check journalctl -u mumble-server." :
                 voice && code == 24 ? "Standalone service missing. Install mumble-server." : RemoteRelay.Describe(code);
             ServiceMessage(name + " · " + result + "   " + DateTime.Now.ToLongTimeString(), code);
+            if (code != 20 && code != 23 && code != 30 && code != 31 &&
+                !(code == 21 && (action == RemoteRelay.Action.Status || action == RemoteRelay.Action.Stop)))
+                ActionError.Show(this, "Remote server", name + " · " + action + " · SSH exit code " + code, hint: result);
         }
-        catch (Exception ex) { if (!IsDisposed) ServiceMessage(ex.Message); }
+        catch (Exception ex) { if (!IsDisposed) { ServiceMessage(ex.Message); ActionError.Show(this, "Remote server", action.ToString(), ex); } }
         finally
         {
             if (!IsDisposed) _remote.Enabled = true;

@@ -47,7 +47,7 @@ sealed class WalletSelector : Panel
         copy.Click += (_, __) =>
         {
             try { Clipboard.SetText(Networks[selected].address); copy.Text = "Copied"; }
-            catch (System.Runtime.InteropServices.ExternalException) { copy.Text = "Copy failed"; }
+            catch (System.Runtime.InteropServices.ExternalException ex) { copy.Text = "Copy failed"; ActionError.Show(this, "Copy address", "Clipboard unavailable.", ex); }
             feedback.Stop();
             feedback.Start();
         };
