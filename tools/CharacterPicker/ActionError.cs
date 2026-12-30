@@ -14,6 +14,30 @@ static class ActionError
         return Regex.Replace(text, @"(?im)\b(password|passphrase|secret|token|authorization)\s*[:=]\s*[^\r\n]*", "$1=[private]");
     }
 
+    // Exception.ToString can put an inner error on the same line as a secret.
+    // Redact each message separately so the underlying cause remains visible.
+    static string Details(string message, Exception error)
+    {
+        var report = new System.Text.StringBuilder(Clean(message));
+        AppendException(report, error);
+        return report.ToString();
+    }
+
+    static void AppendException(System.Text.StringBuilder report, Exception error)
+    {
+        if (error == null) return;
+        report.AppendLine().AppendLine().Append(error.GetType().FullName)
+            .Append(" (0x").Append(error.HResult.ToString("X8")).Append(") ").Append(Clean(error.Message));
+        if (error is FileNotFoundException missing && missing.FileName != null)
+            report.AppendLine().Append(Clean(missing.FileName));
+        if (error.StackTrace != null) report.AppendLine().Append(Clean(error.StackTrace));
+        if (error is AggregateException group)
+        {
+            foreach (var inner in group.InnerExceptions) AppendException(report, inner);
+        }
+        else AppendException(report, error.InnerException);
+    }
+
     static string Advice(Exception error, string message)
     {
         var cause = error?.GetBaseException();
@@ -55,7 +79,7 @@ static class ActionError
             Padding = new Padding(0, 6, 0, 10), Text = Words.Get("What to try") + " — " + (hint ?? Advice(error, message)) };
         var details = new TextBox { Name = "ErrorDetails", Dock = DockStyle.Fill, ReadOnly = true, Multiline = true,
             ScrollBars = ScrollBars.Vertical, WordWrap = true, AccessibleName = Words.Get("Error details"),
-            Text = Clean(message + (error == null ? "" : Environment.NewLine + Environment.NewLine + error)) };
+            Text = Details(message, error) };
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         var close = new FrontierButton { Text = Words.Get("Close"), AutoSize = true, DialogResult = DialogResult.Cancel };
         var copy = new FrontierButton { Name = "CopyError", Text = Words.Get("Copy details"), AutoSize = true, Accent = true };
