@@ -191,7 +191,7 @@ namespace RDR2Coop.Net
                 if (t >= a.TimelineMs && t <= b.TimelineMs)
                 {
                     float span = Math.Max(1, b.TimelineMs - a.TimelineMs);
-                    return Blend(a.State, b.State, (t - a.TimelineMs) / span);
+                    return Blend(a.State, b.State, (t - a.TimelineMs) / span, span);
                 }
             }
 
@@ -225,12 +225,22 @@ namespace RDR2Coop.Net
                 && (a.VehicleId == 0 || a.Following == b.Following);
         }
 
-        static PlayerState Blend(PlayerState a, PlayerState b, float t)
+        // Protocol 14 has no teleport bit. Allow a generous 20 m correction
+        // plus 40 m/s of travel so a dropped update alone isn't a teleport.
+        internal static bool Jumped(Vec3 a, Vec3 b, float spanMs)
+        {
+            float limit = 20f + 0.04f * spanMs;
+            float x = b.X - a.X, y = b.Y - a.Y, z = b.Z - a.Z;
+            return x*x + y*y + z*z > limit * limit;
+        }
+
+        static PlayerState Blend(PlayerState a, PlayerState b, float t, float spanMs)
         {
             // Sample discrete fields together; do not start a later pose or
             // weapon action on the earlier half of an interpolation interval.
             var s = t < 0.5f ? a : b;
-            if (!Continuous(a, b)) return s;
+            if (!Continuous(a, b) || Jumped(a.Position, b.Position, spanMs) ||
+                (UsesMount(a) && Jumped(a.MountPosition, b.MountPosition, spanMs))) return s;
             s.Position = Vec3.Lerp(a.Position, b.Position, t);
             s.Velocity = Vec3.Lerp(a.Velocity, b.Velocity, t);
             if ((a.Pose & b.Pose & PoseFlags.Aiming) != 0)

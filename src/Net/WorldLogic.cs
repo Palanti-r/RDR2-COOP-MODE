@@ -102,7 +102,9 @@ namespace RDR2Coop.Net
             public List<TrainState> Trains;
         }
 
-        readonly List<Entry> _buffer = new List<Entry>();
+        // Up to 40 Hz at 500 ms smoothing needs 21 samples including both endpoints.
+        const int Capacity = 24;
+        readonly List<Entry> _buffer = new List<Entry>(Capacity);
         readonly int _delayMs, _maxExtrapolateMs;
 
         public WorldBuffer(int delayMs = 70, int maxExtrapolateMs = 250)
@@ -124,13 +126,37 @@ namespace RDR2Coop.Net
         public bool Push(WorldSnapshot w, long arrivedMs)
         {
             if (_buffer.Count > 0 && !Protocol.NewerSnapshot(w.Seq, _buffer[_buffer.Count - 1].Seq)) return false;
+            // Reject stale sequences before resetting. Even at 2 Hz allow a
+            // full interval plus jitter before discarding the old trajectory.
+            if (_buffer.Count != 0 && arrivedMs - NewestMs > 750) Clear();
+            arrivedMs = Math.Max(arrivedMs, NewestMs);
             var d = new Dictionary<ushort, EntityState>();
-            foreach (var e in w.Entities ?? new List<EntityState>()) d[e.Id] = e;
+            if (w.Entities != null)
+                foreach (var e in w.Entities)
+                {
+                    var state = e;
+                    if (state.Dead) state.Velocity = default(Vec3);
+                    d[state.Id] = state;
+                }
             var v = new Dictionary<ushort, VehicleState>();
-            foreach (var e in w.Vehicles ?? new List<VehicleState>()) v[e.Id] = e;
+            if (w.Vehicles != null)
+                foreach (var e in w.Vehicles)
+                {
+                    var state = e;
+                    if ((state.Flags & VehicleFlags.Destroyed) != 0) state.Velocity = default(Vec3);
+                    v[state.Id] = state;
+                }
+            if (_buffer.Count == Capacity) _buffer.RemoveAt(0);
             _buffer.Add(new Entry { ArrivedMs = arrivedMs, Seq = w.Seq, Entities = d, Vehicles = v, Trains = w.Trains ?? new List<TrainState>() });
-            if (_buffer.Count > 16) _buffer.RemoveAt(0);
             return true;
+        }
+
+        // Scan backwards without allocating a capturing predicate twice per frame.
+        int PlaybackIndex(long t)
+        {
+            int i = _buffer.Count - 1;
+            while (i >= 0 && _buffer[i].ArrivedMs > t) --i;
+            return i;
         }
 
         // The entities to show now. Something missing from the newest snapshot
@@ -141,7 +167,7 @@ namespace RDR2Coop.Net
             if (_buffer.Count == 0) return result;
             long t = nowMs - _delayMs;
 
-            int i = _buffer.FindLastIndex(e => e.ArrivedMs <= t);
+            int i = PlaybackIndex(t);
             if (i < 0) return _buffer[0].Entities.Values.ToList();
 
             var a = _buffer[i];
@@ -152,6 +178,8 @@ namespace RDR2Coop.Net
                 {
                     var s = e;
                     if (!s.Dead) s.Position = s.Position + s.Velocity * ahead;
+                    // Peds.Steer uses velocity independently of the position.
+                    if (t - a.ArrivedMs >= _maxExtrapolateMs) s.Velocity = default(Vec3);
                     result.Add(s);
                 }
                 return result;
@@ -162,7 +190,8 @@ namespace RDR2Coop.Net
             foreach (var eb in b.Entities.Values)
             {
                 if (!a.Entities.TryGetValue(eb.Id, out var ea) || ea.Model != eb.Model || ea.Dead != eb.Dead
-                    || ea.MountId != eb.MountId)
+                    || ea.MountId != eb.MountId || ea.VehicleId != eb.VehicleId || ea.Seat != eb.Seat
+                    || Interpolator.Jumped(ea.Position, eb.Position, b.ArrivedMs - a.ArrivedMs))
                 {
                     result.Add(eb);
                     continue;
@@ -187,7 +216,7 @@ namespace RDR2Coop.Net
             var result = new List<VehicleState>();
             if (_buffer.Count == 0) return result;
             long t = nowMs - _delayMs;
-            int i = _buffer.FindLastIndex(e => e.ArrivedMs <= t);
+            int i = PlaybackIndex(t);
             if (i < 0) return _buffer[0].Vehicles.Values.ToList();
 
             var a = _buffer[i];
@@ -209,7 +238,13 @@ namespace RDR2Coop.Net
             float f = (t - a.ArrivedMs) / (float)Math.Max(1, b.ArrivedMs - a.ArrivedMs);
             foreach (var vb in b.Vehicles.Values)
             {
-                if (!a.Vehicles.TryGetValue(vb.Id, out var va) || va.Model != vb.Model) { result.Add(vb); continue; }
+                if (!a.Vehicles.TryGetValue(vb.Id, out var va) || va.Model != vb.Model
+                    || ((va.Flags ^ vb.Flags) & VehicleFlags.Destroyed) != 0
+                    || Interpolator.Jumped(va.Position, vb.Position, b.ArrivedMs - a.ArrivedMs))
+                {
+                    result.Add(vb);
+                    continue;
+                }
                 var s = vb;
                 s.Position = Vec3.Lerp(va.Position, vb.Position, f);
                 s.Velocity = Vec3.Lerp(va.Velocity, vb.Velocity, f);

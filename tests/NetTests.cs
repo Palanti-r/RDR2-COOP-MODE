@@ -109,6 +109,9 @@ static partial class NetTests
         Run("entity ids stay stable and are forgotten", EntityIdsStable);
         Run("selector: nearest first, riders bring horses, cap holds", SelectorPicks);
         Run("selector: hostiles win ties, far dead bodies dropped", SelectorPriorities);
+        Run("player and mount discontinuities stay discrete", MotionBreaks);
+        Run("world motion resets across large corrections and seat changes", WorldMotionBreaks);
+        Run("world prediction and history respect limits", WorldPredictionLimits);
         Run("world buffer blends positions per entity", WorldBufferBlends);
         Run("world buffer drops entities gone from the newest snapshot", WorldBufferDrops);
         Run("host world expires stale copies and accepts empty and resumed snapshots", WorldPopulationRules);
