@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 // The QR resource is keyed by the exact address used for display and copy.
 // Only the network can be changed. No file, INI or network lookup is used.
-sealed class WalletSelector : Panel
+sealed class WalletSelector : TableLayoutPanel
 {
     const string Evm = "0x09d2ea30da9d1430e570fd16341a726bf5609cba";
     static readonly (string code, string network, string address)[] Networks =
@@ -31,7 +31,21 @@ sealed class WalletSelector : Panel
         title.Font = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Pixel);
         address.Font = new Font("Consolas", 13, GraphicsUnit.Pixel);
         copy.Font = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Pixel);
-        Controls.Add(title);
+        // One fixed token, four selectable networks and a full-width address.
+        SuspendLayout();
+        ColumnCount = choices.Length;
+        RowCount = 5;
+        GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
+        Padding = new Padding(6, 2, 6, 4);
+        for (int i = 0; i < ColumnCount; i++)
+            ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / ColumnCount));
+        foreach (int height in new[] { 28, 57, 19, 38 })
+            RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+        RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var token = new Label { Name = "WalletToken", Text = "USDT", Font = title.Font,
+            TextAlign = ContentAlignment.MiddleCenter };
+        AddCell(token, 0, 0, 1);
+        AddCell(title, 1, 0, ColumnCount - 1);
         for (int i = 0; i < choices.Length; i++)
         {
             int index = i;
@@ -39,10 +53,14 @@ sealed class WalletSelector : Panel
                 AccessibleName = Networks[i].network, TabIndex = i, Cursor = Cursors.Hand };
             option.Click += (_, __) => Choose(index);
             choices[i] = option;
-            Controls.Add(option);
+            AddCell(option, i, 1, 1);
         }
-        Controls.Add(address);
-        Controls.Add(copy);
+        AddCell(new Label { Text = "Wallet address", Name = "WalletAddressHeading",
+            Font = new Font("Segoe UI", 12, FontStyle.Bold, GraphicsUnit.Pixel),
+            TextAlign = ContentAlignment.MiddleCenter }, 0, 2, ColumnCount);
+        AddCell(address, 0, 3, ColumnCount);
+        AddCell(copy, 0, 4, ColumnCount);
+        ResumeLayout(true);
         copy.TabIndex = choices.Length;
         copy.Click += (_, __) =>
         {
@@ -68,7 +86,7 @@ sealed class WalletSelector : Panel
         selected = index;
         feedback.Stop();
         copy.Text = "Copy address";
-        title.Text = "USDT  /  " + entry.network;
+        title.Text = entry.network;
         int split = entry.address.Length / 2;
         address.Text = entry.address.Insert(split, Environment.NewLine);
         address.AccessibleName = entry.address;
@@ -81,16 +99,22 @@ sealed class WalletSelector : Panel
         Parent?.Invalidate();
     }
 
-    protected override void OnLayout(LayoutEventArgs e)
+    void AddCell(Control control, int column, int row, int span)
     {
-        base.OnLayout(e);
-        if (choices == null || choices[choices.Length - 1] == null) return;
-        int w = Width - 16;
-        title.SetBounds(6, 4, Width - 12, 27);
-        for (int i = 0; i < choices.Length; i++)
-            choices[i].SetBounds(8 + i * w / 4, 35, w / 4 - 2, 54);
-        address.SetBounds(3, 92, Width - 6, 45);
-        copy.SetBounds(9, 142, Width - 18, 38);
+        control.Dock = DockStyle.Fill;
+        control.Margin = new Padding(1);
+        Controls.Add(control, column, row);
+        SetColumnSpan(control, span);
+    }
+
+    protected override void OnCellPaint(TableLayoutCellPaintEventArgs e)
+    {
+        base.OnCellPaint(e);
+        if (e.Row == 0 || e.Row == 2)
+        {
+            using (var pen = new Pen(FrontierTheme.Gold))
+                e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1);
+        }
     }
 
     protected override void Dispose(bool disposing)
