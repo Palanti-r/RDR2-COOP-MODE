@@ -91,14 +91,14 @@ In the Windows settings application, choose **Connection → Direct IP** for the
 
 Use **Connection → Online Co-op** before starting Story Mode. Both players need the full Windows package. No platform login is required. Save your player name on Direct IP beforehand.
 
-1. Host selects **Create room** for a private invite. For a public room, enter a name and tick **List my room publicly** first. Choose a strong password to restrict access. With no password, confirm that anyone can join the public WebRTC room.
+1. Host selects **Create room** for a private invite. For a public room, enter a name and tick **List my room publicly** first. Choose a strong password to restrict access. With no password, confirm that anyone can request access.
 2. Once ready, select **Copy invite** and send the code privately. Share any password separately. A public listing exposes the code to everyone.
 3. Guests paste the code or click **Browse rooms** and choose a room. Enter the password after selecting the room and click **Join room**.
-4. Wait for Connected on both PCs, then start Story Mode. Keep the launcher open. The launcher watches the host’s RDR2.exe. After that process exits, it disconnects guests and closes the listing. Use **Disconnect** to close the room earlier, including while waiting for the game to start. Each new room defaults to private. Your saved Direct IP profile stays separate.
+4. For public rooms, the host checks the request tag with the guest and selects **Approve**. Wait for Connected on both PCs, then start Story Mode. Keep the launcher open. The launcher watches the host’s RDR2.exe. After that process exits, it disconnects guests and closes the listing. Use **Disconnect** to close the room earlier, including while waiting for the game to start. Each new room defaults to private. Your saved Direct IP profile stays separate.
 
-Only play with people you trust. Direct WebRTC connections can reveal IPs to peers. An unprotected public room is open to anyone. The password stays local and derives a different session key. An offline room and a wrong password can produce the same error. Voice availability is reported separately.
+Only play with people you trust. Direct WebRTC connections can reveal IPs to peers. Anyone can request access to a public room without a password. Hosts can kick or ban guests for the session. The password stays local and derives a different session key. An offline room and a wrong password can produce the same error. Voice availability is reported separately.
 
-Operators can set RDR2COOP_SIGNAL_URL to an alternate WSS origin. Public listings require the updated room listener with GET /v1/online. Private invites also work with the earlier WebSocket listener. ICE can use temporary TURN credentials supplied by the updated server or a manually configured RDR2COOP_TURN_URL, RDR2COOP_TURN_USER and RDR2COOP_TURN_PASSWORD. Without TURN, some restrictive networks cannot connect. A room supports one host and three guests.
+Operators can set RDR2COOP_SIGNAL_URL to an alternate WSS origin. Public listings require the updated room listener with GET /v1/online. Private and public hosts both require the listener to acknowledge the WebSocket header `X-Coop-Routes: 1` for host moderation. ICE can use temporary TURN credentials supplied by the updated server or a manually configured RDR2COOP_TURN_URL, RDR2COOP_TURN_USER and RDR2COOP_TURN_PASSWORD. Without TURN, some restrictive networks cannot connect. A room supports one host and three guests.
 
 ### Direct IP
 

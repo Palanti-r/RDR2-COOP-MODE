@@ -1,6 +1,6 @@
 # RDR2 CO-OP MODE
 
-![Version](https://img.shields.io/badge/version-1.0.3-8b221e)
+![Version](https://img.shields.io/badge/version-1.0.5-8b221e)
 ![Protocol](https://img.shields.io/badge/protocol-14-493429)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
@@ -8,14 +8,30 @@ An unofficial Red Dead Redemption 2 **Story Mode** co-op mod for a host and up t
 
 [Stable Windows downloads](https://github.com/Palanti-r/RDR2-COOP-MODE/releases) · [Development builds](https://github.com/Palanti-r/RDR2-COOP-MODE/actions/workflows/build-settings.yml) · [Player guide](GUIDE.md) · [Architecture](ARCHITECTURE.md)
 
+## What's new in v1.0.5
+
+- The donation panel shows the selected USDT network and read-only address below the QR code. The buttons have softer corners and a short color fade. Selection and copying take effect immediately.
+- Riders, horses and wagons skip intermediate positions during large jumps. NPCs stop steering with stale velocity after prediction expires. The game still uses protocol 14.
+- The [optional XML content pack](tools/CharacterPicker/README.md#experimental-story-mode-content-pack) is available for personal builds only. The standard download includes the guest profiles and LML.
+
 ## Play on Windows
 
-1. Download `RDR2-COOP-Players.zip` from new releases (or `RDR2-COOP.zip` for Actions builds and older releases), close RDR2 and back up your Story Mode saves. Extract the whole ZIP outside the game folder. **Releases** contains published builds (older releases keep the old ZIP name); recent fixes on `master` may only be in a successful workflow's **Artifacts**.
-2. **Fresh install** — Copy the **contents** of the extracted `RDR2-Coop` folder beside `RDR2.exe`. Check that `vfs.asi` is next to the game and that `lml/RDR2CoopPlayableCharacters/` contains both `metapeds.ymt` and `install.xml`. If you already use mods, back up your files and keep existing working loaders, settings and custom profiles. Check ScriptHook compatibility before starting RDR2.
-3. **Updating** — Close RDR2 and save launcher settings. In `RDR2-COOP.exe`, choose **Check for updates** for stable releases or **Update from master** for the [latest tested development ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/master-build/RDR2-COOP.zip). If your launcher has no updater, use the new ZIP. [Release notes](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/tag/v1.0.3) · [Update guide](GUIDE.md#launcher-updates)
-4. Open the installed settings app. Choose **Connection → Host** or **Guest**, then **Save settings**. Launch Story Mode, load a save and press **F10 twice within three seconds**. Hosts choose **Host here**; guests can find rooms in **Games**. Use compatible protocol 14 builds on every player and relay, ideally the same ZIP on both PCs.
+1. Close RDR2 and back up your Story Mode saves, settings and mods. [Download the v1.0.5 player ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.5/RDR2-COOP-Players.zip) and extract it outside the game folder.
+2. Copy **everything inside the extracted RDR2-Coop folder** beside **RDR2.exe**. Keep your custom settings and profiles. Check that `dinput8.dll`, `ScriptHookRDR2.dll` and `vfs.asi` sit beside the game and that `lml/RDR2CoopPlayableCharacters/` contains `metapeds.ymt` and `install.xml`.
+3. Open **RDR2-COOP.exe**. For an existing installation, use **Check for updates** for stable releases. **Update from master** installs the latest tested development build. [Release notes](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/tag/v1.0.5) · [Update guide](GUIDE.md#launcher-updates)
 
-A LAN group can use the built-in relay. For guests outside the LAN, the host or dedicated relay must be reachable over **UDP 27460** by default. A public room listing advertises the endpoint; it does not open the port. [Connection and relay guide](GUIDE.md#dedicated-and-mock-servers)
+## Play with friends over the internet
+
+Everyone should use the same release. Save your player name under **Direct IP**, then open **Connection → Online Co-op**. You can try this without hosting a VPS or forwarding ports.
+
+1. **Host** — Select **Create room**, then use **Copy invite** and send the code privately to your friends. For a public room, select **List my room publicly** before creating it. Share any password separately.
+2. **Guest** — Paste the invite or select a room under **Browse rooms**. Enter the password if required and click **Join room**.
+3. **Host** — For a public room, verify the guest’s request tag and choose **Approve**. Hosts can also kick guests or ban them for the session.
+4. Once both launchers show **Connected**, start Story Mode and load a save. Keep the launcher open. Exiting the host’s game closes the room.
+
+Direct connections can reveal your IP address to other players. **Relay only** requires a working TURN service. If the launcher asks for host moderation support, the listener operator should update the [room listener](https://github.com/Palanti-r/rdr2-roomlistner) and check that the WebSocket handshake passes `X-Coop-Routes: 1`. For other failures, use **Copy details** and review the report before sharing. [Online Co-op guide](GUIDE.md#online-co-op)
+
+For **Direct IP** play, select Host or Guest, save settings and open Story Mode. Press **F10 twice within three seconds** to open the session menu. Internet guests need a reachable host or relay on UDP 27460 by default. [Connection and relay guide](GUIDE.md#dedicated-and-mock-servers)
 
 ## Host from the launcher
 
@@ -83,6 +99,10 @@ See the [Linux service instructions](server/README-SERVER.md#managed-voice) or t
 | Hold T | Push-to-talk voice |
 
 F6 is unassigned; gameplay location pings were removed. F8 is reserved for the legacy console. Change key bindings in the settings app.
+
+## Optional donations
+
+Choose **TRON (TRC20)**, **Arbitrum One**, **TON** or **Ethereum** below the QR code. Scan it or use **Copy address**. In your wallet, select **USDT** and the same network, then verify the address before sending. Arbitrum and Ethereum share an address, so the QR code alone cannot distinguish them. Donations are optional and the launcher never initiates a transfer.
 
 ## More information
 
