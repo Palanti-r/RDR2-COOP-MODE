@@ -21,6 +21,10 @@ sealed class WalletSelector : TableLayoutPanel
     readonly Timer feedback = new Timer { Interval = 2000 };
     readonly Label address = new Label { Name = "WalletAddress", TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false };
     readonly Label title = new Label { Name = "WalletNetwork", TextAlign = ContentAlignment.MiddleCenter };
+    readonly Timer fade = new Timer { Interval = 16 };
+    readonly System.Diagnostics.Stopwatch clock = new System.Diagnostics.Stopwatch();
+    Button hovered;
+    Color copyStart;
     int selected;
     public Bitmap Code { get; private set; }
 
@@ -70,7 +74,58 @@ sealed class WalletSelector : TableLayoutPanel
             feedback.Start();
         };
         feedback.Tick += (_, __) => { feedback.Stop(); copy.Text = "Copy address"; };
+        fade.Tick += (_, __) => PaintFade(Math.Min(1, clock.Elapsed.TotalMilliseconds / 130.0));
+        foreach (var choice in choices) WatchHover(choice);
+        WatchHover(copy);
+        copy.Cursor = Cursors.Hand;
         Choose(0);
+    }
+
+    void WatchHover(Button button)
+    {
+        button.MouseEnter += (_, __) => { hovered = button; StartFade(); };
+        button.MouseLeave += (_, __) =>
+        {
+            if (hovered != button) return;
+            hovered = null;
+            StartFade();
+        };
+    }
+
+    // Only the fill fades. The gold border, QR and copy target switch together.
+    void StartFade()
+    {
+        if (IsDisposed || Disposing) return;
+        foreach (var choice in choices) choice.Start = choice.Fill;
+        copyStart = copy.FillOverride ?? FrontierTheme.Red;
+        if (!IsHandleCreated || !Visible || !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast)
+        {
+            PaintFade(1);
+            return;
+        }
+        clock.Restart();
+        fade.Start();
+    }
+
+    void PaintFade(double progress)
+    {
+        double t = progress * (2 - progress);
+        Color Blend(Color a, Color b) => Color.FromArgb(
+            (int)Math.Round(a.R + (b.R - a.R) * t),
+            (int)Math.Round(a.G + (b.G - a.G) * t),
+            (int)Math.Round(a.B + (b.B - a.B) * t));
+        foreach (var choice in choices)
+        {
+            var target = choice.Active ? FrontierTheme.Leather : FrontierTheme.Surface;
+            if (hovered == choice) target = choice.Active ? Color.FromArgb(91, 67, 48) : Color.FromArgb(62, 45, 34);
+            var fill = Blend(choice.Start, target);
+            if (choice.Fill == fill) continue;
+            choice.Fill = fill;
+            choice.Invalidate();
+        }
+        var red = Blend(copyStart, hovered == copy ? Color.FromArgb(163, 47, 39) : FrontierTheme.Red);
+        if (copy.FillOverride != red) { copy.FillOverride = red; copy.Invalidate(); }
+        if (progress >= 1) { fade.Stop(); clock.Reset(); }
     }
 
     void Choose(int index)
@@ -96,6 +151,7 @@ sealed class WalletSelector : TableLayoutPanel
             choices[i].AccessibleDescription = i == index ? "Selected" : "";
             choices[i].Invalidate();
         }
+        StartFade();
         Parent?.Invalidate();
     }
 
@@ -119,13 +175,14 @@ sealed class WalletSelector : TableLayoutPanel
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { feedback.Dispose(); Code?.Dispose(); }
+        if (disposing) { fade.Dispose(); feedback.Dispose(); Code?.Dispose(); }
         base.Dispose(disposing);
     }
 
     sealed class NetworkButton : Button
     {
         public bool Active;
+        public Color Start, Fill = FrontierTheme.Surface;
         public NetworkButton()
         {
             SetStyle(FrontierTheme.RoundedPaintStyles, true);
@@ -134,9 +191,10 @@ sealed class WalletSelector : TableLayoutPanel
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
+            g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            FrontierTheme.FillRounded(g, ClientRectangle, 6, Active ? FrontierTheme.Gold : FrontierTheme.Surface);
-            FrontierTheme.FillRounded(g, Rectangle.Inflate(ClientRectangle, -2, -2), 5, Active ? FrontierTheme.Leather : FrontierTheme.Surface);
+            FrontierTheme.FillRounded(g, ClientRectangle, 10, Active ? FrontierTheme.Gold : Fill);
+            FrontierTheme.FillRounded(g, Rectangle.Inflate(ClientRectangle, -2, -2), 8, Fill);
             var state = g.Save();
             g.TranslateTransform(Width / 2f - 13, 5);
             using (var pen = new Pen(Color.White, 1.5f) { LineJoin = LineJoin.Round })

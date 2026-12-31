@@ -343,6 +343,7 @@ static class FrontierIcon
 sealed class FrontierButton : Button
 {
     public bool Accent { get; set; }
+    internal Color? FillOverride { get; set; }
     public string IconKey { get; set; }
     public bool NavigationItem { get; set; }
     public bool Active { get; set; }
@@ -385,6 +386,7 @@ sealed class FrontierButton : Button
         e.Graphics.Clear(BackColor);
         Color fill = Active ? FrontierTheme.Red : !Enabled ? FrontierTheme.Leather : Accent ? FrontierTheme.Red
             : NavigationItem ? (_hover ? FrontierTheme.Leather : FrontierTheme.Ink) : FrontierTheme.Leather;
+        if (Enabled && FillOverride.HasValue) fill = FillOverride.Value;
         if (_pressed && Enabled) fill = ControlPaint.Dark(fill);
         FrontierTheme.FillRounded(e.Graphics, ClientRectangle, 9, fill);
         var bounds = Rectangle.Inflate(ClientRectangle, -13, -3);

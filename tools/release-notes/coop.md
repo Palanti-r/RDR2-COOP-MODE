@@ -5,6 +5,36 @@ the server's relay.py together with the mod.
 
 ## Unreleased
 
+## 1.0.5 (fork release, 2026-12-31) - protocol 14
+
+[Download for Windows](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.5/RDR2-COOP-Players.zip) · [SHA-256 checksums](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.5/SHA256SUMS.txt) · [Player guide](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.5/GUIDE.md)
+
+### Launcher and co-op
+
+- Donation buttons now fade gently on hover. The network, QR code and read-only USDT address change together as soon as you select a network. Choose the same network in your wallet before sending.
+- Remote players, horses and wagons skip false intermediate positions during large corrections. NPCs stop steering on stale updates. Protocol 14 is unchanged.
+- The README now covers private invites, public room approval, listener compatibility and troubleshooting. An optional XML content pack is available for personal builds only.
+
+### Install or update
+
+Close RDR2 and back up your saves, settings and mods. Use **Check for updates** in the launcher or extract the player ZIP and copy everything inside **RDR2-Coop** beside **RDR2.exe**. Keep custom settings and profiles. Use Story Mode only.
+
+## 1.0.4 (fork release, 2026-12-30) - protocol 14
+
+[Download for Windows](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.4/RDR2-COOP-Players.zip) · [SHA-256 checksums](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.4/SHA256SUMS.txt) · [Player guide](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.4/GUIDE.md)
+
+### Easier troubleshooting
+
+- When creating or joining a room fails, the launcher shows what went wrong and suggests what to try next. It distinguishes DNS, certificate, timeout and HTTP errors when connecting to the room service.
+- Use **Copy details** to share error codes and underlying causes with support. The launcher masks recognized passwords, invites and URLs. Review the report for personal information before sharing.
+- Server controls, connection and voice tests, settings, diagnostics and updates use the same error window. Background checks stay quiet.
+
+### Install or update
+
+Close RDR2 and back up your settings, saves and mods. Use **Check for updates** in the launcher or download **RDR2-COOP-Players.zip**. Extract the archive and copy everything inside **RDR2-Coop** into the folder containing **RDR2.exe**. Keep your custom settings. Use Story Mode only.
+
+[Launcher changes in PR #88](https://github.com/Palanti-r/RDR2-COOP-MODE/pull/88)
+
 ## 1.0.3 (fork release, 2026-12-18) - protocol 14
 
 [Download the Windows player ZIP](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.3/RDR2-COOP-Players.zip) · [SHA-256 checksums](https://github.com/Palanti-r/RDR2-COOP-MODE/releases/download/v1.0.3/SHA256SUMS.txt) · [Player guide](https://github.com/Palanti-r/RDR2-COOP-MODE/blob/v1.0.3/GUIDE.md)

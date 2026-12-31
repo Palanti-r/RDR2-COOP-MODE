@@ -338,6 +338,22 @@ try {
             ETH = '0x09d2ea30da9d1430e570fd16341a726bf5609cba'
         }
         $picker.ClientSize = [Drawing.Size]::new(1420, 870)
+        # Hover changes the fill only. Check both the animation and reduced-motion paths.
+        $fadeTimer = $wallet.GetType().GetField('fade', $fields).GetValue($wallet)
+        $hoverOption = $wallet.Controls.Find('WalletARB', $true)[0]
+        $original = $hoverOption.Fill
+        foreach ($eventName in @('OnMouseEnter','OnMouseLeave')) {
+            $hoverOption.GetType().GetMethod($eventName, $fields).Invoke($hoverOption, @([EventArgs]::Empty))
+            $deadline = [DateTime]::UtcNow.AddSeconds(2)
+            while ($fadeTimer.Enabled -and [DateTime]::UtcNow -lt $deadline) {
+                [Windows.Forms.Application]::DoEvents()
+                Start-Sleep -Milliseconds 15
+            }
+            if ($fadeTimer.Enabled -or ($hoverOption.Fill.Equals($original) -ne ($eventName -eq 'OnMouseLeave'))) {
+                throw "Wallet transition did not settle on $eventName"
+            }
+            if (($address.Text -replace '\s','') -cne $destinations['TRC20']) { throw 'Hover changed wallet destination' }
+        }
         foreach ($network in $destinations.Keys) {
             $option = $wallet.Controls.Find("Wallet$network", $true)[0]
             $option.PerformClick()
