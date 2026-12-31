@@ -99,6 +99,24 @@ during polling. The mod applies game changes on the game tick.
   updates per second, with a 90 ms smoothing floor and 75 ms movement task
   interval. Actual rates depend on the game tick. See the [player guide](GUIDE.md).
 
+### When to stop blending movement
+
+Protocol 14 has no explicit teleport marker. The receiver treats displacement over
+20 metres plus 40 metres per second of snapshot spacing as a jump. These are
+conservative tuning values for this mod. At 20 Hz the threshold is 22 metres.
+The receiver uses one complete pose for the rider and mount, and skips blending
+NPCs across changes of vehicle or seat. World playback starts from the fresh
+snapshot after a gap over 750 ms. Once prediction expires, NPC and vehicle
+steering no longer use the old velocity.
+
+[Quake III](https://github.com/id-Software/Quake-III-Arena/blob/master/code/cgame/cg_snapshot.c#L217-L224)
+uses a teleport flag to stop interpolation.
+[Source](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/client/c_baseentity.cpp#L2962-L2972)
+also treats changes of parent or attachment as discontinuities.
+[Luanti](https://github.com/luanti-org/luanti/blob/master/src/client/content_cao.cpp#L83-L95)
+limits how far a remote object can continue past a received target.
+[Replay tests](tests/UdpSyncTests.cs) exercise these cases without running RDR2.
+
 ## Who owns the world?
 
 In standard mode, [Authority.Pick](src/Net/Authority.cs) selects a nearby

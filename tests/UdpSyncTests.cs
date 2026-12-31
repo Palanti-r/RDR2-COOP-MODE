@@ -4,6 +4,70 @@ using RDR2Coop.Net;
 
 static partial class NetTests
 {
+    static void MotionBreaks()
+    {
+        var stream = new Interpolator(90, 100, adaptive: true);
+        var a = At(1, 0, flags: StateFlags.Mounted);
+        var b = At(2, 100, flags: StateFlags.Mounted);
+        a.TimeMs = 100; b.TimeMs = 150;
+        b.MountPosition = b.Position;
+        stream.Push(a, 1000); stream.Push(b, 1050);
+        var rider = stream.Sample(1125);
+        Near(rider.Position.X, 100, "no invented path halfway through a teleport");
+        Near(rider.MountPosition.X, rider.Position.X, "mount travels with rider");
+        stream.Clear();
+        b.Position = new Vec3(1, 0, 0);
+        stream.Push(a, 1000); stream.Push(b, 1050);
+        Near(stream.Sample(1125).MountPosition.X, 100, "mount alone changed position abruptly");
+        stream.Clear();
+        b.Position = b.MountPosition = new Vec3(1, 0, 0);
+        stream.Push(a, 1000); stream.Push(b, 1050);
+        Near(stream.Sample(1125).Position.X, 0.5f, "normal fast rider still blends");
+    }
+
+    static void WorldMotionBreaks()
+    {
+        var world = new WorldBuffer(50, 100);
+        WorldSnapshot Frame(uint seq, float x)
+        {
+            var frame = Snap(seq, Ent(1, x));
+            frame.Vehicles = new System.Collections.Generic.List<VehicleState> { Veh(2, x) };
+            return frame;
+        }
+        world.Push(Frame(1, 0), 1000);
+        world.Push(Frame(2, 100), 1050);
+        Near(world.SampleVehicles(1075)[0].Position.X, 100, "no ghost wagon halfway across town");
+        Near(world.Sample(1075)[0].Position.X, 100, "no ghost NPC halfway across town");
+        var seated = Frame(3, 104);
+        seated.Entities[0] = new EntityState { Id = 1, Model = Ent(1, 0).Model, VehicleId = 2,
+            Position = new Vec3(104, 0, 0), Seat = -1 };
+        world.Push(seated, 1100);
+        Near(world.Sample(1125)[0].Position.X, 104, "driver is not blended from outside the wagon");
+        Near(world.SampleVehicles(1125)[0].Position.X, 102, "ordinary wagon motion stays smooth");
+        Check(!world.Push(Frame(2, 0), 2500), "obsolete world cannot reset playback");
+        world.Push(Frame(4, 115), 2600);
+        Near(world.SampleVehicles(2600)[0].Position.X, 115, "outage recovery uses fresh position");
+    }
+
+    static void WorldPredictionLimits()
+    {
+        var world = new WorldBuffer(0, 100);
+        world.Push(Snap(1, Ent(1, 0)), 1000);
+        Check(world.Sample(1099)[0].Velocity.Length > 0, "fresh NPC velocity retained");
+        var expired = world.Sample(1100)[0];
+        Near(expired.Position.X, 0.125f, "NPC prediction capped");
+        Near(expired.Velocity.Length, 0, "expired NPC stops steering");
+        var wreck = Snap(2, Ent(1, 1, EntityFlags.Dead));
+        wreck.Vehicles = new System.Collections.Generic.List<VehicleState> { Veh(2, 5, f: VehicleFlags.Destroyed) };
+        world.Push(wreck, 1150);
+        Near(world.Sample(1150)[0].Velocity.Length, 0, "dead NPC stops steering");
+        Near(world.SampleVehicles(1150)[0].Velocity.Length, 0, "wreck stops steering");
+
+        var delayed = new WorldBuffer(500);
+        for (uint n = 0; n <= 40; ++n) delayed.Push(Snap(n, Ent(1, n)), 25 * n);
+        Near(delayed.Sample(1000)[0].Position.X, 20, "40 Hz world keeps 500 ms of history");
+    }
+
     static void FollowProgressRules()
     {
         var progress = new FollowProgress();
