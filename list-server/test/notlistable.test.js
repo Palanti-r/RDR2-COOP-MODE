@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { notListable, isPublicIpv4, RoomList } from '../src'
+import { notListable, isPublicIpv4, RoomList } from '../src/index.js'
 
 test('a shared (CGNAT) address is named as such, with the way out', () => {
   assert.match(notListable('2804:14c::1', '100.72.3.4'), /CGNAT.*#find-a-partner/)

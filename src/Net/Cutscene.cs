@@ -41,7 +41,7 @@ namespace RDR2Coop.Net
             foreach (var p in Parts.Take(MaxParts))
             {
                 string line = "\npart " + p.Key + " " + (p.Value == Host ? "@" : p.Value.ToString(CultureInfo.InvariantCulture));
-                if (sb.Length + line.Length > NoticeMsg.MaxBytes) break;
+                if (sb.Length + line.Length > NoticeMsg.MaxBytes - StorySequence.MaxSuffix) break;
                 sb.Append(line);
             }
             return sb.ToString();

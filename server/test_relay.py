@@ -298,13 +298,17 @@ class RelayTest(unittest.TestCase):
 
     def test_status_file(self):
         import json, os, tempfile
-        path = os.path.join(tempfile.mkdtemp(), "status.json")
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = os.path.join(temp.name, "status.json")
         R.write_status(path, self.r, 123.0, 456.0)
-        st = json.load(open(path))
+        with open(path, encoding="utf-8") as f:
+            st = json.load(f)
         self.assertEqual((st["players"], st["names"], st["empty_since"], st["updated"]), (0, [], 123.0, 456.0))
         self.join("Arthur", ("10.0.0.2", 5000))
         R.write_status(path, self.r, None, 457.0)
-        st = json.load(open(path))
+        with open(path, encoding="utf-8") as f:
+            st = json.load(f)
         self.assertEqual((st["players"], st["names"], st["empty_since"]), (1, ["Arthur"], None))
 
     def test_ids_reused_after_leaving(self):

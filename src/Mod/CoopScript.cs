@@ -415,6 +415,17 @@ namespace RDR2Coop.Mod
             _link = new ServerLink(_name, _preferHost, password, server, port, _networkLog.Write, _networkDebug)
                 { Build = BuildInfo.Version + " " + LoaderBuild, FriendlyFire = Sync.FriendlyFire };
 
+            // Apply the handoff before the next packet in this same Poll, including
+            // the first complete world and appearance from the new host.
+            _link.HostChanged += owner =>
+            {
+                _cutscenes.Reset("host changed");
+                _mirror.Clear();
+                _assist.Clear();
+                _missionTasks.Clear();
+                Log($"world host {_owner} -> {owner}");
+                _owner = owner;
+            };
             _link.Joined += () =>
             {
                 _reviveAnimation.Prepare();
@@ -451,12 +462,12 @@ namespace RDR2Coop.Mod
                 if (n.Kind == NoticeKind.Explosion) { _explosions.OnNotice(from, n.Text, _clock.ElapsedMilliseconds); return; }
                 if (n.Kind == NoticeKind.Law) { _law.OnNotice(from, n.Text, _link, _owner, _clock.ElapsedMilliseconds); return; }
                 if (n.Kind == NoticeKind.Door) { _doors.OnNotice(from, n.Text, _link, _owner, _remotes.TryGetValue(from, out var dr) && dr.HasLast ? dr.Last : (PlayerState?)null, _clock.ElapsedMilliseconds); return; }
-                if (n.Kind == NoticeKind.MissionTask) { _missionTasks.Hear(_link, from, n.Text, _clock.ElapsedMilliseconds); return; }
-                if (n.Kind == NoticeKind.MissionStep) { _assist.OnObjectives(from, MissionMarkers.Parse(n.Text, MissionAssist.DefaultRadius), _link); return; }   // the host's mission markers
+                if (n.Kind == NoticeKind.MissionTask) { _missionTasks.Hear(_link, from, n.Text, _link.NoticeArrivalMs); return; }
+                if (n.Kind == NoticeKind.MissionStep) { _assist.OnMarkers(from, n.Text, _link); return; }
                 if (n.Kind == NoticeKind.Score) { _scoreboard.OnNotice(from, n.Text, _link, _owner, _clock.ElapsedMilliseconds); return; }
                 if (n.Kind == NoticeKind.EntityKeys) return; // legacy multi-owner world
                 if (n.Kind == NoticeKind.WorldShare) { if (!_link.IAmHost || HostCharacterReady()) _hostWorld.OnNotice(from, n.Text, _link, _clock.ElapsedMilliseconds); return; }
-                if (n.Kind == NoticeKind.Cutscene) { _cutscenes.OnNotice(from, n.Text, _link, _clock.ElapsedMilliseconds); return; }
+                if (n.Kind == NoticeKind.Cutscene) { _cutscenes.OnNotice(from, n.Text, _link, _link.NoticeArrivalMs); return; }
                 if (n.Kind == NoticeKind.Ping) return; // retired gameplay marker; ignore legacy clients
                 if (n.Kind == NoticeKind.ItemGift) { _itemGifts.Hear(_link, from, n.Text, _clock.ElapsedMilliseconds); return; }
                 if (n.Kind == NoticeKind.Money) { _gifts.OnNotice(from, n.Text, _link, _clock.ElapsedMilliseconds); return; }
