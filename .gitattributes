@@ -1,2 +1,3 @@
+*.sh text eol=lf
 tools/CharacterPicker/Data/metapeds.ymt -text
 third_party/lml/** -text

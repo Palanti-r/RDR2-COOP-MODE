@@ -34,7 +34,17 @@ namespace RDR2Coop.Net
         public string Name { get; }
         public string Build { get; set; } = "";   // the mod version and build, told to the server at login (its join log)
         public byte MyId { get; private set; }
-        public byte HostId { get; private set; }
+        volatile byte _hostId;
+        public byte HostId => _hostId;
+        public event Action<byte> HostChanged;
+
+        void SetHost(byte id)
+        {
+            if (_hostId == id) return;
+            _assembler.Clear();
+            _hostId = id;
+            HostChanged?.Invoke(id);
+        }
         public bool IAmHost => MyId != 0 && MyId == HostId;
         public List<RosterEntry> Roster { get; private set; } = new List<RosterEntry>();
         public string ServerAddress => _server.Address.ToString();
@@ -60,6 +70,8 @@ namespace RDR2Coop.Net
         public event Action<byte, List<Objective>> ObjectivesReceived;
         public event Action<byte, GuestAction> ActionReceived;
         public event Action<byte, NoticeMsg> NoticeReceived;
+        // Same monotonic clock as Poll. A loading screen must not refresh old cues.
+        internal long NoticeArrivalMs { get; private set; }
         public event Action<byte, ushort, Appearance> EntityLookReceived;
 
         readonly UdpClient _udp;
@@ -359,7 +371,7 @@ namespace RDR2Coop.Net
                     }
                     bool fresh = State != LinkState.Connected || MyId != p.MyId;
                     MyId = p.MyId;
-                    HostId = p.HostId;
+                    SetHost(p.HostId);
                     if (fresh)
                     {
                         _assembler.Clear();
@@ -389,8 +401,7 @@ namespace RDR2Coop.Net
                     foreach (var gone in Roster.Where(o => !p.Roster.Exists(n => n.Id == o.Id))) _assembler.Forget(gone.Id);
                     Roster = p.Roster;
                     var host = p.Roster.Find(e => e.Role == PlayerRole.Host);
-                    if (HostId != host.Id) _assembler.Clear();
-                    HostId = host.Id;
+                    SetHost(host.Id);
                     RosterChanged?.Invoke();
                     return;
             }
@@ -403,7 +414,11 @@ namespace RDR2Coop.Net
             else if (p.Type == PacketType.Appearance) AppearanceReceived?.Invoke(p.From, p.Appearance);
             else if (p.Type == PacketType.Objectives) ObjectivesReceived?.Invoke(p.From, p.Objectives);
             else if (p.Type == PacketType.Action && FirstTime(p.From, p.Action.Seq)) ActionReceived?.Invoke(p.From, p.Action);
-            else if (p.Type == PacketType.Notice) NoticeReceived?.Invoke(p.From, p.Notice);
+            else if (p.Type == PacketType.Notice)
+            {
+                NoticeArrivalMs = arrivedMs;
+                NoticeReceived?.Invoke(p.From, p.Notice);
+            }
             else if (p.Type == PacketType.EntityLook) EntityLookReceived?.Invoke(p.From, p.LookId, p.Appearance);
         }
 
@@ -420,7 +435,7 @@ namespace RDR2Coop.Net
             lock (_helloLock) { _pingPending = false; _pingMs = -1; }
             State = LinkState.Connecting;
             MyId = 0;
-            HostId = 0;
+            SetHost(0);
             Roster = new List<RosterEntry>();
             if (_networkLog != null)
             {
@@ -467,7 +482,7 @@ namespace RDR2Coop.Net
                             Interlocked.Increment(ref _receivedPackets);
                             Interlocked.Add(ref _receivedBytes, data.Length);
                         }
-                        if (!Stalled || KeepWhileStalled(data)) _inbox.Add(data, _receiveClock.ElapsedMilliseconds);
+                        if (!Stalled || KeepWhileStalled(data)) _inbox.Add(data, _receiveClock.ElapsedMilliseconds, HostId);
                     }
                 }
                 catch (SocketException e) { if (_running) RememberSocketError(ref _receiveSocketError, e.SocketErrorCode); }

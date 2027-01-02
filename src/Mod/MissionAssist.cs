@@ -23,6 +23,7 @@ namespace RDR2Coop.Mod
         const int AskEveryMs = 15000, OfferMs = 12000, SendEveryMs = 3000, ReadEveryMs = 2000, RepeatChangeMs = 10000;
 
         // Host: our mission markers as last shared.
+        readonly StorySequence _sequence = new StorySequence();
         List<Objective> _sent = new List<Objective>();
         long _lastReadMs = -ReadEveryMs, _lastSendMs, _changedMs = -RepeatChangeMs;
 
@@ -42,7 +43,7 @@ namespace RDR2Coop.Mod
         public void HostTick(ServerLink link, Func<byte, PlayerState?> stateOf, long now)
         {
             if (_theirsFrom != 0) ClearMarks();   // we host now: the old host's markers go
-            if (now - _lastReadMs >= ReadEveryMs)
+            if ((MissionProbe.StoryMission && _sent.Count != 0) || now - _lastReadMs >= ReadEveryMs)
             {
                 _lastReadMs = now;
                 // Only between missions: during one the guests get none.
@@ -62,7 +63,7 @@ namespace RDR2Coop.Mod
             // objectives, and would redraw them each time and keep asking us over from camp.
             if ((_sent.Count > 0 || now - _changedMs < RepeatChangeMs) && now - _lastSendMs >= SendEveryMs)
             {
-                link.SendNotice(Protocol.Broadcast, NoticeKind.MissionStep, MissionMarkers.Write(_sent));
+                link.SendNotice(Protocol.Broadcast, NoticeKind.MissionStep, _sequence.Stamp(MissionMarkers.Write(_sent)));
                 _lastSendMs = now;
             }
 
@@ -101,6 +102,12 @@ namespace RDR2Coop.Mod
             _lastAskMs = now;
             link.SendParty(new PartyMsg { Kind = PartyKind.AtObjective });
             Say($"Co-op: you're at {link.NameOf(link.HostId)}'s mission marker - {link.NameOf(link.HostId)} can press Y to join you");
+        }
+
+        public void OnMarkers(byte from, string text, ServerLink link)
+        {
+            if (from == 0 || from != link.HostId || link.IAmHost || !Sync.Markers || !_sequence.Accept(text)) return;
+            OnObjectives(from, MissionMarkers.Parse(text, DefaultRadius), link);
         }
 
         public void OnObjectives(byte from, List<Objective> list, ServerLink link)
@@ -148,6 +155,10 @@ namespace RDR2Coop.Mod
         // Session over or the mod stopping: our markers go, and a move cut off half way doesn't leave the screen black.
         public void Clear()
         {
+            _sequence.ResetReceiver();
+            _sent.Clear();
+            _lastReadMs = -ReadEveryMs;
+            _wasAtOne = false;
             ClearMarks();
             _askedBy = 0;
             _goPending = false;

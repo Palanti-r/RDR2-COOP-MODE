@@ -3104,6 +3104,12 @@ static partial class NetTests
         Check(capped.Count == Objective.Max && capped[0].Position.X == 800f && capped[7].Position.X == 100f,
               $"the 8 nearest, in table order: {capped.Count}, {capped[0].Position.X}..{capped[capped.Count - 1].Position.X}");
         string text = MissionMarkers.Write(capped);
+        var stream = new StorySequence();
+        var markers = stream.Stamp(text);
+        var clear = stream.Stamp("");
+        Check(MissionMarkers.Same(capped, MissionMarkers.Parse(markers, 8f)) && MissionMarkers.Parse(clear, 8f).Count == 0,
+            "legacy clients parse sequenced marker lists and clears");
+        Check(stream.Accept(clear) && !stream.Accept(markers) && !stream.Accept(clear), "late markers cannot undo a clear");
         Check(text.Length <= NoticeMsg.MaxBytes && MissionMarkers.Same(capped, MissionMarkers.Parse(text, 8f)), "they go in one MissionStep notice as they are: " + text.Length);
         Check(MissionMarkers.Write(new System.Collections.Generic.List<Objective>()) == "" && MissionMarkers.Parse("", 8f).Count == 0, "none: an empty notice");
         var odd = MissionMarkers.Parse(string.Join("\n", "1 2", "NaN 1 1", "0 0 5", "1e9 1 1", "zz 1 1", "12.5 -40 3 x"), 8f);
@@ -3549,6 +3555,13 @@ static partial class NetTests
         Check(r.Next.Count == 1 && r.Next[0] == "Phase_2", "queued phases, bad names dropped: " + string.Join(",", r.Next));
         Check(r.Parts.Count == 2 && r.Parts[0].Key == "ARTHUR" && r.Parts[0].Value == CutsceneMsg.Host && r.Parts[1].Value == 37, "two good parts, bad ones dropped: " + r.Parts.Count);
         var e = CutsceneMsg.Read(new CutsceneMsg { Label = "MUD3_MCS2", End = true }.Write());
+        var stream = new StorySequence();
+        var start = stream.Stamp(m.Write());
+        var end = stream.Stamp(e.Write());
+        Check(CutsceneMsg.Read(start).Parts.Count == 2 && CutsceneMsg.Read(end).End, "legacy cutscene parser ignores sequence");
+        Check(stream.Accept(end) && !stream.Accept(start) && !stream.Accept(m.Write()), "late start cannot replay ended scene");
+        stream.ResetReceiver();
+        Check(stream.Accept(m.Write()) && stream.Accept(start), "new host may use legacy or fresh sequence");
         Check(e != null && e.End && e.Label == "MUD3_MCS2", "end");
         Check(CutsceneMsg.Read("scene MUD3 NormalStart 5000 0 0 0 0 0 0") == null && CutsceneMsg.Read("scene MU D3 NormalStart 1 0 0 0 0 0 0") == null
               && CutsceneMsg.Read("scene MUD3 NormalStart NaN 0 0 0 0 0 0") == null && CutsceneMsg.Read("scene a~b NormalStart 1 0 0 0 0 0 0") == null, "odd scene lines refused");
@@ -4238,8 +4251,8 @@ static partial class NetTests
             if (port == 0) port = new Random().Next(28000, 29000);
             var s = new RelayServer { Port = port, _builtIn = builtIn, _executable = executable };
             if (builtIn) { s._host = new RelayHost(port, "pw", _ => { }); s.Port = s._host.Port; return s; }
-            var psi = new ProcessStartInfo(executable ?? "python3", executable == null
-                ? $"-u server/relay.py --port {port} --password pw"
+            var psi = new ProcessStartInfo(executable ?? (Path.DirectorySeparatorChar == '\\' ? "python" : "python3"), executable == null
+                ? $"-u server/relay.py --bind 127.0.0.1 --port {port} --password pw"
                 : $"--bind 127.0.0.1 --port {port} --password pw")
                 { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
             s._p = Process.Start(psi);
@@ -4428,8 +4441,11 @@ static partial class NetTests
         var a = Link(port, "Host"); var b = Link(port, "G1"); var c = Link(port, "Alice", preferHost: true);
         Check(PumpUntil(() => a.Roster.Count == 3 && c.State == LinkState.Connected, a, b, c), "all in");
         Check(a.IAmHost, "a hosts");
+        byte changedTo = 0;
+        b.HostChanged += id => changedTo = id;
         a.Dispose();
         Check(PumpUntil(() => c.IAmHost && b.HostId == c.MyId && b.Roster.Count == 2, b, c), "the player who prefers hosting took over");
+        Check(changedTo == c.MyId, "guest observed the host handoff");
         Bye(b, c);
     }
 

@@ -27,6 +27,7 @@ namespace RDR2Coop.Mod
         const int LoadMs = 8000;
 
         // Host
+        readonly StorySequence _sequence = new StorySequence();
         long _lastSentMs;
         string _sentLabel, _list;
         ulong[] _mem;
@@ -59,7 +60,12 @@ namespace RDR2Coop.Mod
             if (label == null)
             {
                 HostParts.Clear();
-                if (_sentLabel != null) { link.SendNotice(Protocol.Broadcast, NoticeKind.Cutscene, new CutsceneMsg { Label = _sentLabel, End = true }.Write()); _sentLabel = null; }
+                if (_sentLabel != null)
+                {
+                    var end = new CutsceneMsg { Label = _sentLabel, End = true };
+                    link.SendNotice(Protocol.Broadcast, NoticeKind.Cutscene, _sequence.Stamp(end.Write()));
+                    _sentLabel = null;
+                }
                 return;
             }
             if (label == _sentLabel && now - _lastSentMs < CutsceneMsg.SendEveryMs) return;
@@ -90,7 +96,7 @@ namespace RDR2Coop.Mod
             if (label != _sentLabel) CoopScript.Log($"cutscene: sending {label} (playback {_list}) to the party ({m.Parts.Count} parts: {string.Join(", ", m.Parts.Select(p => p.Key))}" +
                                                     (unsent.Count > 0 ? "; in it but not shared: " + string.Join(", ", unsent) : "") + ")");
             _sentLabel = label;
-            link.SendNotice(Protocol.Broadcast, NoticeKind.Cutscene, m.Write());
+            link.SendNotice(Protocol.Broadcast, NoticeKind.Cutscene, _sequence.Stamp(m.Write()));
         }
 
         // The playback list the mission chose ("NormalStart", "MultiStart"): the stage engine keeps its scene as
@@ -168,9 +174,9 @@ namespace RDR2Coop.Mod
 
         public void OnNotice(byte from, string text, ServerLink link, long now)
         {
-            if (from != link.HostId) return;
+            if (from == 0 || from != link.HostId || link.IAmHost) return;
             var m = CutsceneMsg.Read(text);
-            if (m == null) return;
+            if (m == null || !_sequence.Accept(text)) return;
             _last = m; _lastAtMs = now;
         }
 
@@ -336,6 +342,7 @@ namespace RDR2Coop.Mod
 
         public void Reset(string why)
         {
+            _sequence.ResetReceiver();
             StopGuestReplay(why);
             _sentLabel = null;
             HostParts.Clear();

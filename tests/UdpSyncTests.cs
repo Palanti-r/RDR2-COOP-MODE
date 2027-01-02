@@ -102,20 +102,18 @@ static partial class NetTests
 
         for (int i = 0; i <= DatagramInbox.SnapshotCapacity; i++) inbox.Add(first, i);
         inbox.Add(notice, 999);
-        Check(inbox.Drain(batch) == batch.Length && batch[0].ReceivedMs == 1, "oldest motion evicted; one batch per frame");
-        int count, total = batch.Length;
-        bool gotNotice = false;
-        while ((count = inbox.Drain(batch)) != 0)
-        {
-            total += count;
-            for (int i = 0; i < count; i++) if (batch[i].Data == notice) gotNotice = true;
-        }
-        Check(total == DatagramInbox.SnapshotCapacity + 1 && gotNotice, "snapshot pressure preserves game events");
+        Check(inbox.Drain(batch) == batch.Length && batch[0].ReceivedMs == DatagramInbox.SnapshotCapacity - batch.Length + 2
+            && batch[batch.Length - 1].Data == notice && inbox.Drain(batch) == 0, "fresh motion and event delivered in one frame");
         for (int i = 0; i <= DatagramInbox.EventCapacity; i++) inbox.Add(notice, i);
         var welcome = Header(PacketType.Welcome);
         inbox.Add(welcome, 1000);
-        count = inbox.Drain(batch);
-        Check(count == DatagramInbox.EventCapacity && batch[count - 1].Data == welcome, "bounded events retain relay control");
+        var task = Protocol.NoticePacket(new NoticeMsg { Kind = NoticeKind.MissionTask, Text = "task" }, Protocol.Broadcast);
+        task[5] = 2;
+        inbox.Add(task, 1001, 1);
+        inbox.Add(task, 1002, 2);
+        int count = inbox.Drain(batch);
+        Check(count == DatagramInbox.EventCapacity + 2 && batch[count - 2].Data == welcome
+            && batch[count - 1].ReceivedMs == 1002, "relay control and current host story survive ordinary event pressure in order");
         var oversize = new byte[Protocol.MaxDatagramBytes + 1];
         Array.Copy(first, oversize, first.Length);
         inbox.Add(oversize, 0);

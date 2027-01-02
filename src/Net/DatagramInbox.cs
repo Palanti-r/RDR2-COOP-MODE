@@ -9,7 +9,8 @@ namespace RDR2Coop.Net
     {
         internal const int SnapshotCapacity = 512, EventCapacity = 128, BatchSize = 256;
         readonly Queue<Entry> _snapshots = new Queue<Entry>(SnapshotCapacity);
-        readonly Queue<Entry> _events = new Queue<Entry>(EventCapacity);
+        const int StoryReserve = 16;
+        readonly Queue<Entry> _events = new Queue<Entry>(EventCapacity + StoryReserve);
         readonly object _gate = new object();
         long _order;
 
@@ -24,7 +25,17 @@ namespace RDR2Coop.Net
             }
         }
 
-        public void Add(byte[] data, long receivedMs)
+        // Scheduling hint only. The game thread checks authority again in wire order.
+        static bool HostStory(byte[] data, byte host)
+        {
+            if (host == 0 || data[5] != host) return false;
+            if ((PacketType)data[4] == PacketType.Objectives) return true;
+            if ((PacketType)data[4] != PacketType.Notice || data.Length < 10) return false;
+            var kind = (NoticeKind)data[7];
+            return kind == NoticeKind.MissionStep || kind == NoticeKind.MissionTask || kind == NoticeKind.Cutscene;
+        }
+
+        public void Add(byte[] data, long receivedMs, byte host = 0)
         {
             if (!Protocol.HasHeader(data, data.Length)) return;
             var type = (PacketType)data[4];
@@ -33,11 +44,16 @@ namespace RDR2Coop.Net
             lock (_gate)
             {
                 var queue = snapshot ? _snapshots : _events;
-                if (queue.Count == (snapshot ? SnapshotCapacity : EventCapacity))
+                if (snapshot && queue.Count == SnapshotCapacity) queue.Dequeue();
+                if (!snapshot && queue.Count >= EventCapacity)
                 {
-                    if (!snapshot && type != PacketType.Welcome && type != PacketType.Roster && type != PacketType.Reject && type != PacketType.Challenge)
-                        return;
-                    queue.Dequeue();
+                    bool control = type == PacketType.Welcome || type == PacketType.Roster || type == PacketType.Reject || type == PacketType.Challenge;
+                    if (!control && !HostStory(data, host)) return;
+                    if (queue.Count == EventCapacity + StoryReserve)
+                    {
+                        if (!control) return;
+                        queue.Dequeue();
+                    }
                 }
                 queue.Enqueue(new Entry { Data = data, ReceivedMs = receivedMs, Order = ++_order });
             }
@@ -48,6 +64,10 @@ namespace RDR2Coop.Net
             lock (_gate)
             {
                 int count = 0;
+                // After a hitch, fit all events and the freshest motion into one
+                // frame. Never dispatch a notice ahead of its roster change.
+                if (batch.Length >= BatchSize)
+                    while (_snapshots.Count + _events.Count > batch.Length) _snapshots.Dequeue();
                 while (count < batch.Length && (_snapshots.Count != 0 || _events.Count != 0))
                 {
                     bool nextSnapshot = _events.Count == 0 || (_snapshots.Count != 0 && _snapshots.Peek().Order < _events.Peek().Order);

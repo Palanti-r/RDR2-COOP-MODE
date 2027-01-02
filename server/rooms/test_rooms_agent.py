@@ -9,7 +9,9 @@ import rooms_agent as A
 
 class AgentTest(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = temp.name
         A.CONF_DIR, A.STATUS_DIR = self.dir, self.dir
         self.active, self.status = set(), {}
         A.unit = lambda action, port: self._unit(action, port)
@@ -27,9 +29,11 @@ class AgentTest(unittest.TestCase):
         r = A.start({"id": "j1", "owner": "u1", "owner_name": "Arthur", "name": "Arthur's ~r~posse", "password": "secret"}, rooms, [27461, 27462])
         self.assertEqual((r["ok"], r["port"]), (True, 27461))
         self.assertEqual(rooms["27461"]["name"], "Arthur's rposse")
-        mode = stat.S_IMODE(os.stat(os.path.join(self.dir, "27461.pass")).st_mode)
-        self.assertEqual(mode & 0o077, 0)
-        self.assertEqual(open(os.path.join(self.dir, "27461.pass")).read(), "secret")
+        path = os.path.join(self.dir, "27461.pass")
+        if os.name == "posix":  # Windows stat does not report POSIX group/other permissions.
+            self.assertEqual(stat.S_IMODE(os.stat(path).st_mode) & 0o077, 0)
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "secret")
 
     def test_one_room_each_and_none_when_full(self):
         rooms = {}
